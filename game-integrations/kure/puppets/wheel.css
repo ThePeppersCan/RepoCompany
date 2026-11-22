@@ -1,0 +1,14 @@
+.kp-veil[hidden]{display:none}.kp-veil{position:fixed;inset:0;z-index:68;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(7,5,4,.16) 10%,rgba(10,7,7,.64) 87%);font-family:Georgia,"Times New Roman",serif;color:#f1e1c5;user-select:none;touch-action:none}
+.kp-wheel{width:min(77vh,88vw,550px);aspect-ratio:1;position:relative;filter:drop-shadow(0 12px 22px #000c);border-radius:50%;background:#211a16}
+.kp-rim{position:absolute;inset:-1.4%;border-radius:50%;border:1px solid #b5a185;background:repeating-conic-gradient(from -1deg,#927554 0 .22deg,#382d23 .22deg 3deg);box-shadow:0 0 0 3px #17110e,0 0 0 4px #6d5947}
+.kp-choice{position:absolute;inset:0;border:0;background:radial-gradient(circle,#4c3e32,#231d19 69%);color:#d4c2aa;cursor:pointer;padding:0;font:inherit}
+.kp-choice[aria-pressed=true]{color:#ffedd0;background:radial-gradient(circle,#785744,#513129 66%,#9a7961 83%);}
+.kp-choice>span{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.1em}
+.kp-choice i,.kp-hub i{display:block;background-size:500% 100%;background-repeat:no-repeat;object-fit:contain;color:transparent;border:0;pointer-events:none}
+.kp-choice i{width:clamp(32px,7vh,50px);aspect-ratio:1;filter:drop-shadow(0 2px 2px #080504)}
+.kp-choice b{font-size:clamp(12px,2.3vh,19px);font-weight:normal;letter-spacing:.04em}
+.kp-hub{position:absolute;z-index:2;inset:26%;border-radius:50%;background:radial-gradient(ellipse at 50% 36%,#40312b,#15100e 78%);box-shadow:0 0 0 1px #ab9375,inset 0 0 0 5px #241c17,inset 0 0 0 6px #75604d;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.kp-hub i{width:46%;aspect-ratio:1}.kp-hub strong{font-weight:normal;font-size:clamp(17px,3.3vh,29px);line-height:1.1}
+.kp-picker{display:flex;justify-content:center;align-items:center;gap:.35em}.kp-picker b{font:600 clamp(11px,1.8vh,15px) system-ui;text-transform:uppercase;letter-spacing:.13em;color:#c4ab8f}
+.kp-picker button{border:none;background:transparent;color:#ddba94;font-size:clamp(21px,3.4vh,31px);cursor:pointer;padding:.05em .3em}.kp-picker button:focus-visible{outline:1px solid #f3dfbb}
+@media(prefers-reduced-motion:no-preference){.kp-veil:not([hidden]) .kp-wheel{animation:kp-open .16s ease-out}@keyframes kp-open{from{transform:scale(.93);opacity:.3}to{transform:none;opacity:1}}}
