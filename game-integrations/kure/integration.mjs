@@ -1,3 +1,4 @@
+import {revise} from "./revision.mjs";
 export const relayLine='puppet: !pl.journey.dead && !pl.journey.rescue && occupant.seat < 0 && !s.arriving && Array.isArray(s.puppet) && s.puppet.length === 4 && Number.isInteger(s.puppet[0]) && s.puppet[0] >= 0 && s.puppet[0] < 5 ? [s.puppet[0], Math.trunc(bounded(s.puppet[1],0,4)), s.puppet[2] === true, Math.round(bounded(s.puppet[3],0,15))] : null,';
 export const changes={
 'game.js':[
@@ -92,11 +93,12 @@ let frames = [], lead`],
 };
 export function patch(name,source){
   let s=source.replace(/\r\n/g,'\n');
-  if(s.startsWith('// KURE left-hand puppets · 1'))return s;
+  if(s.startsWith('// KURE left-hand puppets · 2'))return s;
+  if(s.startsWith('// KURE left-hand puppets · 1'))return revise(name,s.replace('puppets · 1','puppets · 2'));
   if(name==='gloves.js')s='import {puppetRig} from "./puppets/model.js";\n'+s;
   for(const [a,b] of changes[name]){
     if(s.split(a).length!==2)throw new Error('KURE integration point changed in '+name+': '+a.slice(0,60));
     s=s.replace(a,()=>b);
   }
-  return '// KURE left-hand puppets · 1\n'+s;
+  return '// KURE left-hand puppets · 2\n'+revise(name,s);
 }

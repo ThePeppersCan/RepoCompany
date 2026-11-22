@@ -3,12 +3,12 @@ const style=document.createElement("link");
 style.rel="stylesheet";style.href=new URL("./wheel.css",import.meta.url);document.head.append(style);
 const read=(key,max)=>{try{const n=Number(localStorage.getItem("kure.puppet."+key));return Number.isInteger(n)&&n>=0&&n<max?n:0;}catch{return 0;}};
 const save=(key,n)=>{try{localStorage.setItem("kure.puppet."+key,n);}catch{}};
-export function puppetWheel(parent,{releasePointer,restorePointer,onChange}){
+export function puppetWheel(parent,{releasePointer,restorePointer}){
   const panel=document.createElement("div");panel.className="kp-veil";panel.hidden=true;
-  panel.innerHTML='<section class="kp-wheel" role="dialog" aria-modal="true" aria-label="Puppet expressions"><div class="kp-rim"></div><div class="kp-hub"><i aria-hidden="true"></i><strong></strong><span class="kp-picker"><button type="button" aria-label="Previous puppet">‹</button><b></b><button type="button" aria-label="Next puppet">›</button></span></div></section>';
+  panel.innerHTML='<section class="kp-wheel" role="dialog" aria-modal="true" aria-label="Puppet expressions"><div class="kp-rim"></div><div class="kp-hub"><i aria-hidden="true"></i><strong></strong><span class="kp-picker"><b></b></span></div></section>';
   parent.append(panel);
   const [wheel]=panel.children,hub=wheel.querySelector(".kp-hub"),name=hub.querySelector("b"),label=hub.querySelector("strong"),portrait=hub.querySelector("i");
-  let actor=read("actor",5),selected=read("expression",5),hover=selected,active=false,overSector=false,openingPointer=false;
+  let actor=0,selected=read("expression",5),hover=selected,active=false,overSector=false,openingPointer=false;
   const choices=EXPRESSIONS.map((e,i)=>{
     const b=document.createElement("button");b.type="button";b.className="kp-choice";b.setAttribute("aria-label",e);
     const a=i*2*Math.PI/5,point=(r,d)=>[50+r*Math.sin(d),50-r*Math.cos(d)];
@@ -29,8 +29,7 @@ export function puppetWheel(parent,{releasePointer,restorePointer,onChange}){
     portrait.style.backgroundImage='url("'+url+'")';portrait.style.backgroundPosition=(hover*25)+"% center";
     label.textContent=EXPRESSIONS[hover];name.textContent=CAST[actor].name;
   }
-  function cycle(step){actor=(actor+step+5)%5;save("actor",actor);mark(hover);onChange(actor);}
-  hub.querySelectorAll("button").forEach((b,i)=>b.onclick=()=>cycle(i?1:-1));
+  function setActor(i){if(CAST[i])actor=i;}
   function close(commit,restore=true){
     if(!active)return;
     if(commit){selected=hover;save("expression",selected);}
@@ -51,9 +50,8 @@ export function puppetWheel(parent,{releasePointer,restorePointer,onChange}){
     else if(e.code==="Enter"||e.code==="Space")close(true);
     else if(["ArrowDown","ArrowRight","Tab"].includes(e.code))mark(hover+(e.shiftKey?-1:1));
     else if(["ArrowLeft","ArrowUp"].includes(e.code))mark(hover-1);
-    else if(e.code==="KeyQ")cycle(e.shiftKey?-1:1);
     else if(/^Digit[1-5]$/.test(e.code)){mark(+e.code.slice(-1)-1);close(true);}
   },true);
   window.addEventListener("blur",()=>close(false,false));
-  return {get active(){return active;},get actor(){return actor;},get selected(){return selected;},cycle,open,close};
+  return {get active(){return active;},get actor(){return actor;},get selected(){return selected;},setActor,open,close};
 }
