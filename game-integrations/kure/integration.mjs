@@ -55,29 +55,48 @@ const wheel=createEmoteWheel`],
 ['fore.position.copy(wrist.position);','if(!right&&puppetAnchor){elbow.set(-.40,-.42,-.20);}\n        fore.position.copy(wrist.position);']
 ],
 'crew-voice.js':[
-['let frames = [], lead',`let currentPuppet=-1, micEnvelope=0, envelopeAt=0;
+['let frames = [], lead',`let currentPuppet=-1, micEnvelope=0, envelopeAt=0, sidetone=null, nextSidetone=0;
+function audition(data){
+  if(!output||!data.audition||currentPuppet!==data.actor||currentPuppet<0||muted||receiveOnly)return;
+  const ac=output.context;
+  if(!sidetone){sidetone=ac.createGain();sidetone.gain.value=.32;sidetone.connect(output);}
+  const clip=ac.createBuffer(1,data.audition.length,VOICE_RATE);clip.copyToChannel(data.audition,0);
+  const source=ac.createBufferSource();source.buffer=clip;source.connect(sidetone);source.onended=()=>source.disconnect();
+  const at=Math.max(ac.currentTime+.004,Math.min(nextSidetone,ac.currentTime+.09));source.start(at);nextSidetone=at+clip.duration;
+}
+function silenceAudition(){if(sidetone){sidetone.disconnect();sidetone=null;}nextSidetone=0;}
 function puppetMode(actor){
   if(currentPuppet===actor)return;
-  currentPuppet=actor;capture?.port.postMessage({puppet:actor});
+  silenceAudition();currentPuppet=actor;capture?.port.postMessage({puppet:actor});
 }
 function puppetLevel(){return mode==="live"&&!muted&&!receiveOnly&&performance.now()-envelopeAt<150?micEnvelope:0;}
 let frames = [], lead`],
-['if(!inCrew){\n    if(soloCave)sampleSpeech', 'micEnvelope=Math.min(1,Math.max(0,(data.rms-.006)*12));envelopeAt=performance.now();\n  if(!inCrew){\n    if(soloCave)sampleSpeech'],
+['generation++;monitorGain?.disconnect();','generation++;silenceAudition();monitorGain?.disconnect();'],
+['if(!inCrew&&soloCave!==!!soloEar){','const soloListening=!!soloEar||currentPuppet>=0;\n  if(!inCrew&&soloCave!==soloListening){'],
+['soloCave=!!soloEar;stop();','soloCave=soloListening;stop();'],
+['if(!inCrew){\n    if(soloCave)sampleSpeech', 'micEnvelope=Math.min(1,Math.max(0,(data.rms-.006)*12));envelopeAt=performance.now();\n  if(!inCrew){\n    audition(data);\n    if(soloPose)sampleSpeech'],
 ['capture.port.onmessage = collect;', 'capture.port.onmessage = collect;capture.port.postMessage({puppet:currentPuppet});'],
 ['export const crewVoice = {','export const crewVoice = {puppetMode,puppetLevel,']
 ],
 'voice-capture.js':[
 ['import { FRAME_SAMPLES','import {PuppetVoice} from "./puppets/voice.mjs";\nimport { FRAME_SAMPLES'],
 ['this.levelOnly=options.', 'this.puppet=new PuppetVoice(VOICE_RATE);\n    this.port.onmessage=e=>this.puppet.set(e.data?.puppet);\n    this.levelOnly=options.'],
+['if(this.levelOnly)this.port.postMessage({rms});',`if(this.levelOnly){
+            if(this.puppet.target>=0&&rms>.003){
+              const audition=this.samples.slice();this.puppet.process(audition);
+              this.port.postMessage({rms,audition,actor:this.puppet.target},[audition.buffer]);
+            }else this.port.postMessage({rms});
+          }`],
 ['const bytes=encodeVoice(this.samples);','this.puppet.process(this.samples);\n            const bytes=encodeVoice(this.samples);']
 ]
 };
 export function patch(name,source){
   let s=source.replace(/\r\n/g,'\n');
+  if(s.startsWith('// KURE left-hand puppets · 1'))return s;
   if(name==='gloves.js')s='import {puppetRig} from "./puppets/model.js";\n'+s;
   for(const [a,b] of changes[name]){
     if(s.split(a).length!==2)throw new Error('KURE integration point changed in '+name+': '+a.slice(0,60));
     s=s.replace(a,()=>b);
   }
-  return s;
+  return '// KURE left-hand puppets · 1\n'+s;
 }
