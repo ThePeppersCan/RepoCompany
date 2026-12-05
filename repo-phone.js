@@ -2,7 +2,7 @@
  'use strict';
  if(document.documentElement.dataset.repoCompanion!=='true')return;
  const wantsInstall=new URL(location.href).searchParams.get('install')==='1';
- const allowed=name=>/^(wibs|wibsworth|reparty)$/.test(name)||/^account(?:\/(?:profile|friends|inventory|achievements|settings|shop|binder|slabs)(?:\/[a-zA-Z0-9_-]+)?)?$/.test(name);
+ const allowed=name=>/^(wibs|wibsworth|reparty)$/.test(name)||/^account(?:\/(?:profile|friends|inventory|achievements|settings|shop)(?:\/[a-zA-Z0-9_-]+)?)?$/.test(name);
  const back=document.querySelector('#account-menu .account-return');if(back)back.textContent='Back to Wibs';document.querySelector('#account-menu .account-back')?.setAttribute('aria-label','Back to Wibs');const footer=document.querySelector('#account-menu .account-footer>span');if(footer)footer.textContent='Repo Company · Your account';
  const open=()=>{if(!window.repoAccount?.state.user)return;window.accountMenu?.close({route:false});window.repoMessaging?.open('',{intro:false});};
  window.repoCollection=Object.freeze({open});

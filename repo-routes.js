@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  const paths = {collection: '/', wibs: '/Wibs', wibsworth: '/Wibsworth', reparty: '/Reparty', account: '/Account', moratales: '/Moratales', manager: '/VelmoraManager', morogue: '/Morogue', kure: '/KURE', 'velmora-tales': '/VelmoraTales', 'comp-run': '/CompRun', 'comp-9': '/Comp9', demos: '/Demos'};
-  const tabs = ['profile', 'friends', 'inventory', 'achievements', 'shop', 'settings', 'binder', 'slabs'];
+  const paths = {collection: '/', wibs: '/Wibs', wibsworth: '/Wibsworth', reparty: '/Reparty', account: '/Account', moratales: '/Moratales', manager: '/VelmoraManager', morogue: '/Morogue', kure: '/KURE', 'velmora-tales': '/VelmoraTales', 'comp-run': '/CompRun', 'comp-9': '/Comp9'};
+  const tabs = ['profile', 'friends', 'inventory', 'achievements', 'shop', 'settings'];
   const overlay = name => name === 'wibs' || name === 'wibsworth' || name === 'reparty';
   const companion = () => document.documentElement.dataset.repoCompanion === 'true';
   const companionRoute = route => /^(wibs|wibsworth|reparty)$/.test(route)||/^account(?:\/|$)/.test(route)?route:'wibs';
@@ -16,13 +16,12 @@
       return paths.account + (section === 'profile' && !item ? '' : '/' + titleCase(section)) +
         (item ? '/' + (section === 'achievements' && paths[item] ? paths[item].slice(1) : encodeURIComponent(item)) : '');
     }
-    if (name === 'demo' && tab) return paths.demos + '/' + encodeURIComponent(tab);
     return paths[name] || paths.collection;
   }
   function read() {
     const hash = location.hash.slice(1);
     if(companion())return companionRoute(hash);
-    if (/^(collection|moratales|manager|morogue|kure|velmora-tales|comp-run|comp-9|demos|wibs|wibsworth|reparty)$/.test(hash) || /^account(?:\/(?:profile|friends|inventory|achievements|progress|shop|settings|binder|slabs)(?:\/[a-zA-Z0-9_-]+)?)?$/.test(hash) || /^demo\/[a-z0-9_-]+$/.test(hash)) return hash;
+    if (/^(collection|moratales|manager|morogue|kure|velmora-tales|comp-run|comp-9|wibs|wibsworth|reparty)$/.test(hash) || /^account(?:\/(?:profile|friends|inventory|achievements|progress|shop|settings)(?:\/[a-zA-Z0-9_-]+)?)?$/.test(hash)) return hash;
     const parts = location.pathname.replace(/\/$/, '').split('/').slice(1);
     const name = Object.keys(paths).find(key => paths[key] === '/' + parts[0]);
     if (name === 'account') {
@@ -31,7 +30,6 @@
       if (!tabs.includes(tab)) return 'account/profile';
       return 'account/' + tab + (item ? '/' + (tab === 'achievements' ? Object.keys(paths).find(key => paths[key] === '/' + item) || item.toLowerCase() : item) : '');
     }
-    if (name === 'demos' && parts[1]) return 'demo/' + parts[1];
     return name || 'collection';
   }
   function normalize() {

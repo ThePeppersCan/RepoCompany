@@ -103,6 +103,19 @@ function demoHarness() {
     dialog: { showErrorBox() {}, showMessageBox: async () => { throw Error('Web demos must not show a Morogue run-exit dialog.'); } },
     shell: { openExternal: async url => { externalLinks.push(url); } }
   } });
+  // Exercise the legacy bridge lifecycle with a fixture catalogue.
+  h.context.fixture.legacyDemos = [
+      { id: 'deadbeat', name: 'REPOMETRY', origin: 'https://deadbeat-nightmare-dash.fluffy-star-4855.chatgpt.site', webEntry: 'https://deadbeat-nightmare-dash.fluffy-star-4855.chatgpt.site/', embedded: true, runtime: 'repometry' },
+      { id: 'runners', name: 'Repo Runners', origin: 'https://repocompany.uk', webEntry: 'https://repocompany.uk/repo-runners/?embedded=1', embedded: true, runtime: 'runners' },
+      { id: 'broomflight', name: 'Broomflight', origin: 'https://repocompany.uk', webEntry: 'https://repocompany.uk/broomflight/?embedded=1', embedded: true, runtime: 'broomflight' },
+      { id: 'dragonbound', name: 'Dragonbound', origin: 'https://dragonbound.repocompany.uk', webEntry: 'https://dragonbound.repocompany.uk/', embedded: true, runtime: 'dragonbound' },
+      ...[
+        ['diver', 'Repo Diver'], ['goblin', 'Goblin Bomb Party'],
+        ['rooftops', 'Repo Rooftops'], ['seas', 'High Seas'], ['sports', 'Repo Sports']
+      ].map(([id, name]) => ({ id, name, origin: 'https://repocompany.uk', webEntry: 'https://repocompany.uk/legacy-runtime.html?dashboard=' + id, embedded: true }))
+    ];
+  h.context.fixture.legacyGame = { id: 'dragonbound', name: 'Dragonbound', genre: 'Fantasy adventure', tagline: 'A new journey awaits.', description: 'Discover another adventure from the world of Velmora.', origin: 'https://dragonbound.repocompany.uk', delivery: 'web', installable: false, art: 'assets/dragonbound-menu.png' };
+  h.run('config.demos=fixture.legacyDemos;config.games.push(fixture.legacyGame)');
   h.contents.getURL = () => h.frame.url;
   h.contents.executeJavaScript = async script => { scripts.push(script); return true; };
   h.context.fixture.account.identity = '11111111-2222-4333-8444-555555555555';
@@ -175,10 +188,10 @@ test('a trusted portal cannot call shell-only actions or invent native commands'
 test('portal state exposes only public account and game metadata', async () => {
   const h = portalHarness();
   const value = await h.invoke({ sender: h.contents, senderFrame: h.frame }, 'state');
-  assert.equal(value.account.username, 'LauncherTest'); assert.equal(value.catalog.games.length, 7);
+  assert.equal(value.account.username, 'LauncherTest'); assert.equal(value.catalog.games.length, 6);
   assert.deepEqual(Array.from(value.catalog.games.filter(game => game.delivery === 'hosted'), game => game.id), ['kure']);
   assert.deepEqual(Array.from(value.catalog.games.filter(game => game.delivery === 'download'), game => game.id), ['morogue', 'moratales', 'manager', 'comp-run']);
-  assert.deepEqual(Array.from(value.catalog.demos, demo => demo.id), ['deadbeat', 'runners', 'broomflight', 'dragonbound', 'diver', 'goblin', 'rooftops', 'seas', 'sports']);
+  assert.deepEqual(Array.from(value.catalog.demos), []);
   assert.equal(value.library.morogue.status, 'installed');
   assert.doesNotMatch(JSON.stringify(value), /TEST_ONLY_ACCESS_TOKEN|TEST_ONLY_INTERNAL_ACCOUNT_ID|access_token|refresh_token|developmentManifest|manifestUrl|approvedOrigins/);
 });
@@ -366,7 +379,7 @@ test('legacy runtime URLs cannot bypass the demo gate through missing, unknown o
     assert.equal(request(pathname), true, pathname);
   }
   for (const collection of ['binder', 'slabs', 'pack']) {
-    assert.equal(request('/legacy-runtime.html?dashboard=' + collection), false, 'existing collection tools remain usable');
+    assert.equal(request('/legacy-runtime.html?dashboard=' + collection), true, 'retired collection tools are blocked');
     assert.equal(request('/legacy-runtime.html?dashboard=' + collection, 'mainFrame'), true, 'the collection runtime stays inside its website frame');
   }
   assert.deepEqual(h.scripts, []); assert.deepEqual(h.libraryCalls, []);

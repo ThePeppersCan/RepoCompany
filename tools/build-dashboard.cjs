@@ -9,24 +9,28 @@ require('node:child_process').execFileSync(process.execPath,[path.join(__dirname
 require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'test-wibsworth-game-guide.cjs')],{stdio:'inherit'});
 require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'test-wibsworth-conversations.cjs')],{stdio:'inherit'});
 fs.mkdirSync(dist,{recursive:true});
-const includeDirs=['comp-run-preview','comp-run-downloads','assets','game-integrations','original-case-assets','account-assets','audio','vendor','dragonbound-career-mode','reparty','repo-runners'];
+const includeDirs=['comp-run-preview','comp-run-downloads','assets','game-integrations','original-case-assets','account-assets','audio','vendor','dragonbound-career-mode','reparty'];
 const requiredStaticAssets=['moratales-characters.html','moratales-characters.js','moratales-characters.css','repo-character-sync.js','repo-client-download.css','repo-messaging.js','repo-messaging.css'];
 for(const name of requiredStaticAssets)if(!fs.existsSync(path.join(root,name)))throw Error('Missing static page asset: '+name);
 let files=0;
 function copy(src,dest){
  const relative=path.relative(root,src).replaceAll('\\','/');
+ if(retired.has(relative))return;
  if(/^reparty\/(?:game-(?:mode|player|cards)\.|soundtrack-mode\.|soundtracks(?:\/|$)|supabase(?:\/|$)|tools(?:\/|$)|reparty\.css$)/.test(relative)){const target=path.resolve(dest);if(!target.startsWith(path.resolve(dist)+path.sep))throw Error('Invalid retired asset path.');if(fs.existsSync(target))fs.rmSync(target,{recursive:true,force:true});return;}
  const stat=fs.lstatSync(src);if(stat.isSymbolicLink())throw Error('Security preflight: public symlink is not allowed: '+relative);
  if(stat.isDirectory()){if(security.forbidden(relative))throw Error('Security preflight: private directory cannot be published: '+relative);fs.mkdirSync(dest,{recursive:true});for(const name of fs.readdirSync(src))if(!['node_modules','.git','.wrangler','tests','QA','work'].includes(name))copy(path.join(src,name),path.join(dest,name));}
  else{if(/\.(sql|md|toml|map|ts|cjs)$/i.test(src))return;security.inspectFile(src,relative);fs.copyFileSync(src,dest);files++;}
 }
+// Remove these entry points even when a previous build populated dist.
+const retired = new Set(['broomflight','repo-runners','legacy-runtime.html','legacy-launcher.js','demo-library.js','demo-library.css','account-binder.js','account-binder.css','account-pack.js','account-pack.css','dashboard-card-catalog.json','repo-sports-quidditch-v2-test.html','assets/quidditch-tcg','assets/quidditch-tcg-binder','assets/rcg','account-assets/standard-pack.png','account-assets/world-cup-pack.png','account-assets/limited-pack.png']);
+for(const name of retired) fs.rmSync(path.join(dist,name),{recursive:true,force:true});
 for(const name of fs.readdirSync(root)){
+ if(retired.has(name))continue;
  if(requiredStaticAssets.includes(name)||includeDirs.includes(name))copy(path.join(root,name),path.join(dist,name));
  else if(fs.statSync(path.join(root,name)).isFile()&&(/\.(html|css|js|png|jpg|webp|mp3|json|ico)$/i.test(name)||['_headers','_redirects'].includes(name))&&(!name.includes('test')||name==='repo-sports-quidditch-v2-test.html')&&!['package-lock.json','package.json'].includes(name))copy(path.join(root,name),path.join(dist,name));
 }
 require('./build-web-login.cjs')(root,dist);
 require('./build-game-loader.cjs')(root,dist);
-require('./build-broomflight.cjs')(root);
 files+=require('./build-launcher-feed.cjs').buildLauncherFeed(root,dist);
 const publicPages=require('./build-public-pages.cjs')(root,dist,{production});
 if(!production){
@@ -39,7 +43,7 @@ fs.copyFileSync(path.join(root,'account-access.html'),path.join(dist,'account-ac
 // The custom domain can retain assets longer than Pages' cache headers request.
 // Content versions keep HTML and its scripts/styles from different releases mixing.
 require('./version-reparty-assets.cjs').versionRepartyAssets(dist);
-for(const html of [...publicPages,'app/index.html','account-access/index.html','reparty/index.html','repo-runners/index.html','index.html','legacy-runtime.html','avatar-studio.html','game-achievements-bridge.html','game-playtime-bridge.html','moratales-characters.html','morogue-account-bridge.html']){
+for(const html of [...publicPages,'app/index.html','account-access/index.html','reparty/index.html','index.html','avatar-studio.html','game-achievements-bridge.html','game-playtime-bridge.html','moratales-characters.html','morogue-account-bridge.html']){
 const entry=path.join(dist,html);if(!fs.existsSync(entry))continue;
 fs.writeFileSync(entry,fs.readFileSync(entry,'utf8').replace(/\b(src|href)="([^"?#]+\.(?:js|css))(?:\?[^"#]*)?"/g,(attribute,key,url)=>{
  if(/^(?:[a-z]+:)?\/\//i.test(url))return attribute;

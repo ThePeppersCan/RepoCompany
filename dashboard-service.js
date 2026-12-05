@@ -1,7 +1,7 @@
 (() => {
  'use strict';
  const config=window.repoDashboardConfig,db=window.supabase.createClient(config.url,config.key);
- const state={ready:false,user:null,character:null,bank:null,cards:[],slabs:[],frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null,error:'',collectionError:'',socialError:'',loading:false};
+ const state={ready:false,user:null,character:null,bank:null,frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null,error:'',socialError:'',loading:false};
  let generation=0,game='',refreshPromise=null,heartbeatTimer=null;
  const notify=()=>dispatchEvent(new CustomEvent('repo-account-state',{detail:state}));
  const first=data=>Array.isArray(data)?data[0]:data;
@@ -28,16 +28,12 @@
    try{
     const {data:{user},error}=await db.auth.getUser();
     if(revision!==generation)return;
-    if(error||!user){Object.assign(state,{user:null,character:null,bank:null,cards:[],slabs:[],frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null,error:'',collectionError:'',socialError:''});return;}
-    if(state.user?.id!==user.id)Object.assign(state,{bank:null,cards:[],slabs:[],frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null});
+    if(error||!user){Object.assign(state,{user:null,character:null,bank:null,frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null,error:'',socialError:''});return;}
+    if(state.user?.id!==user.id)Object.assign(state,{bank:null,frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null});
     state.user=user;state.character=await rpc('get_my_character');if(!state.character)throw new Error('Your player profile could not be loaded. Please try signing in again.');
-    const results=await Promise.allSettled([rpc('get_my_bank'),rpc('get_my_quidditch_tcg_collection'),rpc('get_my_rcg_slab_binder_view'),rpc('get_my_world_cup_pack_event_state',{p_username:state.character.username})]);
+    const bank=await rpc('get_my_bank').catch(()=>null);
     if(revision!==generation)return;
-    state.bank=results[0].status==='fulfilled'?results[0].value:null;
-    state.cards=results[1].status==='fulfilled'&&Array.isArray(results[1].value?.cards)?results[1].value.cards:[];
-    if(results[3].status==='fulfilled')for(const card of results[3].value?.cards||[])if(!state.cards.includes(card))state.cards.push(card);
-    state.slabs=results[2].status==='fulfilled'&&Array.isArray(results[2].value?.slabs)?results[2].value.slabs:[];
-    state.collectionError=results[0].status==='rejected'||results[1].status==='rejected'?'Some collection data could not be loaded. Retry before making a purchase.':'';
+    state.bank=bank;
     state.error='';await Promise.all([refreshSocial(),refreshFrames(),refreshCompRunFinishes(),refreshCompRunRunners(),refreshPlayRewards()]);await heartbeat();
    }catch(e){if(revision===generation)state.error=e.message;}
    finally{if(revision===generation){state.ready=true;state.loading=false;notify();}refreshPromise=null;}
@@ -53,7 +49,7 @@
   if(create&&!result.data.session)throw new Error('Your account was created, but sign-in requires confirmation. Contact Repo Company support.');
   await refresh();if(state.error)throw new Error(state.error);
  }
- async function signOut(){await heartbeat(false);await db.auth.signOut();generation++;Object.assign(state,{user:null,character:null,bank:null,cards:[],slabs:[],frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null,error:'',collectionError:'',socialError:'',ready:true});notify();}
+ async function signOut(){await heartbeat(false);await db.auth.signOut();generation++;Object.assign(state,{user:null,character:null,bank:null,frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null,error:'',socialError:'',ready:true});notify();}
  async function refreshFrames(){
   const userId=state.user?.id,revision=generation;if(!userId)return;
   try{const [row,rewards]=await Promise.all([rpc('get_my_avatar_frames'),api('frame-rewards')]);if(!Array.isArray(row?.owned)||!Array.isArray(rewards?.owned))throw Error('Your frames could not be loaded.');if(state.user?.id!==userId||revision!==generation)return;state.frames=[...new Set([...row.owned,...rewards.owned])];state.framesError='';}
@@ -120,34 +116,7 @@
   const row=await api('frame',{frameId:id});if(state.user?.id!==userId||revision!==generation)throw Error('Your account changed. Refresh your profile.');
   if(!row.ok||row.frame_id!==id)throw Error('Your frame could not be confirmed.');if(state.social?.profile)state.social.profile.frame_id=id;notify();return row;
  }
- let buying=false;
- async function buyPack(){
-  if(buying)throw new Error('Your purchase is already processing.');
-  if(!state.user)throw new Error('Sign in to buy a pack.');
-  buying=true;
-  try{const row=await rpc('buy_quidditch_tcg_pack');if(!row||!Number.isFinite(Number(row.new_gp)))throw new Error('Could not confirm your purchase. Refresh your inventory before trying again.');state.bank={gp:Number(row.new_gp),items:row.bank_items||{}};notify();return row;}
-  finally{buying=false;}
- }
- let openingPack=false;
- async function openPack(){
-  if(openingPack)throw new Error('Your pack is already opening.');
-  if(!state.user)throw new Error('Sign in to open a pack.');
-  if(Number(state.bank?.items?.quidditch_tcg_pack||0)<1)throw new Error('You have no unopened packs.');
-  openingPack=true;
-  try{
-   // The existing server transaction consumes the pack and chooses/saves its card.
-   // Never retry this mutation automatically after an uncertain network response.
-   const row=await rpc('open_quidditch_tcg_pack');
-   if(!row?.card_id||!Array.isArray(row.owned_cards)||!row.bank_items)throw new Error('The pack result could not be confirmed.');
-   state.bank={...state.bank,items:row.bank_items};
-   state.cards=[...row.owned_cards];
-   for(const key of ['one','two'])if(row['skill_'+key+'_total']!=null&&row['skill_'+key]){
-    state.character[String(row['skill_'+key]).replace(/_xp$/,'')+'_xp']=Number(row['skill_'+key+'_total']);
-   }
-   notify();return row;
-  }finally{openingPack=false;}
- }
- window.repoAccount=Object.freeze({state,refresh,refreshSocial,refreshFrames,refreshCompRunFinishes,buyCompRunFinish,refreshCompRunRunners,buyCompRunRunner,signIn,signOut,buyPack,openPack,buyFrame,equipFrame,api,rpc,db,setGame(id){game=id;heartbeat();},setAvatar:async avatar=>{const userId=state.user?.id,revision=generation;if(!userId)throw Error('Sign in to save your avatar.');const result=await api('avatar',{avatar});if(!result.ok||!result.avatar)throw Error('Your avatar could not be confirmed. Please reload your profile.');if(state.user?.id!==userId||generation!==revision)throw Error('Your account changed. Reload your profile.');if(state.social?.profile){state.social.profile.avatar=result.avatar;state.social.profile.photo_version=null;}notify();dispatchEvent(new Event('repo-profile-picture'));return result.avatar;},setProfile:async values=>{await api('profile',values);await refreshSocial();}});
+ window.repoAccount=Object.freeze({state,refresh,refreshSocial,refreshFrames,refreshCompRunFinishes,buyCompRunFinish,refreshCompRunRunners,buyCompRunRunner,signIn,signOut,buyFrame,equipFrame,api,rpc,db,setGame(id){game=id;heartbeat();},setAvatar:async avatar=>{const userId=state.user?.id,revision=generation;if(!userId)throw Error('Sign in to save your avatar.');const result=await api('avatar',{avatar});if(!result.ok||!result.avatar)throw Error('Your avatar could not be confirmed. Please reload your profile.');if(state.user?.id!==userId||generation!==revision)throw Error('Your account changed. Reload your profile.');if(state.social?.profile){state.social.profile.avatar=result.avatar;state.social.profile.photo_version=null;}notify();dispatchEvent(new Event('repo-profile-picture'));return result.avatar;},setProfile:async values=>{await api('profile',values);await refreshSocial();}});
  db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_IN'||event==='SIGNED_OUT')setTimeout(refresh,0);});
  document.addEventListener('visibilitychange',()=>{heartbeat();if(!document.hidden&&state.user){refreshSocial();refreshFrames();refreshCompRunFinishes();refreshCompRunRunners();refreshPlayRewards();}});
  addEventListener('repo-play-rewards',()=>refreshPlayRewards());

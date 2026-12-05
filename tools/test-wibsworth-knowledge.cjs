@@ -115,8 +115,8 @@ async function run(){
   for(const question of ['what games are available','what games are avalible','what games are avablie','games?','What can I play?','What can I play with a friend?','Recommend a game','Do you have any multiplayer games?','Anything relaxing to play?']){
     result=ask(question,{history:[{role:'user',content:'What are the best combos in Morogue?'}]});
     assert.equal(result.intent,'catalogue',question);
-    assert.ok(result.context.includes('Moratales')&&result.context.includes('Repo Runners'),question);
-    assert.ok(result.context.includes('two-player co-op')&&result.context.includes('solo and online'),question);
+    assert.ok(result.context.includes('Moratales')&&!result.context.includes('Repo Runners'),question);
+    assert.ok(result.context.includes('two-player co-op')&&!result.context.includes('solo and online'),question);
     assert.ok(!result.context.includes('Glass Pepper')&&!result.evidence.length,'A catalogue question must not inherit item statistics');
   }
   result=ask('Which ones can I play with a friend?',{history:[{role:'user',content:'what games are avalible'}]});
@@ -125,7 +125,7 @@ async function run(){
     assert.equal(ask(question).scope,'general','External game or music questions must remain general knowledge');
   }
   result=ask('What demos are available?');
-  assert.ok(result.context.includes('Repo Runners')&&result.context.includes('Repo Sports'));
+  assert.ok(!result.context.includes('Repo Runners')&&result.context.includes('demo collection has been retired'));
   result=ask('How do I share my screen on Wibs?');
   assert.ok(result.facts.some(f=>f.id==='wibs-screen-share'));
   assert.ok(!result.facts.some(f=>f.product==='sports'));

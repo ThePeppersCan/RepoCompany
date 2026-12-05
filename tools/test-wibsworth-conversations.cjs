@@ -155,7 +155,7 @@ const scenarios=[
  ]],
  ['Topic boundaries, unknowns and returning to games',[
   ['Tell me about Moratales',/Moratales/],
-  ['What games can I play?',/Main games.*Demos/s],
+  ['What games can I play?',/Main games.*KURE/s],
   ['Now Morogue',/Morogue/],
   ['What does Glass Pepper do?',/75 brass/],
   ['thanks',/welcome/,{social:true}],
@@ -170,7 +170,7 @@ const scenarios=[
   ['what is repo company',/Repo Company.*Wibs.*Reparty/s],
   ['tell me more',/Moratales.*café.*Velmora Manager.*club.*Morogue.*roguelite/s,{newInfo:true}],
   ['go on',/Wibs.*direct messages.*Reparty.*rooms.*Account/s,{newInfo:true}],
-  ['what else?',/Demos.*Repo Runners.*Broomflight/s],
+  ['what else?',/demo collection has been retired/s],
   ['more details please',/covered.*main features|main features.*covered/i,{missing:true}],
   ['well about the games',/Moratales.*café.*Velmora Manager.*club.*Morogue.*roguelite/s],
   ['could you elaborate?',/WASD.*five save slots.*Espresso Brioche/s,{newInfo:true}],

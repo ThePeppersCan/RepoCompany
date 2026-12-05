@@ -14,7 +14,6 @@
     {id:'moratales',name:'Moratales',genre:'Story & life sim',tagline:'Story & life sim',glow:'125,155,113'},
     {id:'comp-run',name:'COMP-RUN',genre:'First-person horror parkour',tagline:'Keep moving. Don’t look back.',glow:'194,37,35'},
     {id:'manager',name:'Velmora Manager',genre:'Fantasy sports management',tagline:'Build your club. Shape its future.',glow:'91,137,190'},
-    {id:'demos',name:'Demos',genre:'Playable demos & minigames',tagline:'Including Dragonbound.',glow:'112,139,204'}
   ];
   // Crop the original source wordmarks. The Dragonbound lettering uses a single foil ink;
   // its letterforms are sampled directly from the original menu, never recreated as text.
@@ -27,7 +26,7 @@
     if(id==='morogue') return `<img class="morogue-wordmark ${extra}" src="${assets}morogue-logo.png" alt="">`;
     if(id==='manager') return `<svg class="source-logo manager-wordmark ${extra}" viewBox="57 178 2073 432" aria-hidden="true"><image href="${assets}manager-logo-clean.png" width="2167" height="725"/></svg>`;
     if(id==='dragonbound') return `<svg class="source-logo dragon-wordmark ${extra}" viewBox="783 148 670 143" aria-hidden="true"><g clip-path="url(#dragon-wordmark-crop)"><image href="${assets}dragonbound-menu.png" width="1672" height="941" filter="url(#dragon-foil)"/></g></svg>`;
-    return '<div class="demo-name">DEMOS<small>DEMO DISC 01</small></div>';
+    return '';
   }
   function cover(id) {
     let content='';
@@ -38,7 +37,6 @@
     if(id==='morogue') content=`<img class="cover-art" src="${assets}morogue-cover-art.png" alt=""><div class="cover-tint"></div>${logo(id,'cover-logo')}`;
     if(id==='manager') content=`<img class="cover-art" src="${assets}manager-menu.png" alt="">${logo(id,'cover-logo')}<span class="cover-edition">VELMORA MANAGER</span>`;
     if(id==='dragonbound') content=`<img class="cover-art" src="${assets}dragonbound-menu.png" alt=""><div class="cover-tint"></div>${logo(id,'cover-logo')}`;
-    if(id==='demos') content='<span class="demo-cover-kicker">THE PLAYABLE COLLECTION</span><strong class="demo-cover-title">DEMOS</strong><span class="demo-cover-edition">DEMO DISC 01</span><div class="printed-disc"></div><span class="demo-cover-footer">EXPLORE · PLAY · DISCOVER</span>';
     return window.dashboardScenes.coverPrint(id,content);
   }
   function spine(id) {
@@ -46,7 +44,7 @@
     if(id==='comp-9') return `<div class="case-spine spine-comp9"><div class="spine-publisher"><i class="publisher-mark"></i></div><img class="comp9-spine-art" src="${assets}comp9/spine.webp" alt=""></div>`;
     if(id==='comp-run') return `<div class="case-spine spine-comp-run"><div class="spine-publisher"><i class="publisher-mark"></i></div><img class="spine-logo" src="${assets}comp-run/comp-run-spine-logo.png" alt=""><div class="spine-picture"></div></div>`;
     if(id==='velmora-tales') return `<div class="case-spine spine-velmora-tales"><div class="velmora-spine-art" aria-hidden="true"></div><div class="spine-publisher"><i class="publisher-mark"></i></div><svg class="spine-logo" viewBox="0 195 2172 290" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><image href="${assets}velmora-tales-spine-logo.png" width="2172" height="724"/></svg></div>`;
-    const content=id==='demos'?'<strong class="spine-demo-name">DEMOS</strong><span class="spine-demo-edition">DEMO DISC 01</span><div class="printed-disc"></div>':`${logo(id,'spine-logo')}<div class="spine-picture"></div>`;
+    const content=`${logo(id,'spine-logo')}<div class="spine-picture"></div>`;
     return `<div class="case-spine spine-${id}"><div class="spine-publisher"><i class="publisher-mark"></i></div>${content}</div>`;
   }
   stack.dataset.caseCount=String(games.length);
@@ -105,7 +103,6 @@
   async function showOpen({animate=true,route=true}={}) {
     if((transitioning&&animate)||dashboard.dataset.launching)return;
     if(animate)window.dashboardAudio?.effect('open');
-    if(games[selected].id==='demos'){window.demoLibrary.open({route});return;}
     const game=games[selected],revision=++sceneRevision;
     transitioning=true;
     window.dashboardScenes.activate(game.id);
@@ -145,7 +142,6 @@
   dashboard.addEventListener('return-to-collection',()=>showCollection());
   window.repoCollection=Object.freeze({open(){
     window.repoReparty?.close();window.repoMessaging?.close();window.accountMenu?.close({route:false});
-    window.demoLibrary?.close(false);
     void showCollection({animate:false});
     dispatchEvent(new Event('repo-collection-open'));
   }});
@@ -160,7 +156,6 @@
   });
   function restoreRoute(id) {
     if(dashboard.dataset.launching)return;
-    if(window.repoLegacy?.game&&id!=='demo/'+window.repoLegacy.game)window.repoLegacy.close({route:false});
     if(id==='account'||id.startsWith('account/')){
       window.accountMenu.open({tab:id.split('/')[1]||'profile',player:id.split('/')[2]||'',game:id.split('/')[2]||'',route:false,origin:history.state?.returnHash||'#collection'});
       return;
@@ -169,11 +164,8 @@
     dashboard.classList.add('route-restore');
     sceneRevision++;transitioning=false;dashboard.classList.remove('opening');
     if(document.getElementById('gallery').open)document.getElementById('gallery').close();
-    window.demoLibrary.close(false);
-    const index=games.findIndex(g=>g.id===id&&g.id!=='demos');
-    if(id.startsWith('demo/')){choose(games.findIndex(g=>g.id==='demos'),false,false);showCollection({animate:false,route:false});window.demoLibrary.open({route:false,gameId:id.split('/')[1]});window.repoLegacy.open(id.split('/')[1]);}
-    else if(id==='demos'){choose(games.findIndex(g=>g.id==='demos'),false,false);showCollection({animate:false,route:false});window.demoLibrary.open({route:false});}
-    else if(index>=0){choose(index,false,false);showOpen({animate:false,route:false});}
+    const index=games.findIndex(g=>g.id===id);
+    if(index>=0){choose(index,false,false);showOpen({animate:false,route:false});}
     else showCollection({animate:false,route:false});
     // Commit direct/back navigation without briefly overlapping the collection and open case.
     void dashboard.offsetWidth;
@@ -187,7 +179,7 @@
     window.repoRoutes.register(restoreRoute);return;
   }
   const initial=location.hash.slice(1)||document.body.dataset.startGame;
-  if(initial==='demos'||initial?.startsWith('demo/')||initial==='account'||initial?.startsWith('account/')||window.dashboardScenes.ids.includes(initial)){
+  if(initial==='account'||initial?.startsWith('account/')||window.dashboardScenes.ids.includes(initial)){
     restoreRoute(initial);
     if(!location.hash)history.replaceState({scene:initial},'','#'+initial);
   }

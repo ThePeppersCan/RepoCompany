@@ -351,9 +351,8 @@ function handlePortalRequest(details, callback) {
   if (isPortalUrl(url.href) && (pathname === '/legacy-runtime.html' || standaloneDemo) && portalContentsId !== null && details.webContentsId === portalContentsId && ['mainFrame', 'subFrame'].includes(details.resourceType)) {
     const id = standaloneDemo || url.searchParams.get('dashboard');
     const embedded = (config.demos || []).find(demo => demo.embedded && (demo.runtime || 'legacy') === (standaloneDemo || 'legacy') && demo.id === id);
-    const collection = ['binder', 'slabs', 'pack'].includes(id);
     const granted = embedded && embeddedDemo?.id === id && account?.state.status === 'online' && account.identity === embeddedDemo.identity;
-    const allowed = !quitting && details.resourceType === 'subFrame' && (collection || granted);
+    const allowed = !quitting && details.resourceType === 'subFrame' && granted;
     if (!allowed && !quitting && details.resourceType === 'mainFrame' && embedded) void openDemos(id).catch(() => {});
     callback({ cancel: !allowed }); return;
   }

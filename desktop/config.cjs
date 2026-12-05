@@ -56,20 +56,8 @@ module.exports = function configuration(resourceRoot) {
         delivery: 'download', installable: true, manifestUrl: releaseOrigin + '/comp-run/manifest.json',
         approvedOrigins: [releaseOrigin],
         art: 'assets/comp-run/cover-art.webp', logo: 'assets/comp-run/comp-run-logo.png'
-      },
-      { id: 'dragonbound', name: 'Dragonbound', genre: 'Fantasy adventure', tagline: 'A new journey awaits.', description: 'Discover another adventure from the world of Velmora.', origin: 'https://dragonbound.repocompany.uk', delivery: 'web', installable: false, art: 'assets/dragonbound-menu.png' }
+      }
     ],
-    // These are the website's existing demo routes. Embedded titles retain the
-    // account bridge and runtime inside its original dashboard overlay.
-    demos: [
-      { id: 'deadbeat', name: 'REPOMETRY', origin: 'https://deadbeat-nightmare-dash.fluffy-star-4855.chatgpt.site', webEntry: 'https://deadbeat-nightmare-dash.fluffy-star-4855.chatgpt.site/', embedded: true, runtime: 'repometry' },
-      { id: 'runners', name: 'Repo Runners', origin: 'https://repocompany.uk', webEntry: 'https://repocompany.uk/repo-runners/?embedded=1', embedded: true, runtime: 'runners' },
-      { id: 'broomflight', name: 'Broomflight', origin: 'https://repocompany.uk', webEntry: 'https://repocompany.uk/broomflight/?embedded=1', embedded: true, runtime: 'broomflight' },
-      { id: 'dragonbound', name: 'Dragonbound', origin: 'https://dragonbound.repocompany.uk', webEntry: 'https://dragonbound.repocompany.uk/', embedded: true, runtime: 'dragonbound' },
-      ...[
-        ['diver', 'Repo Diver'], ['goblin', 'Goblin Bomb Party'],
-        ['rooftops', 'Repo Rooftops'], ['seas', 'High Seas'], ['sports', 'Repo Sports']
-      ].map(([id, name]) => ({ id, name, origin: 'https://repocompany.uk', webEntry: 'https://repocompany.uk/legacy-runtime.html?dashboard=' + id, embedded: true }))
-    ]
+    demos: []
   };
 };
