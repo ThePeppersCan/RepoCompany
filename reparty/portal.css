@@ -7,3 +7,5 @@
   height:auto; min-height:48px; padding:7px 12px; border:1px solid var(--wibs-line); border-radius:10px;
   flex-wrap:wrap; gap:10px; background:var(--wibs-surface);
 }
+/* A direct room link can create the player before the shell builds its sidebar. */
+#repo-reparty.room-view:has(> iframe) > .repo-reparty-body { display:none; }
