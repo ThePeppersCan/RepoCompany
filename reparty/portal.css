@@ -1,0 +1,6 @@
+/* The collection and Wibs keep their own navigation and layout. */
+#repo-reparty.room-view .repo-reparty-body { grid-template-columns:minmax(0,1fr); }
+#repo-reparty.room-view .repo-reparty-body > :is(.ws-rp-sidebar,.ws-divider) { display:none; }
+#repo-reparty.room-view > .repo-reparty-bar { flex:none; min-height:52px; height:auto; padding-block:3px; }
+/* A direct room link can create the player before the shell builds its sidebar. */
+#repo-reparty.room-view:has(> iframe) > .repo-reparty-body { display:none; }

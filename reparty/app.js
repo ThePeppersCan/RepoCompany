@@ -21,13 +21,13 @@ const sessionAuth = window.supabase && createRepartyAuth({
   }
 });
 let db = sessionAuth?.account;
-let user = null, room = null, roomId = null, selectedPlaylist = null, channel = null;
+let user = null, room = null, roomId = null, channel = null;
 let player = null, playerReady = false, playerVideo = null, youtubePromise = null;
 let playerReadyTimer = null, loadGuardUntil = 0, skipTimer = null, shieldTimer = null;
 let offset = 0, suppressUntil = 0, blocked = false, pendingPlayback = false;
 let poll = null, refreshing = false, refreshAgain = false, toastTimer = null, refreshTimer = null;
 let queueSignature = '', membersSignature = '', messageSignature = '', lastMessageId = 0, unread = 0, messagesLoaded = false;
-let lastCorrection = 0, editAction = null;
+let lastCorrection = 0;
 let connectionReady = false, generation = 0, authUserId = null, accessToken = null;
 let queueFilter = '', renderedPlaying = null, centreOnPlaying = true;
 const UNPLAYABLE = [2, 100, 101, 150];
@@ -50,7 +50,7 @@ function listeningMedia(){
  return {mediaId:pb?.video_id||'',listening:!!roomId&&!!pb?.playing&&!localPaused&&!localMuted&&localVolume>0&&(suno||vdoPlayer.connected||!!youtube&&player.getPlayerState()===1),position:suno?playbackPosition(pb,Date.now()+offset):youtube?player.getCurrentTime():0,duration:suno&&item?sunoQueueDuration(item):youtube?player.getDuration():0,sampledAt:Date.now()};
 }
 function mediaState(){return {...listeningMedia(),authenticated:!!user,active:!!roomId,room:room?.name||'',roomId:roomId||'',title:playingEntry()?.item.title||'',playing:!!room?.playback?.playing&&!localPaused,paused:localPaused,muted:localMuted,volume:localVolume,canControl:!!room?.playback?.video_id,canVolume:!sunoActive()||nativeSunoPlayback(),provider:vdoActive()?'vdo':sunoActive()?'suno':'youtube',connected:connectionReady,suno:sunoActive()?{id:room.playback.video_id.slice(5),position:playbackPosition(room.playback,Date.now()+offset),sampledAt:Date.now(),playing:room.playback.playing&&!localPaused}:null};}
-function publishMedia(){const next=mediaState();$('workspaceRoomName').textContent=next.room||'Reparty';$('workspaceConnection').textContent=next.connected?'Connected':next.active?'Reconnecting…':'Choose a room';const signature=JSON.stringify(next);if(signature===lastMediaState)return;lastMediaState=signature;if(parent!==window)parent.postMessage({type:'repo-reparty-state',state:next},location.origin);}
+function publishMedia(){const next=mediaState();$('workspaceRoomName').textContent=next.room||'Rooms';$('workspaceConnection').textContent=next.connected?'Connected':next.active?'Reconnecting…':'Choose a room';const signature=JSON.stringify(next);if(signature===lastMediaState)return;lastMediaState=signature;if(parent!==window)parent.postMessage({type:'repo-reparty-state',state:next},location.origin);}
 setInterval(()=>{if(roomId)publishMedia();},2000);
 function saveAudio(){try{localStorage.setItem('repo-reparty-audio',JSON.stringify({volume:localVolume,muted:localMuted}));}catch{}}
 async function localControl(action,value){
@@ -172,7 +172,7 @@ async function goHome() {
   $('startRoom').hidden=false;$('startRoom').textContent='Join shared room';$('emptyHint').textContent='You left the room.';$('startRoom').focus();
 }
 $('workspaceRooms').onclick=()=>openLobby();$('workspaceInvite').onclick=()=>$('roomLink').click();
-$('lobbyBack').onclick=()=>{$('lobby').close();lobbyRequest++;lobbyMode=null;$('changeRoom').focus();};
+$('lobbyBack').onclick=()=>{$('lobby').close();lobbyRequest++;lobbyMode=null;$('workspaceRooms').focus();};
 $('refreshRooms').onclick=()=>loadRooms();$('moreRooms').onclick=()=>loadRooms(true);
 setInterval(()=>{if($('lobby').open&&user&&!lobbyLoading)loadRooms();},30000);
 const avatarElement = (id, name) => profiles.avatar(id, name);
@@ -231,11 +231,11 @@ function setConnected(ok, label) {
   connectionReady = ok;
   $('connection').textContent = label;
   $('syncLabel').textContent = ok ? 'In sync' : roomId ? 'Reconnecting' : 'Not connected';
-  ['addButton', 'builtinPlaylist', 'repeatMode', 'shuffleMode', 'newPlaylist', 'renamePlaylist', 'deletePlaylist', 'playlistSelect', 'sendMessage', 'message', 'tvMessage'].forEach(id => { $(id).disabled = !ok; });
+  ['addButton', 'repeatMode', 'shuffleMode', 'sendMessage', 'message', 'tvMessage'].forEach(id => { $(id).disabled = !ok; });
   const hasVideo = !!room?.playback?.video_id;
   ['togglePlay', 'nextVideo', 'seek', 'jumpNow'].forEach(id => { $(id).disabled = !ok || !hasVideo; });
   $('resync').disabled = !ok;
-  $('roomLink').disabled = !roomId;
+  $('workspaceInvite').disabled = $('roomLink').disabled = !roomId;
   mediaControls();
 }
 async function rpc(action, data = {}, target = roomId) {
@@ -246,7 +246,9 @@ async function rpc(action, data = {}, target = roomId) {
   if (response?.server_time) offset = Date.parse(response.server_time) - (started + Date.now()) / 2;
   return response;
 }
-function playlist() { return room?.playlists.find(p => p.id === selectedPlaylist); }
+function roomTracks() {
+  return (room?.playlists || []).flatMap(playlist => playlist.items.map(item => ({ item, playlist })));
+}
 function playingEntry() {
   for (const p of room?.playlists || []) {
     const item = p.items.find(i => i.id === room.playback.item_id);
@@ -256,7 +258,8 @@ function playingEntry() {
 }
 async function mutate(action, data = {}, retry = true) {
   const target = roomId, ticket = generation;
-  const response = await rpc(action, data, target);
+  const queueAction = ['move', 'next', 'suno_next', 'skip_unavailable'].includes(action);
+  const response = await rpc(action, queueAction ? {...data, room_queue:true} : data, target);
   if (target === roomId && ticket === generation) {
     if (response.stale) {
       await refresh();
@@ -274,17 +277,16 @@ function applySnapshot(data) {
   room = data.room;
   $('roomName').textContent = room.name;
   document.title = `${room.name} · Reparty`;
-  $('roomFootnote').textContent = vdoActive() ? 'Live stream · Pause or seek in the VDO.Ninja host tab.' : 'Shared playback';
-  // On joining, open the playlist that's playing rather than always the first one.
-  if (!room.playlists.some(p => p.id === selectedPlaylist)) selectedPlaylist = playingEntry()?.playlist.id || room.playlists[0]?.id;
   latestMembers = data.members;
   renderModes();
   renderPlaylists();
   renderMembers(data.members);
   renderMessages(data.messages);
   setConnected(true, `${data.members.length} listening`);
-  $('emptyHint').textContent = 'Add a YouTube, Suno or VDO.Ninja link in the playlist.';
-  $('startRoom').hidden = true;
+  const first = room.playback.video_id ? null : roomTracks().find(({ item }) => !item.unavailable);
+  $('emptyHint').textContent = first ? first.item.title : 'Add a YouTube, Suno or VDO.Ninja link to the room playlist.';
+  $('startRoom').hidden = !!room.playback.video_id;
+  $('startRoom').textContent = first ? 'Play first track' : 'Add link';
   $('togglePlay').dataset.playing = String(!!room.playback.playing);
   $('togglePlay').setAttribute('aria-label', room.playback.playing ? 'Pause for everyone' : 'Play for everyone');
   $('nowPlaying').textContent = playingEntry()?.item.title || 'Choose a video from your playlist';
@@ -335,46 +337,93 @@ function scrollQueueTo(el, centre) {
 function matchesFilter(item, query) {
   return !query || item.title.toLowerCase().includes(query) || String(item.added_by || '').toLowerCase().includes(query);
 }
-function actionButton(label, key, aria, onClick, disabled = false) {
-  const b = node('button', label);
-  b.dataset.key = key; b.disabled = disabled;
-  if (aria) { b.setAttribute('aria-label', aria); b.title = aria; }
-  b.onclick = onClick;
-  return b;
+// Only the selected track needs editing controls, even in a room with hundreds of tracks.
+const trackOptions = $('trackOptions');
+function fillTrackOptions(tracks, index) {
+  const {item, playlist} = tracks[index];
+  const selection = {playlist_id:playlist.id, item_id:item.id};
+  $('trackOptionsTitle').textContent = item.title;
+  const actions = $('trackActions');
+  actions.replaceChildren();
+  function add(label, action, direction, disabled = false) {
+    const button = node('button', label);
+    button.disabled = disabled;
+    button.dataset.action = direction || action;
+    button.onclick = () => {
+      trackOptions.close();
+      run(async () => {
+        await mutate(action, direction ? {...selection, direction} : selection);
+        if (direction === 'next') notify('Up next: ' + item.title);
+      });
+    };
+    actions.append(button);
+  }
+  add('Play now', 'play');
+  if (room.settings && item.id !== room.playback.item_id) add('Play next', 'move', 'next');
+  if (room.settings) add('Move to top', 'move', 'top', index === 0);
+  if (!queueFilter.trim()) {
+    add('Move up', 'move', 'up', index === 0);
+    add('Move down', 'move', 'down', index === tracks.length - 1);
+  }
+  add('Remove track', 'remove');
 }
+function openTrackOptions(trigger, itemId) {
+  const tracks = roomTracks(), index = tracks.findIndex(({item}) => item.id === itemId);
+  if (index < 0) return;
+  trackOptions.dataset.item = itemId;
+  fillTrackOptions(tracks, index);
+  trackOptions.showModal();
+  const anchor = trigger.getBoundingClientRect();
+  const left = Math.max(8, Math.min(innerWidth - trackOptions.offsetWidth - 8, anchor.right - trackOptions.offsetWidth));
+  const top = anchor.top - trackOptions.offsetHeight - 6;
+  trackOptions.style.setProperty('--options-left', left + 'px');
+  trackOptions.style.setProperty('--options-top', Math.max(8, top >= 8 ? top : Math.min(anchor.bottom + 6, innerHeight - trackOptions.offsetHeight - 8)) + 'px');
+}
+trackOptions.addEventListener('click', event => {
+  if (event.target !== trackOptions) return;
+  const r = trackOptions.getBoundingClientRect();
+  if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) trackOptions.close();
+});
 function renderPlaylists() {
   const settings = room.settings || null;
-  const signature = JSON.stringify([room.playlists, selectedPlaylist, room.playback.item_id, settings?.next_id, !!settings, queueFilter]);
+  const signature = JSON.stringify([room.playlists, room.playback.item_id, settings?.next_id, !!settings, queueFilter]);
+  $('queue').dataset.playing = String(!!room.playback.playing);
   if (signature === queueSignature) return;
   queueSignature = signature;
-  $('playlistSelect').replaceChildren(...room.playlists.map(p => { const o = node('option', p.name); o.value = p.id; return o; }));
-  $('playlistSelect').value = selectedPlaylist;
-  const p = playlist();
-  const count = p?.items.length || 0;
-  $('queueCount').textContent = count; $('queueCountSplit').textContent = count;
+  const tracks = roomTracks();
+  const count = tracks.length;
+  if (trackOptions.open) {
+    const index = tracks.findIndex(({item}) => item.id === trackOptions.dataset.item);
+    if (index < 0) trackOptions.close();
+    else {
+      const action = document.activeElement?.dataset.action;
+      fillTrackOptions(tracks, index);
+      if (action) $('trackActions').querySelector('[data-action="' + CSS.escape(action) + '"]:enabled')?.focus();
+    }
+  }
+  $('queueCount').textContent = count + (count === 1 ? ' track' : ' tracks');
   $('queueSearch').placeholder = count > 1 ? `Search ${count} tracks…` : 'Search this playlist…';
-  $('builtinPlaylist').hidden = room.playlists.some(pl => pl.preset_key === 'playlist-of-gods');
   const list = $('queue');
   const scrollTop = list.scrollTop;
   const focusKey = list.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   const followPlaying = renderedPlaying !== room.playback.item_id && isRowVisible(list.querySelector('.is-playing'));
   list.replaceChildren();
-  if (!p?.items.length) {
+  if (!count) {
     const empty = node('li', undefined, 'empty-list');
-    empty.append(node('span', '♫'), node('strong', 'Queue is empty'), node('p', 'Add a YouTube, Suno or VDO.Ninja link below.'));
+    empty.append(node('span', '♫'), node('strong', 'Queue is empty'), node('p', 'Use Add link to share a YouTube, Suno or VDO.Ninja link.'));
     list.append(empty);
     return;
   }
   const query = queueFilter.trim().toLowerCase();
-  const rows = p.items.map((item, index) => ({ item, index })).filter(({ item }) => matchesFilter(item, query));
+  const rows = tracks.map((entry, index) => ({ ...entry, index })).filter(({ item }) => matchesFilter(item, query));
   if (!rows.length) {
     const empty = node('li', undefined, 'empty-list');
-    empty.append(node('span', '⌕'), node('strong', 'No matches.'), node('p', `Nothing in “${p.name}” matches “${queueFilter.trim()}”.`));
+    empty.append(node('span', '⌕'), node('strong', 'No matches.'), node('p', `No track matches “${queueFilter.trim()}”.`));
     list.append(empty);
     return;
   }
   const fragment = document.createDocumentFragment();
-  rows.forEach(({ item, index }) => {
+  rows.forEach(({ item, playlist: p, index }) => {
     const isPlaying = room.playback.item_id === item.id;
     const isNext = !isPlaying && settings?.next_id === item.id;
     const li = node('li', undefined, `queue-item${isPlaying ? ' is-playing' : ''}${item.unavailable ? ' is-unavailable' : ''}`);
@@ -384,36 +433,40 @@ function renderPlaylists() {
     img.src = isVdo(item.video_id) ? '../assets/reparty/reparty-tv.svg' : suno ? `https://cdn2.suno.ai/image_${item.video_id.slice(5)}.jpeg` : `https://i.ytimg.com/vi/${item.video_id}/mqdefault.jpg`;
     img.onerror = () => { img.onerror = null; img.src = '../assets/reparty/reparty-tv.svg'; };
     img.alt = ''; img.loading = 'lazy';
-    const copy = node('div');
+    const cover = node('span', undefined, 'track-cover');
+    cover.append(img);
+    if (isPlaying) {
+      li.setAttribute('aria-current', 'true');
+      const meter = node('span', undefined, 'track-meter');
+      meter.setAttribute('aria-hidden', 'true');
+      meter.append(node('i'), node('i'), node('i'));
+      cover.append(meter);
+    }
+    const copy = node('div', undefined, 'track-copy');
     const playIt = () => run(() => mutate('play', { playlist_id: p.id, item_id: item.id }));
     const title = node('button', item.title, 'queue-title');
     title.dataset.key = `${item.id}:title`;
     title.title = `Play ${item.title} for everyone`;
     title.onclick = playIt;
-    const meta = isPlaying ? node('small', 'NOW PLAYING', 'now')
-      : item.unavailable ? node('small', 'Unavailable · skipped. Play it to try again.')
-      : isNext ? node('small', 'UP NEXT', 'up-next')
-      : node('small', `${suno ? 'Suno · ' : ''}Added by ${item.added_by}`);
-    copy.append(title, meta);
-    const menu = node('details', undefined, 'queue-menu'), summary = node('summary', '•••');
-    summary.setAttribute('aria-label', `Options for ${item.title}`); summary.title = `Options for ${item.title}`;
-    menu.append(summary);
-    menu.open = !!focusKey?.startsWith(item.id + ':') && !focusKey.endsWith(':title');
-    menu.addEventListener('toggle', () => { if (menu.open) list.querySelectorAll('details[open]').forEach(other => { if (other !== menu) other.open = false; }); });
-    const actions = node('div', undefined, 'item-actions');
-    const move = direction => () => run(() => mutate('move', { playlist_id: p.id, item_id: item.id, direction }));
-    actions.append(actionButton('▶ Play', `${item.id}:play`, `Play ${item.title} for everyone`, playIt));
-    if (settings && !isPlaying) actions.append(actionButton('Play next', `${item.id}:next`, `Play ${item.title} next`, () => run(async () => {
-      await mutate('move', { playlist_id: p.id, item_id: item.id, direction: 'next' });
-      notify(`Up next: ${item.title}`);
-    })));
-    if (settings) actions.append(actionButton('⤒', `${item.id}:top`, `Move ${item.title} to the top`, move('top'), index === 0));
-    if (!query) {
-      actions.append(actionButton('↑', `${item.id}:up`, `Move ${item.title} up`, move('up'), index === 0));
-      actions.append(actionButton('↓', `${item.id}:down`, `Move ${item.title} down`, move('down'), index === p.items.length - 1));
+    const number = node('span', String(index + 1).padStart(2, '0'), 'track-position');
+    number.setAttribute('aria-label', 'Track ' + (index + 1));
+    const source = isVdo(item.video_id) ? 'VDO.Ninja' : suno ? 'Suno' : 'YouTube';
+    const status = item.unavailable ? 'Unavailable' : isPlaying ? 'Current track' : isNext ? 'Up next' : source;
+    const meta = node('div', undefined, 'track-meta');
+    meta.append(number, node('span', status, 'track-status'));
+    copy.append(meta, title);
+    if (item.added_by) {
+      const by = node('span', item.added_by, 'track-contributor');
+      by.title = 'Added by ' + item.added_by;
+      copy.append(by);
     }
-    actions.append(actionButton('×', `${item.id}:remove`, `Remove ${item.title}`, () => run(() => mutate('remove', { playlist_id: p.id, item_id: item.id }))));
-    menu.append(actions);li.append(img, copy, menu);
+    const options = node('button', '•••', 'track-options-button');
+    options.dataset.key = item.id + ':options';
+    options.setAttribute('aria-label', 'Options for ' + item.title);
+    options.setAttribute('aria-haspopup', 'dialog');
+    options.setAttribute('aria-controls', 'trackOptions');
+    options.onclick = () => openTrackOptions(options, item.id);
+    li.append(cover, copy, options);
     fragment.append(li);
   });
   list.append(fragment);
@@ -428,8 +481,7 @@ function renderPlaylists() {
 function jumpToNowPlaying() {
   const current = playingEntry();
   if (!current) { notify('Nothing is playing yet.'); return; }
-  showTab('playlist');
-  if (selectedPlaylist !== current.playlist.id) selectedPlaylist = current.playlist.id;
+  setChat(false);
   if (!matchesFilter(current.item, queueFilter.trim().toLowerCase())) { queueFilter = ''; $('queueSearch').value = ''; }
   renderPlaylists();
   const row = $('queue').querySelector('.is-playing');
@@ -439,15 +491,14 @@ function renderMembers(members) {
   const signature = JSON.stringify(members.map(m => [m.user_id, m.name]));
   if (signature === membersSignature) return;
   membersSignature = signature;
-  $('peopleCount').textContent = members.length;
   $('participants').replaceChildren();
   members.forEach(m => {
     const e = node('div', undefined, 'person');
     const copy = node('div');
-    const name = node('span', m.name); name.prepend(node('i', undefined, 'online-dot'));
-    copy.append(name); if (m.user_id === user.id) copy.append(node('span', 'You', 'you'));
+    const name = node('span', m.name, 'member-name'); name.title = m.name;
+    copy.append(name);
     const portrait = node('span', undefined, 'portrait-level-effect');
-    portrait.append(avatarElement(m.user_id, m.name));
+    portrait.append(avatarElement(m.user_id, m.name), node('i', undefined, 'online-dot'));
     e.dataset.member = m.user_id; e.dataset.name = m.name;
     const meter = levelMeter();
     paintLevel(meter, memberTimes.get(m.user_id) || 0, m.name);
@@ -487,7 +538,7 @@ async function leaveRoom() {
   const oldRoom = roomId;
   roomId = null; room = null; playerVideo = null; blocked = false;
   latestMembers = [];localPaused=false;
-  watchClock.finish(); memberTimes.clear(); $('peopleCount').textContent = '0';
+  watchClock.finish(); memberTimes.clear();
   entryEpoch++;entering=null;
   clearInterval(poll); clearTimeout(refreshTimer); clearTimeout(skipTimer);
   const oldChannel=channel;channel=null;
@@ -500,7 +551,8 @@ async function leaveRoom() {
   $('emptyScreen').hidden = false;
   $('enablePlayback').hidden = true;
   setConnected(false, 'Not connected');
-  $('queue').replaceChildren();$('messages').replaceChildren();$('participants').replaceChildren();$('queueCount').textContent=$('queueCountSplit').textContent='0';$('nowPlaying').textContent='Nothing playing';
+  if (trackOptions.open) trackOptions.close();
+  $('queue').replaceChildren();$('messages').replaceChildren();$('participants').replaceChildren();$('queueCount').textContent='0 tracks';$('nowPlaying').textContent='Nothing playing';
   queueSignature = membersSignature = messageSignature = ''; lastMessageId = unread = 0; messagesLoaded = false;
   renderedPlaying = null; centreOnPlaying = true; queueFilter = ''; $('queueSearch').value = '';
   if (oldRoom && user) rpc('leave', {}, oldRoom).catch(() => {});
@@ -740,7 +792,7 @@ onForm('addVideo', async () => {
   const vdo = parseVdoLink(input);
   let id = parseVideo(input), title, duration;
   if (!id && !suno && !vdo) throw new Error('Paste a YouTube, Suno or VDO.Ninja stream link.');
-  const target = roomId, listId = selectedPlaylist;
+  const target = roomId, listId = room.playlists.at(-1)?.id;
   if (vdo) {
     id = vdo; title = 'VDO.Ninja · ' + vdo.slice(4);
   } else if (suno) {
@@ -752,7 +804,8 @@ onForm('addVideo', async () => {
   } else title = await metadata(id);
   if (target !== roomId) return;
   await mutate('add', { playlist_id: listId, video_id: id, title, ...(suno ? { duration } : {}) });
-  $('videoUrl').value = ''; notify('Added to your shared playlist.');
+  if (target !== roomId) return;
+  $('videoUrl').value = ''; $('cancelAdd').click(); notify('Added to your shared playlist.');
 });
 onForm('createRoom', async () => {
   if (!requireUser()) return;
@@ -785,7 +838,6 @@ async function sendChat(input) {
 onForm('chatForm', () => sendChat($('message')));
 onForm('tvChatForm', () => sendChat($('tvMessage')));
 $('message').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('chatForm').requestSubmit(); } });
-$('playlistSelect').onchange = () => { selectedPlaylist = $('playlistSelect').value; renderPlaylists(); };
 $('togglePlay').onclick = () => run(() => publishPlayback(!room.playback.playing, sunoActive() ? (room.playback.playing ? playbackPosition(room.playback, Date.now() + offset) : 0) : playerReady ? player.getCurrentTime() : playbackPosition(room.playback, Date.now() + offset)));
 $('sunoRestart').onclick = () => { const current = playingEntry(); if (current && sunoActive()) run(() => mutate('play', { playlist_id: current.playlist.id, item_id: current.item.id })); };
 $('nextVideo').onclick = () => { const current = playingEntry(); if (current) run(() => mutate('next', { playlist_id: current.playlist.id, item_id: current.item.id, revision: room.revision })); };
@@ -799,28 +851,48 @@ $('screenShield').addEventListener('click', () => {
   clearTimeout(shieldTimer);
   shieldTimer = setTimeout(() => {
     if ($('togglePlay').disabled) return;
-    $('shieldFlash').textContent = room.playback.playing ? 'Ⅱ' : '▶';
-    $('shieldFlash').classList.remove('show'); void $('shieldFlash').offsetWidth; $('shieldFlash').classList.add('show');
     $('togglePlay').click();
   }, 230);
 });
 $('screenShield').addEventListener('dblclick', () => { clearTimeout(shieldTimer); $('fullscreen').click(); });
 
-$('startRoom').onclick = () => run(enterSharedRoom);$('changeRoom').onclick = () => openLobby('video');
+$('startRoom').onclick = () => {
+  if (!room) return run(enterSharedRoom);
+  const first = roomTracks().find(({ item }) => !item.unavailable);
+  if (first) return run(() => mutate('play', {playlist_id:first.playlist.id, item_id:first.item.id}));
+  if ($('addVideo').hidden) $('focusAdd').click();
+  else $('videoUrl').focus();
+};
 $('account').onclick = () => { if (user && !user.is_anonymous) { notify(`Connected as ${user.user_metadata?.username || 'your RepoCompany account'}. Manage your account on RepoCompany.`); } else modal('auth'); };
 $('roomLink').onclick = () => run(async () => {
-  try { await navigator.clipboard.writeText(location.origin+'/reparty/?room='+roomId); notify('Room link copied.'); }
-  catch { openEdit('Your room link', 'Copy this link', async () => {}, location.href, false, true); }
+  const link = location.origin + '/reparty/?room=' + roomId;
+  try { await navigator.clipboard.writeText(link); notify('Room link copied.'); }
+  catch {
+    $('inviteUrl').value = link;
+    modal('inviteDialog');
+    $('inviteUrl').select();
+  }
 });
 $('shortcutHelp').onclick = () => modal('shortcutsDialog');
 document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => $(b.dataset.close).close(); });
-function showTab(tab) {
-  const chat = tab === 'chat';
-  const tabs = $('peopleTab').hidden ? ['playlist','chat'] : ['playlist','chat','people'];
-  tabs.forEach(name => { const active = name === tab; $(`${name}Panel`).hidden = !active; $(`${name}Tab`).setAttribute('aria-selected', String(active)); $(`${name}Tab`).tabIndex = active ? 0 : -1; });
-  if (chat) { unread = 0; $('unread').hidden = true; $('messages').scrollTop = $('messages').scrollHeight; }
+function setChat(open, focus = false) {
+  $('chatPanel').hidden = !open;
+  $('chatTab').setAttribute('aria-expanded', String(open));
+  if (open) {
+    unread = 0;
+    $('unread').hidden = true;
+    $('messages').scrollTop = $('messages').scrollHeight;
+    if (focus) ($('message').disabled ? $('closeChat') : $('message')).focus();
+  } else if (focus) $('chatTab').focus();
 }
-['playlist', 'chat', 'people'].forEach(name => { $(`${name}Tab`).onclick = () => showTab(name); $(`${name}Tab`).onkeydown = e => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); const tabs=$('peopleTab').hidden?['playlist','chat']:['playlist','chat','people']; const target=tabs[(tabs.indexOf(name)+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length]; showTab(target); $(`${target}Tab`).focus(); } }; });
+$('chatTab').onclick = () => setChat($('chatPanel').hidden, true);
+$('closeChat').onclick = () => setChat(false, true);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !$('chatPanel').hidden && !document.querySelector('dialog[open]')) {
+    event.preventDefault();
+    setChat(false, true);
+  }
+});
 $('queueSearch').addEventListener('input', () => { queueFilter = $('queueSearch').value; renderPlaylistsIfRoom(); });
 $('queueSearch').addEventListener('keydown', e => { if (e.key === 'Escape' && $('queueSearch').value) { e.preventDefault(); $('queueSearch').value = ''; queueFilter = ''; renderPlaylistsIfRoom(); } });
 function renderPlaylistsIfRoom() { if (room) renderPlaylists(); }
@@ -846,11 +918,10 @@ function press(id) { if (!$(id).disabled) $(id).click(); }
 const shortcuts = {
   ' ': () => press('togglePlay'), k: () => press('togglePlay'), n: () => press('nextVideo'), m: () => press('mute'), f: () => press('fullscreen'),
   j: () => seekBy(-10), l: () => seekBy(10), t: () => press('theatreToggle'), '?': () => modal('shortcutsDialog'),
-  '/': () => { showTab('playlist'); $('queueSearch').focus(); },
+  '/': () => { setChat(false); if ($('queueSearchBox').hidden) $('searchToggle').click(); $('queueSearch').focus(); },
   c: () => {
     if (viewing.active()) return;
-    showTab('chat');
-    $('message').focus();
+    setChat(true, true);
   }
 };
 document.addEventListener('keydown', e => {
@@ -864,30 +935,6 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); action();
 });
 
-function openEdit(heading, label, action, value = '', confirm = false, readOnly = false) {
-  $('editHeading').textContent = heading; $('editLabel').textContent = label;
-  $('editValue').value = value; $('editValue').hidden = confirm; $('editLabel').hidden = confirm;
-  $('editValue').required = !confirm; $('editValue').readOnly = readOnly; $('editValue').maxLength = readOnly ? 2048 : 60;
-  $('editDescription').textContent = confirm ? label : ''; $('editError').textContent = '';
-  $('editSubmit').textContent = confirm ? 'Delete playlist' : readOnly ? 'Done' : 'Save';
-  editAction = action; modal('editDialog'); if (!confirm) { $('editValue').focus(); $('editValue').select(); }
-}
-onForm('editForm', async () => { await editAction($('editValue').value.trim()); $('editDialog').close(); }, 'editError');
-$('builtinPlaylist').onclick = async () => {
-  const target = roomId;
-  $('builtinPlaylist').disabled = true;
-  try {
-    await mutate('playlist_builtin');
-    if (target !== roomId) return;
-    selectedPlaylist = room.playlists.find(p => p.preset_key === 'playlist-of-gods')?.id || selectedPlaylist;
-    renderPlaylists();
-    notify('The Playlist of gods is ready. This room has its own editable copy.');
-  } catch (error) { notify(friendly(error)); }
-  finally { $('builtinPlaylist').disabled = !connectionReady; }
-};
-$('newPlaylist').onclick = () => openEdit('New playlist', 'Playlist name', name => mutate('playlist_create', { name }));
-$('renamePlaylist').onclick = () => { const p = playlist(); openEdit('Rename playlist', 'Playlist name', name => mutate('playlist_rename', { playlist_id: p.id, name }), p.name); };
-$('deletePlaylist').onclick = () => { const p = playlist(); openEdit('Delete this playlist?', `“${p.name}” and its videos will be removed for everyone in this room.`, () => mutate('playlist_delete', { playlist_id: p.id }), '', true); };
 window.addEventListener('online', scheduleRefresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRefresh(); });
 // Closing the tab leaves straight away instead of lingering in the room for up to a minute.
@@ -908,9 +955,9 @@ async function authChanged(session) {
   authUserId = next?.id || null; user = next;
   profiles.clear();
   if (!user) {
-    await leaveRoom(); $('participants').replaceChildren(node('p', 'Your friends will appear here.', 'muted'));
+    await leaveRoom(); $('participants').replaceChildren();
     $('queue').replaceChildren(); $('messages').replaceChildren(); $('roomName').textContent = 'Reparty';
-    $('nowPlaying').textContent = 'Nothing playing yet'; $('queueCount').textContent = $('queueCountSplit').textContent = '0';
+    $('nowPlaying').textContent = 'Nothing playing yet'; $('queueCount').textContent = '0 tracks';
     $('startRoom').hidden = false; $('emptyHint').textContent = 'Join to listen with everyone.';
     $('account').textContent = 'Join in';
     $('lobby').close();
