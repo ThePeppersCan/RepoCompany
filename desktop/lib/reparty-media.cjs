@@ -2,6 +2,7 @@
 // Resource access only. These origins never receive the launcher bridge,
 // account tokens, native permissions, or top-level navigation privileges.
 const exact = new Set([
+  'vdo.ninja', 'cdn-backup.vdo.ninja',
   'suno.com', 'www.suno.com', 'cdn.suno.ai', 'cdn1.suno.ai', 'cdn2.suno.ai',
   'studio-api.prod.suno.com', 'studio-api-prod.suno.com', 'clerk.suno.com', 's.prod.suno.com', 'm-stratovibe.prod.suno.com',
   'd2lwuy8qc234o3.cloudfront.net', 'm-chromadrone.prod.suno.com',
@@ -22,6 +23,10 @@ function mediaFrameURL(value) {
   try {
     const u = new URL(value);
     return mediaURL(value) && (
+      (u.hostname === 'vdo.ninja' && u.pathname === '/' &&
+        /^[a-zA-Z0-9_-]{1,128}$/.test(u.searchParams.get('view') || '') &&
+        u.searchParams.getAll('view').length === 1 &&
+        Array.from(u.searchParams.keys()).every(key => key === 'view' || key === 'volume')) ||
       ['suno.com', 'www.suno.com'].includes(u.hostname) && /^\/embed\/[a-f0-9-]{36}\/?$/.test(u.pathname) ||
       ['www.youtube.com', 'www.youtube-nocookie.com'].includes(u.hostname) && /^\/embed\/[\w-]{11}$/.test(u.pathname)
     );
