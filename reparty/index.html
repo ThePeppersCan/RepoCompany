@@ -16,10 +16,13 @@
 <body>
   <div class="app">
     <header class="ws-room-bar">
-      <button id="roomBrand" aria-label="Reparty navigation" aria-haspopup="dialog"><img src="../assets/reparty/reparty-tv.svg" alt=""> <b>Reparty</b></button>
+      <span id="roomBrand"><img src="../assets/reparty/reparty-tv.svg" alt=""> <b>Reparty</b></span>
       <button id="workspaceRooms" title="Browse, create or join rooms" aria-haspopup="dialog"><strong id="workspaceRoomName">Rooms</strong> <span aria-hidden="true">⌄</span></button>
       <span id="workspaceConnection" class="sr-only" role="status">Connecting…</span>
-      <section class="participants" aria-label="People in this room" tabindex="0"><div id="participants"></div></section>
+      <section class="participants" id="roomRoster" aria-label="People in this room">
+        <div id="participants"></div>
+        <button id="morePeople" aria-haspopup="dialog" aria-controls="rosterDialog" hidden></button>
+      </section>
       <button id="workspaceInvite" disabled>Invite</button>
       <button id="chatTab" aria-expanded="false" aria-controls="chatPanel">Chat <span id="unread" hidden>0</span></button>
     </header>
@@ -53,6 +56,7 @@
       </section>
       <section id="playlistPanel" aria-labelledby="playlistHeading">
         <header class="playlist-heading">
+          <svg class="playlist-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h14M3 10h9M3 15h6M18 9v9m0-9 4-1"/><ellipse cx="15.5" cy="18.5" rx="2.5" ry="2"/></svg>
           <h2 id="playlistHeading">Room playlist</h2><span id="queueCount">0 tracks</span>
           <button id="searchToggle" aria-expanded="false" aria-controls="queueSearchBox" aria-label="Search playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button>
           <button class="primary" id="focusAdd" aria-expanded="false" aria-controls="addVideo">+ Add link</button>
@@ -102,6 +106,10 @@
       <button class="primary">Create account &amp; continue</button><p id="signupError" class="form-error" role="alert"></p>
     </form>
   </dialog>
+  <dialog id="rosterDialog" class="modal" aria-labelledby="rosterHeading">
+    <header><h2 id="rosterHeading">People in this room</h2><button class="close" data-close="rosterDialog" aria-label="Close people list">×</button></header>
+    <div id="rosterList"></div>
+  </dialog>
   <dialog id="inviteDialog" class="modal" aria-labelledby="inviteHeading">
     <h2 id="inviteHeading">Invite to room</h2><label for="inviteUrl">Copy this room link</label><input id="inviteUrl" readonly>
     <button data-close="inviteDialog">Done</button>
@@ -110,6 +118,7 @@
   <script src="../vendor/supabase.js"></script>
   <script src="../avatar-renderer.js"></script>
   <script src="../avatar-frames.js"></script>
+  <script src="../repo-pane-resize.js"></script>
   <script src="workspace.js"></script><script type="module" src="app.js?v=20261016-3"></script>
 </body>
 </html>

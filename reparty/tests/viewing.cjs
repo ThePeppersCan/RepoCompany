@@ -61,12 +61,12 @@ async function test() {
     await page.setViewportSize({width:1280,height:720});
 
     // Drive the actual signed-in rendering path with deterministic media and RPC responses.
-    function partyFixture() {
+    function partyFixture(extraMembers) {
       const user = {id:'00000000-0000-0000-0000-000000000001',user_metadata:{username:'CatAsthma'}};
       const id = '123456789abc', item = {id:'qa',video_id:'abcdefghijk',title:'Test screening',added_by:'CatAsthma'};
       const playback = {item_id:item.id,video_id:item.video_id,position:0,playing:true,updated_at:new Date().toISOString()};
       const room = {id,name:'Screening room',revision:1,playback,settings:{},playlists:[{id:'p',name:'Test playlist',items:[item]},{id:'old',name:'Older playlist',items:[{...item,id:'second',title:'From the older playlist'}]}]};
-      const snapshot = {room,members:[{user_id:user.id,name:'CatAsthma'},...Array.from({length:10},(_,i)=>({user_id:'member-'+i,name:'Listener '+i}))],messages:[]};
+      const snapshot = {room,members:[{user_id:user.id,name:'CatAsthma'},...Array.from({length:extraMembers},(_,i)=>({user_id:'member-'+i,name:'Listener '+i}))],messages:[]};
       const channel = {on(){return this},subscribe(){return this}};
       let watched = 595000;
       window.supabase={createClient(){return {
@@ -89,7 +89,8 @@ async function test() {
         pauseVideo(){this.playing=false} stopVideo(){this.playing=false}
       }};
     }
-    await page.route('**/vendor/supabase.js',route=>route.fulfill({contentType:'text/javascript',body:'('+partyFixture.toString()+')()'}));
+    let extraMembers = 10;
+    await page.route('**/vendor/supabase.js',route=>route.fulfill({contentType:'text/javascript',body:'('+partyFixture.toString()+')('+extraMembers+')'}));
     await page.goto(origin+'/reparty/?embedded=1');
     await page.locator('#participants .person .level-caption b').first().waitFor();
     await page.waitForFunction(()=>document.querySelector('.level-caption small')?.textContent==='99%');
@@ -115,8 +116,56 @@ async function test() {
     assert.equal(await page.getByRole('progressbar',{name:'CatAsthma watch level 2'}).count(),1);
     await page.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await page.locator('.level-rail').first().evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
+    const roster = page.locator('#roomRoster');
+    const more = page.locator('#morePeople');
+    const grip = page.getByRole('separator',{name:'Resize video and room playlist'});
+    async function verifyDrag() {
+      const before = await measure(page), thumb = await grip.boundingBox();
+      const x = thumb.x + thumb.width / 2, y = thumb.y + thumb.height / 2;
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x,y+52,{steps:6});
+      await page.mouse.up();
+      assert.ok((await measure(page)).height >= before.height+49, 'dragging down enlarges the video');
+    }
+    for (const width of [320,390,740,900,1280]) {
+      await page.setViewportSize({width,height:720});
+      await page.waitForFunction(()=>{
+        const roster=document.querySelector('#roomRoster');
+        return roster.clientWidth >= roster.scrollWidth && roster.clientHeight >= roster.scrollHeight;
+      });
+      assert.ok(await more.isVisible());
+      await more.click();
+      assert.equal(await page.locator('#rosterDialog .person:visible').count(),11);
+      assert.equal(await page.locator('#rosterDialog [role=progressbar]:visible').count(),11);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#rosterDialog').isVisible(),false);
+      assert.equal(await page.locator('#morePeople').evaluate(e=>e===document.activeElement),true);
+    }
+    await verifyDrag();
+    const savedHeight=(await measure(page)).height;
+    await page.reload();
+    await page.locator('#participants .person').first().waitFor();
+    assert.equal((await measure(page)).height,savedHeight,'saved size survives reload');
+    await grip.press('Home');
+    assert.equal(await page.locator('#queue').isVisible(),false);
+    await page.getByRole('button',{name:'Add link'}).click();
+    assert.ok(await page.locator('#videoUrl').isVisible());
+    assert.ok(await page.locator('#queue').isVisible());
+    await page.locator('#cancelAdd').click();
+    await page.setViewportSize({width:390,height:780});
+    await grip.press('Enter');
+    assert.ok((await page.locator('#playlistPanel').boundingBox()).height <= 122, 'compact playlist on portrait screens');
+    await verifyDrag();
+    await grip.dblclick();
+    extraMembers=0;
+    await page.reload();
+    await page.locator('#participants .member-name').waitFor();
+    assert.equal(await more.isVisible(),false);
+    assert.ok(await page.locator('#participants [role=progressbar]').isVisible());
+    assert.ok(await roster.evaluate(el=>el.clientWidth===el.scrollWidth && el.clientHeight===el.scrollHeight));
     assert.deepEqual(errors,[]);
-    console.log('PASS fullscreen entry, idle, exit and restore in player and portal; compact playlist, lobby overflow, mobile chat, level bar and avatar burst');
+    console.log('PASS fullscreen entry, idle, exit and restore in player and portal; persisted player resizing, compact playlist, non-scrolling roster, mobile chat and live level progress');
   } finally {await browser.close();}
 }
 test().catch(error=>{console.error(error);process.exitCode=1;});

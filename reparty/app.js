@@ -902,7 +902,7 @@ async function authChanged(session) {
   authUserId = next?.id || null; user = next;
   profiles.clear();
   if (!user) {
-    await leaveRoom(); $('participants').replaceChildren(node('p', 'Your friends will appear here.', 'muted'));
+    await leaveRoom(); $('participants').replaceChildren();
     $('queue').replaceChildren(); $('messages').replaceChildren(); $('roomName').textContent = 'Reparty';
     $('nowPlaying').textContent = 'Nothing playing yet'; $('queueCount').textContent = '0 tracks';
     $('startRoom').hidden = false; $('emptyHint').textContent = 'Join to listen with everyone.';
