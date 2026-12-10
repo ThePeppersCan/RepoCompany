@@ -1,3 +1,4 @@
+import { createVdoPlayer, isVdo, parseVdoLink } from './vdo-player.mjs';
 import { createSunoPlayer } from './suno-player.js';
 import { config } from './config.js';
 import { createRepartyAuth } from './session-auth.mjs';
@@ -34,6 +35,9 @@ const profiles = createProfiles(() => accessToken);
 let latestMembers = [];
 let lobbyMode = null, lobbyRequest = 0, lobbyOffset = 0, lobbyRooms = [], lobbyLoading = false;
 const sunoPlayer = createSunoPlayer($('sunoPlayer'), $('sunoNotice'));
+const vdoPlayer = createVdoPlayer($('screen'));
+const vdoActive = () => isVdo(room?.playback?.video_id);
+const vdoVolume = () => localMuted ? 0 : localVolume / 100;
 const nativeSunoPlayback = () => { try { return parent !== window && parent.document.documentElement.dataset.repoSunoPlayback === 'true'; } catch { return false; } };
 let sunoAdvancing = false, lastSunoAdvance = 0;
 let entering=null, entryEpoch=0;
@@ -42,10 +46,10 @@ try{const prefs=JSON.parse(localStorage.getItem('repo-reparty-audio')||'{}');if(
 $('volume').value=localVolume;
 function listeningMedia(){
  const pb=room?.playback,item=playingEntry()?.item,suno=sunoActive();
- const youtube=playerReady&&pb?.video_id&&!wrongVideo();
- return {mediaId:pb?.video_id||'',listening:!!roomId&&!!pb?.playing&&!localPaused&&!localMuted&&localVolume>0&&(suno||!!youtube&&player.getPlayerState()===1),position:suno?playbackPosition(pb,Date.now()+offset):youtube?player.getCurrentTime():0,duration:suno&&item?sunoQueueDuration(item):youtube?player.getDuration():0,sampledAt:Date.now()};
+ const youtube=!suno&&!vdoActive()&&playerReady&&pb?.video_id&&!wrongVideo();
+ return {mediaId:pb?.video_id||'',listening:!!roomId&&!!pb?.playing&&!localPaused&&!localMuted&&localVolume>0&&(suno||vdoPlayer.connected||!!youtube&&player.getPlayerState()===1),position:suno?playbackPosition(pb,Date.now()+offset):youtube?player.getCurrentTime():0,duration:suno&&item?sunoQueueDuration(item):youtube?player.getDuration():0,sampledAt:Date.now()};
 }
-function mediaState(){return {...listeningMedia(),authenticated:!!user,active:!!roomId,room:room?.name||'',roomId:roomId||'',title:playingEntry()?.item.title||'',playing:!!room?.playback?.playing&&!localPaused,paused:localPaused,muted:localMuted,volume:localVolume,canControl:!!room?.playback?.video_id,canVolume:!sunoActive()||nativeSunoPlayback(),provider:sunoActive()?'suno':'youtube',connected:connectionReady,suno:sunoActive()?{id:room.playback.video_id.slice(5),position:playbackPosition(room.playback,Date.now()+offset),sampledAt:Date.now(),playing:room.playback.playing&&!localPaused}:null};}
+function mediaState(){return {...listeningMedia(),authenticated:!!user,active:!!roomId,room:room?.name||'',roomId:roomId||'',title:playingEntry()?.item.title||'',playing:!!room?.playback?.playing&&!localPaused,paused:localPaused,muted:localMuted,volume:localVolume,canControl:!!room?.playback?.video_id,canVolume:!sunoActive()||nativeSunoPlayback(),provider:vdoActive()?'vdo':sunoActive()?'suno':'youtube',connected:connectionReady,suno:sunoActive()?{id:room.playback.video_id.slice(5),position:playbackPosition(room.playback,Date.now()+offset),sampledAt:Date.now(),playing:room.playback.playing&&!localPaused}:null};}
 function publishMedia(){const next=mediaState();$('workspaceRoomName').textContent=next.room||'Reparty';$('workspaceConnection').textContent=next.connected?'Connected':next.active?'Reconnecting…':'Choose a room';const signature=JSON.stringify(next);if(signature===lastMediaState)return;lastMediaState=signature;if(parent!==window)parent.postMessage({type:'repo-reparty-state',state:next},location.origin);}
 setInterval(()=>{if(roomId)publishMedia();},2000);
 function saveAudio(){try{localStorage.setItem('repo-reparty-audio',JSON.stringify({volume:localVolume,muted:localMuted}));}catch{}}
@@ -60,7 +64,7 @@ async function localControl(action,value){
  else if(action==='mute')localMuted=!localMuted;
  else if(action==='volume'&&Number.isFinite(value)){localVolume=Math.max(0,Math.min(100,value));localMuted=false;$('volume').value=localVolume;}
  else return;
- saveAudio();if(playerReady){player.setVolume(localVolume);if(localMuted)player.mute();else player.unMute();}mediaControls();
+ saveAudio();if(vdoActive())vdoPlayer.setVolume(vdoVolume());if(playerReady){player.setVolume(localVolume);if(localMuted)player.mute();else player.unMute();}mediaControls();
  if(action==='pause'||(action==='mute'&&sunoActive()))await applyPlayback(true);
 }
 addEventListener('message',event=>{if(event.source!==parent||parent===window||event.origin!==location.origin||event.data?.type!=='repo-reparty-control')return;const {action,value}=event.data;if(['pause','next','mute','volume','join','leave','enter','rooms','create','join-link','rooms-refresh'].includes(action))run(()=>localControl(action,value));});
@@ -69,9 +73,9 @@ window.repoRepartyPlayer=Object.freeze({getState:mediaState,control:localControl
 function sunoActive() { return isSuno(room?.playback?.video_id); }
 function mediaControls() {
   const suno = sunoActive();publishMedia();$('mute').setAttribute('aria-label',localMuted?'Unmute my audio':'Mute my audio');$('mute').setAttribute('aria-pressed',String(localMuted));
-  $('seek').disabled = !connectionReady || !room?.playback?.video_id || suno;
-  $('seek').setAttribute('aria-label', suno ? 'Shared queue timer; Suno seeking is local' : 'Seek for everyone');
-  $('mute').disabled = !room?.playback?.video_id;$('volume').disabled = suno ? !nativeSunoPlayback() : !playerReady;
+  $('seek').disabled = !connectionReady || !room?.playback?.video_id || suno || vdoActive();
+  $('seek').setAttribute('aria-label', vdoActive() ? 'Seek in the VDO.Ninja host tab' : suno ? 'Shared queue timer; Suno seeking is local' : 'Seek for everyone');
+  $('mute').disabled = !room?.playback?.video_id;$('volume').disabled = suno ? !nativeSunoPlayback() : !playerReady && !vdoActive();
   $('volume').title = suno && !nativeSunoPlayback() ? 'Suno volume is available in the Repo Company launcher.' : 'Your Reparty volume';
   $('volume').closest('label').title = $('volume').title;
   $('sunoVolumeNote').textContent = nativeSunoPlayback() ? 'Playback follows the room, including in the background.' : 'Suno sync and volume controls require the launcher. Resume restarts this player.';
@@ -80,7 +84,8 @@ function mediaControls() {
   $('syncLabel').textContent = connectionReady ? (suno ? nativeSunoPlayback() ? 'Following room' : 'Queue timer' : 'In sync') : roomId ? 'Reconnecting' : 'Not connected';
   $('sunoRestart').disabled = !connectionReady;
   $('togglePlay').setAttribute('aria-label', room?.playback?.playing ? 'Pause for everyone' : suno ? 'Restart Suno for everyone' : 'Play for everyone');
-  $('togglePlay').title = suno ? 'Pause for everyone; playing again restarts the song' : 'Play or pause for everyone (K)';
+  $('togglePlay').disabled = !connectionReady || !room?.playback?.video_id || vdoActive();
+  $('togglePlay').title = vdoActive() ? 'Pause or seek in the VDO.Ninja host tab' : suno ? 'Pause for everyone; playing again restarts the song' : 'Play or pause for everyone (K)';
 }
 
 function node(tag, text, className) {
@@ -181,6 +186,8 @@ function watchSample() {
     active = !localMuted && !!item && !$('sunoPlayer').hidden &&
       (nativeSunoPlayback() || !!$('sunoPlayer').querySelector('iframe') && !$('sunoPlayer').querySelector('.suno-loading')) &&
       playbackPosition(playback, Date.now() + offset) < sunoQueueDuration(item);
+  } else if (active && vdoActive()) {
+    active = vdoPlayer.connected;
   } else if (active) {
     active = playerReady && loadedVideo() === playback.video_id && player.getPlayerState() === 1;
   }
@@ -267,7 +274,7 @@ function applySnapshot(data) {
   room = data.room;
   $('roomName').textContent = room.name;
   document.title = `${room.name} · Reparty`;
-  $('roomFootnote').textContent = 'Shared playback';
+  $('roomFootnote').textContent = vdoActive() ? 'Live stream · Pause or seek in the VDO.Ninja host tab.' : 'Shared playback';
   // On joining, open the playlist that's playing rather than always the first one.
   if (!room.playlists.some(p => p.id === selectedPlaylist)) selectedPlaylist = playingEntry()?.playlist.id || room.playlists[0]?.id;
   latestMembers = data.members;
@@ -276,7 +283,7 @@ function applySnapshot(data) {
   renderMembers(data.members);
   renderMessages(data.messages);
   setConnected(true, `${data.members.length} listening`);
-  $('emptyHint').textContent = 'Add a YouTube or Suno link in the playlist.';
+  $('emptyHint').textContent = 'Add a YouTube, Suno or VDO.Ninja link in the playlist.';
   $('startRoom').hidden = true;
   $('togglePlay').dataset.playing = String(!!room.playback.playing);
   $('togglePlay').setAttribute('aria-label', room.playback.playing ? 'Pause for everyone' : 'Play for everyone');
@@ -354,7 +361,7 @@ function renderPlaylists() {
   list.replaceChildren();
   if (!p?.items.length) {
     const empty = node('li', undefined, 'empty-list');
-    empty.append(node('span', '♫'), node('strong', 'Queue is empty'), node('p', 'Add a YouTube or Suno link below.'));
+    empty.append(node('span', '♫'), node('strong', 'Queue is empty'), node('p', 'Add a YouTube, Suno or VDO.Ninja link below.'));
     list.append(empty);
     return;
   }
@@ -374,7 +381,7 @@ function renderPlaylists() {
     li.dataset.id = item.id;
     const img = node('img');
     const suno = isSuno(item.video_id);
-    img.src = suno ? `https://cdn2.suno.ai/image_${item.video_id.slice(5)}.jpeg` : `https://i.ytimg.com/vi/${item.video_id}/mqdefault.jpg`;
+    img.src = isVdo(item.video_id) ? '../assets/reparty/reparty-tv.svg' : suno ? `https://cdn2.suno.ai/image_${item.video_id.slice(5)}.jpeg` : `https://i.ytimg.com/vi/${item.video_id}/mqdefault.jpg`;
     img.onerror = () => { img.onerror = null; img.src = '../assets/reparty/reparty-tv.svg'; };
     img.alt = ''; img.loading = 'lazy';
     const copy = node('div');
@@ -486,6 +493,7 @@ async function leaveRoom() {
   const oldChannel=channel;channel=null;
   suppressUntil = performance.now() + 2000;
   try { player?.stopVideo?.(); } catch {}
+  vdoPlayer.clear();
   sunoPlayer.clear(); $('screenShield').hidden = false;
   if(oldChannel)void db.removeChannel(oldChannel).catch(()=>{});
   if ($('youtubePlayer')) $('youtubePlayer').hidden = false;
@@ -538,7 +546,7 @@ async function loadYoutube() {
 // The video the embed actually has loaded, which can differ from the one we asked for.
 function loadedVideo() { try { return player?.getVideoData?.()?.video_id || null; } catch { return null; } }
 function wrongVideo() {
-  if (sunoActive()) return false;
+  if (sunoActive() || vdoActive()) return false;
   if (!playerReady || !room?.playback.video_id || performance.now() < loadGuardUntil) return false;
   let state; try { state = player.getPlayerState(); } catch { return false; }
   const loaded = loadedVideo();
@@ -560,7 +568,7 @@ function scheduleSkip() {
 }
 async function ensurePlayer() {
   await loadYoutube();
-  if (sunoActive()) return;
+  if (sunoActive() || vdoActive()) return;
   if (player) return;
   player = new window.YT.Player('youtubePlayer', {
     width: '100%', height: '100%', host: 'https://www.youtube-nocookie.com',
@@ -570,9 +578,9 @@ async function ensurePlayer() {
       onReady: () => { clearTimeout(playerReadyTimer); playerReady = true; player.setVolume(localVolume);if(localMuted)player.mute(); mediaControls(); applyPlayback().catch(error => notify(friendly(error))); },
       onStateChange: onPlayerState,
       onPlaybackRateChange: event => { if (event.data !== 1) player.setPlaybackRate(1); },
-      onAutoplayBlocked: () => { if (!sunoActive()) { blocked = true; $('enablePlayback').hidden = false; } },
+      onAutoplayBlocked: () => { if (!sunoActive() && !vdoActive()) { blocked = true; $('enablePlayback').hidden = false; } },
       onError: event => {
-        if (sunoActive()) return;
+        if (sunoActive() || vdoActive()) return;
         const messages = { 100: 'This video is unavailable or private.', 101: 'The owner does not allow this video to play on other websites.', 150: 'The owner does not allow this video to play on other websites.', 153: 'YouTube could not verify this page. Open Reparty from the website rather than a local file.', 2: 'That video link is invalid.', 5: 'This video cannot play in this browser.' };
         const reason = messages[event.data] || 'YouTube could not play this video.';
         if (UNPLAYABLE.includes(event.data) && scheduleSkip()) notify(`${reason} Skipping to the next video…`);
@@ -591,6 +599,22 @@ async function ensurePlayer() {
 async function applyPlayback(force = false) {
 
   const pb = room?.playback;
+  if (isVdo(pb?.video_id)) {
+    clearTimeout(skipTimer);
+    playerVideo = null;
+    if (playerReady) player.stopVideo();
+    if ($('youtubePlayer')) $('youtubePlayer').hidden = true;
+    sunoPlayer.clear();
+    blocked = false;
+    $('screenShield').hidden = $('emptyScreen').hidden = $('enablePlayback').hidden = true;
+    $('seek').value = 0;
+    if (localPaused || !pb.playing) vdoPlayer.clear();
+    else vdoPlayer.show(pb.video_id, vdoVolume());
+    $('videoTime').textContent = localPaused || !pb.playing ? 'Paused' : 'Live';
+    mediaControls();
+    return;
+  }
+  vdoPlayer.clear();
   if (isSuno(pb?.video_id)) {
     clearTimeout(skipTimer);
     suppressUntil = performance.now() + 1700; playerVideo = null;
@@ -632,13 +656,13 @@ async function applyPlayback(force = false) {
 }
 async function publishPlayback(playing, position) {
 
-  if (!room?.playback.video_id || !connectionReady || pendingPlayback) return;
+  if (vdoActive() || !room?.playback.video_id || !connectionReady || pendingPlayback) return;
   pendingPlayback = true;
   try { await mutate('playback', { item_id: room.playback.item_id, playing, position: Math.max(0, Math.min(86400, position)) }); }
   finally { pendingPlayback = false; }
 }
 function onPlayerState(event) {
-  if (sunoActive()||localPaused) return;
+  if (sunoActive()||vdoActive()||localPaused) return;
   if (!room?.playback.video_id || !connectionReady || playerVideo !== room.playback.video_id) return;
   if (wrongVideo()) { recoverVideo(); return; }
   if (event.data === 1 && blocked) { blocked = false; $('enablePlayback').hidden = true; }
@@ -652,7 +676,10 @@ function onPlayerState(event) {
   if ((event.data === 1 && !room.playback.playing) || (event.data === 2 && room.playback.playing)) run(() => publishPlayback(event.data === 1, player.getCurrentTime()));
 }
 setInterval(() => {
-
+  if (vdoActive()) {
+    $('videoTime').textContent = localPaused || !room.playback.playing ? 'Paused' : vdoPlayer.connected ? 'Live' : 'Waiting for host';
+    return;
+  }
   if (sunoActive()) {
     const current = playingEntry();
     if (!current) return;
@@ -710,10 +737,13 @@ onForm('addVideo', async () => {
   if (!roomId) { modal('lobby'); return; }
   const input = $('videoUrl').value.trim();
   const suno = parseSunoLink(input);
+  const vdo = parseVdoLink(input);
   let id = parseVideo(input), title, duration;
-  if (!id && !suno) throw new Error('Paste a YouTube video link or a Suno song/share link.');
+  if (!id && !suno && !vdo) throw new Error('Paste a YouTube, Suno or VDO.Ninja stream link.');
   const target = roomId, listId = selectedPlaylist;
-  if (suno) {
+  if (vdo) {
+    id = vdo; title = 'VDO.Ninja · ' + vdo.slice(4);
+  } else if (suno) {
     if (!room.suno_queue) throw new Error('Suno queue support needs the Reparty database update before it can be used.');
     const response = await fetch(`/api/reparty-suno?url=${encodeURIComponent(input)}`, { signal: AbortSignal.timeout(15000) });
     const data = await response.json().catch(() => ({}));
