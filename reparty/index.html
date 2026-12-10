@@ -32,7 +32,7 @@
           <div class="screen" id="screen">
             <div id="youtubePlayer"></div>
             <div id="sunoPlayer" class="suno-player" hidden></div>
-            <div class="screen-shield" id="screenShield" title="Click to play or pause for everyone · double-click for full screen" aria-hidden="true"><span class="shield-flash" id="shieldFlash"></span></div>
+            <div class="screen-shield" id="screenShield" title="Click to play or pause for everyone · double-click for full screen" aria-hidden="true"></div>
             <div class="tv-chat" id="tvChat" aria-hidden="true"></div>
             <div class="empty-screen" id="emptyScreen"><img src="../assets/reparty/reparty-tv.svg" alt="" width="104" height="104"><h1>Nothing playing</h1><p id="emptyHint">Connecting to the shared room…</p><button class="primary" id="startRoom">Join shared room</button></div>
             <div class="screen-overlay" id="enablePlayback" hidden><button class="primary" id="enablePlaybackButton">▶ Join the playback</button><p>Your browser needs one click before this video can play here.</p></div>
@@ -56,10 +56,10 @@
       </section>
       <section id="playlistPanel" aria-labelledby="playlistHeading">
         <header class="playlist-heading">
-          <svg class="playlist-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h14M3 10h9M3 15h6M18 9v9m0-9 4-1"/><ellipse cx="15.5" cy="18.5" rx="2.5" ry="2"/></svg>
+          <span class="playlist-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h12M3 11h9M3 16h6m9-8v9m0-9 4-1"/><ellipse cx="15.5" cy="17.5" rx="2.5" ry="2"/></svg></span>
           <h2 id="playlistHeading">Room playlist</h2><span id="queueCount">0 tracks</span>
-          <button id="searchToggle" aria-expanded="false" aria-controls="queueSearchBox" aria-label="Search playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button>
-          <button class="primary" id="focusAdd" aria-expanded="false" aria-controls="addVideo">+ Add link</button>
+          <button id="searchToggle" aria-expanded="false" aria-controls="queueSearchBox" aria-label="Search playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><span>Search</span></button>
+          <button class="primary" id="focusAdd" aria-expanded="false" aria-controls="addVideo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add link</button>
         </header>
         <div class="queue-search" id="queueSearchBox" hidden><label class="sr-only" for="queueSearch">Search this playlist</label><input id="queueSearch" type="search" placeholder="Search this playlist…" autocomplete="off" aria-keyshortcuts="/"><button id="jumpNow" disabled>Now playing</button></div>
         <form id="addVideo" class="link-bar" hidden><label class="sr-only" for="videoUrl">YouTube, Suno or VDO.Ninja link</label><input id="videoUrl" type="text" placeholder="Paste a YouTube, Suno or VDO.Ninja link…" autocomplete="off" required maxlength="2048"><button class="primary" id="addButton" disabled>Add</button><button type="button" id="cancelAdd">Cancel</button></form>
@@ -109,6 +109,10 @@
   <dialog id="rosterDialog" class="modal" aria-labelledby="rosterHeading">
     <header><h2 id="rosterHeading">People in this room</h2><button class="close" data-close="rosterDialog" aria-label="Close people list">×</button></header>
     <div id="rosterList"></div>
+  </dialog>
+  <dialog id="trackOptions" aria-labelledby="trackOptionsTitle">
+    <header><h2 id="trackOptionsTitle"></h2><button class="close" data-close="trackOptions" aria-label="Close track options">×</button></header>
+    <div id="trackActions"></div>
   </dialog>
   <dialog id="inviteDialog" class="modal" aria-labelledby="inviteHeading">
     <h2 id="inviteHeading">Invite to room</h2><label for="inviteUrl">Copy this room link</label><input id="inviteUrl" readonly>

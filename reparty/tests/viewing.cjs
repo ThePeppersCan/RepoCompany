@@ -61,11 +61,13 @@ async function test() {
     await page.setViewportSize({width:1280,height:720});
 
     // Drive the actual signed-in rendering path with deterministic media and RPC responses.
-    function partyFixture(extraMembers) {
+    function partyFixture(extraMembers, trackCount = 2) {
       const user = {id:'00000000-0000-0000-0000-000000000001',user_metadata:{username:'CatAsthma'}};
       const id = '123456789abc', item = {id:'qa',video_id:'abcdefghijk',title:'Test screening',added_by:'CatAsthma'};
       const playback = {item_id:item.id,video_id:item.video_id,position:0,playing:true,updated_at:new Date().toISOString()};
       const room = {id,name:'Screening room',revision:1,playback,settings:{},playlists:[{id:'p',name:'Test playlist',items:[item]},{id:'old',name:'Older playlist',items:[{...item,id:'second',title:'From the older playlist'}]}]};
+      for (let i = 2; i < trackCount; i++) room.playlists[1].items.push({...item,id:'track-'+i,title:'Room recording '+(i+1)});
+      if (trackCount > 182) playback.item_id = 'track-181';
       const snapshot = {room,members:[{user_id:user.id,name:'CatAsthma'},...Array.from({length:extraMembers},(_,i)=>({user_id:'member-'+i,name:'Listener '+i}))],messages:[]};
       const channel = {on(){return this},subscribe(){return this}};
       let watched = 595000;
@@ -76,6 +78,12 @@ async function test() {
           if(name==='reparty_watch_tick') {
             watched += params.p_elapsed_ms;
             return {abortSignal:async()=>({data:[{member_id:user.id,watched_ms:watched}]})};
+          }
+          if(name==='reparty_action' && params.p_action==='playback') {
+            Object.assign(playback, params.p_data); room.revision++;
+          }
+          if(name==='reparty_action' && params.p_action==='move' && params.p_data.direction==='next') {
+            room.settings.next_id=params.p_data.item_id; room.revision++;
           }
           if(name==='reparty_lobby_action')return Promise.resolve({data:params.p_action==='default'?{id}:{rooms:[],has_more:false}});
           return Promise.resolve({data:snapshot});
@@ -90,7 +98,8 @@ async function test() {
       }};
     }
     let extraMembers = 10;
-    await page.route('**/vendor/supabase.js',route=>route.fulfill({contentType:'text/javascript',body:'('+partyFixture.toString()+')('+extraMembers+')'}));
+    let trackCount = 2;
+    await page.route('**/vendor/supabase.js',route=>route.fulfill({contentType:'text/javascript',body:'('+partyFixture.toString()+')('+extraMembers+','+trackCount+')'}));
     await page.goto(origin+'/reparty/?embedded=1');
     await page.locator('#participants .person .level-caption b').first().waitFor();
     await page.waitForFunction(()=>document.querySelector('.level-caption small')?.textContent==='99%');
@@ -106,6 +115,12 @@ async function test() {
       assert.ok(screen.width>width*.9);
       const chat=await page.locator('#chatTab').boundingBox();
       assert.ok(chat.x+chat.width<=width && chat.x>=0);
+    }
+    const shield = page.locator('#screenShield');
+    for (const playing of [false, true]) {
+      await shield.click();
+      await page.waitForFunction(value => document.querySelector('#togglePlay').dataset.playing === String(value), playing);
+      assert.equal(await shield.locator(':visible').count(),0, 'no center icon remains over the picture');
     }
     await page.locator('#screenShield').dblclick();
     await page.locator('html.video-fullscreen').waitFor();
@@ -164,8 +179,39 @@ async function test() {
     assert.equal(await more.isVisible(),false);
     assert.ok(await page.locator('#participants [role=progressbar]').isVisible());
     assert.ok(await roster.evaluate(el=>el.clientWidth===el.scrollWidth && el.clientHeight===el.scrollHeight));
+    trackCount=678;
+    await page.setViewportSize({width:1440,height:900});
+    await page.reload();
+    const queue=page.locator('#queue');
+    await queue.locator('[aria-current="true"]').waitFor();
+    assert.equal(await queue.locator('.queue-item').count(),678);
+    assert.equal(await page.locator('#queueCount').innerText(),'678 tracks');
+    const selected=queue.locator('[aria-current="true"]');
+    assert.equal(await selected.locator('.track-position').innerText(),'182');
+    const currentBox=await selected.boundingBox(), shelf=await queue.boundingBox();
+    assert.ok(currentBox.y>=shelf.y-1 && currentBox.y+currentBox.height<=shelf.y+shelf.height+1);
+    const cards=queue.locator('.queue-item');
+    assert.equal((await cards.nth(0).boundingBox()).y,(await cards.nth(1).boundingBox()).y);
+    await page.locator('#searchToggle').click();
+    await page.locator('#queueSearch').fill('Room recording 678');
+    assert.equal(await cards.count(),1);
+    await queue.getByRole('button',{name:'Options for Room recording 678'}).click();
+    await page.locator('#trackOptions').getByRole('button',{name:'Play next'}).click();
+    await page.waitForFunction(()=>document.querySelector('#queue .track-status')?.textContent==='Up next');
+    await page.locator('#jumpNow').click();
+    assert.equal(await cards.count(),678);
+    assert.equal(await selected.locator('.queue-title').evaluate(e=>e===document.activeElement),true);
+    await page.locator('#searchToggle').click();
+    await page.setViewportSize({width:320,height:720});
+    const first=await cards.nth(0).boundingBox(),second=await cards.nth(1).boundingBox();
+    assert.ok(second.y>first.y && first.x===second.x);
+    await selected.locator('.track-options-button').click();
+    const menu=await page.locator('#trackOptions').boundingBox();
+    assert.ok(menu.x>=0 && menu.x+menu.width<=320 && menu.y+menu.height<=720);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#trackOptions').isVisible(),false);
     assert.deepEqual(errors,[]);
-    console.log('PASS fullscreen entry, idle, exit and restore in player and portal; persisted player resizing, compact playlist, non-scrolling roster, mobile chat and live level progress');
+    console.log('PASS fullscreen entry, idle, exit and restore in player and portal; persisted player resizing, compact playlist, non-scrolling roster, mobile chat, live level progress, unobstructed play/pause and a 678-track artwork queue');
   } finally {await browser.close();}
 }
 test().catch(error=>{console.error(error);process.exitCode=1;});

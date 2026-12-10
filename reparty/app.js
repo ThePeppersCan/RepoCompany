@@ -337,20 +337,70 @@ function scrollQueueTo(el, centre) {
 function matchesFilter(item, query) {
   return !query || item.title.toLowerCase().includes(query) || String(item.added_by || '').toLowerCase().includes(query);
 }
-function actionButton(label, key, aria, onClick, disabled = false) {
-  const b = node('button', label);
-  b.dataset.key = key; b.disabled = disabled;
-  if (aria) { b.setAttribute('aria-label', aria); b.title = aria; }
-  b.onclick = onClick;
-  return b;
+// Only the selected track needs editing controls, even in a room with hundreds of tracks.
+const trackOptions = $('trackOptions');
+function fillTrackOptions(tracks, index) {
+  const {item, playlist} = tracks[index];
+  const selection = {playlist_id:playlist.id, item_id:item.id};
+  $('trackOptionsTitle').textContent = item.title;
+  const actions = $('trackActions');
+  actions.replaceChildren();
+  function add(label, action, direction, disabled = false) {
+    const button = node('button', label);
+    button.disabled = disabled;
+    button.dataset.action = direction || action;
+    button.onclick = () => {
+      trackOptions.close();
+      run(async () => {
+        await mutate(action, direction ? {...selection, direction} : selection);
+        if (direction === 'next') notify('Up next: ' + item.title);
+      });
+    };
+    actions.append(button);
+  }
+  add('Play now', 'play');
+  if (room.settings && item.id !== room.playback.item_id) add('Play next', 'move', 'next');
+  if (room.settings) add('Move to top', 'move', 'top', index === 0);
+  if (!queueFilter.trim()) {
+    add('Move up', 'move', 'up', index === 0);
+    add('Move down', 'move', 'down', index === tracks.length - 1);
+  }
+  add('Remove track', 'remove');
 }
+function openTrackOptions(trigger, itemId) {
+  const tracks = roomTracks(), index = tracks.findIndex(({item}) => item.id === itemId);
+  if (index < 0) return;
+  trackOptions.dataset.item = itemId;
+  fillTrackOptions(tracks, index);
+  trackOptions.showModal();
+  const anchor = trigger.getBoundingClientRect();
+  const left = Math.max(8, Math.min(innerWidth - trackOptions.offsetWidth - 8, anchor.right - trackOptions.offsetWidth));
+  const top = anchor.top - trackOptions.offsetHeight - 6;
+  trackOptions.style.setProperty('--options-left', left + 'px');
+  trackOptions.style.setProperty('--options-top', Math.max(8, top >= 8 ? top : Math.min(anchor.bottom + 6, innerHeight - trackOptions.offsetHeight - 8)) + 'px');
+}
+trackOptions.addEventListener('click', event => {
+  if (event.target !== trackOptions) return;
+  const r = trackOptions.getBoundingClientRect();
+  if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) trackOptions.close();
+});
 function renderPlaylists() {
   const settings = room.settings || null;
   const signature = JSON.stringify([room.playlists, room.playback.item_id, settings?.next_id, !!settings, queueFilter]);
+  $('queue').dataset.playing = String(!!room.playback.playing);
   if (signature === queueSignature) return;
   queueSignature = signature;
   const tracks = roomTracks();
   const count = tracks.length;
+  if (trackOptions.open) {
+    const index = tracks.findIndex(({item}) => item.id === trackOptions.dataset.item);
+    if (index < 0) trackOptions.close();
+    else {
+      const action = document.activeElement?.dataset.action;
+      fillTrackOptions(tracks, index);
+      if (action) $('trackActions').querySelector('[data-action="' + CSS.escape(action) + '"]:enabled')?.focus();
+    }
+  }
   $('queueCount').textContent = count + (count === 1 ? ' track' : ' tracks');
   $('queueSearch').placeholder = count > 1 ? `Search ${count} tracks…` : 'Search this playlist…';
   const list = $('queue');
@@ -383,36 +433,40 @@ function renderPlaylists() {
     img.src = isVdo(item.video_id) ? '../assets/reparty/reparty-tv.svg' : suno ? `https://cdn2.suno.ai/image_${item.video_id.slice(5)}.jpeg` : `https://i.ytimg.com/vi/${item.video_id}/mqdefault.jpg`;
     img.onerror = () => { img.onerror = null; img.src = '../assets/reparty/reparty-tv.svg'; };
     img.alt = ''; img.loading = 'lazy';
-    const copy = node('div');
+    const cover = node('span', undefined, 'track-cover');
+    cover.append(img);
+    if (isPlaying) {
+      li.setAttribute('aria-current', 'true');
+      const meter = node('span', undefined, 'track-meter');
+      meter.setAttribute('aria-hidden', 'true');
+      meter.append(node('i'), node('i'), node('i'));
+      cover.append(meter);
+    }
+    const copy = node('div', undefined, 'track-copy');
     const playIt = () => run(() => mutate('play', { playlist_id: p.id, item_id: item.id }));
     const title = node('button', item.title, 'queue-title');
     title.dataset.key = `${item.id}:title`;
     title.title = `Play ${item.title} for everyone`;
     title.onclick = playIt;
-    const ordinal = node('span', isPlaying ? '▸' : String(index + 1), 'track-position');
-    ordinal.setAttribute('aria-label', isPlaying ? 'Now playing' : 'Track ' + (index + 1));
-    copy.append(title);
-    if (item.unavailable || isNext) copy.append(node('small', item.unavailable ? 'Unavailable · play to retry' : 'Up next'));
-    const contributor = node('small', item.added_by || '', 'track-contributor');
-    const menu = node('details', undefined, 'queue-menu'), summary = node('summary', '•••');
-    summary.setAttribute('aria-label', `Options for ${item.title}`); summary.title = `Options for ${item.title}`;
-    menu.append(summary);
-    menu.open = !!focusKey?.startsWith(item.id + ':') && !focusKey.endsWith(':title');
-    menu.addEventListener('toggle', () => { if (menu.open) list.querySelectorAll('details[open]').forEach(other => { if (other !== menu) other.open = false; }); });
-    const actions = node('div', undefined, 'item-actions');
-    const move = direction => () => run(() => mutate('move', { playlist_id: p.id, item_id: item.id, direction }));
-    actions.append(actionButton('▶ Play', `${item.id}:play`, `Play ${item.title} for everyone`, playIt));
-    if (settings && !isPlaying) actions.append(actionButton('Play next', `${item.id}:next`, `Play ${item.title} next`, () => run(async () => {
-      await mutate('move', { playlist_id: p.id, item_id: item.id, direction: 'next' });
-      notify(`Up next: ${item.title}`);
-    })));
-    if (settings) actions.append(actionButton('⤒', `${item.id}:top`, `Move ${item.title} to the top`, move('top'), index === 0));
-    if (!query) {
-      actions.append(actionButton('↑', `${item.id}:up`, `Move ${item.title} up`, move('up'), index === 0));
-      actions.append(actionButton('↓', `${item.id}:down`, `Move ${item.title} down`, move('down'), index === count - 1));
+    const number = node('span', String(index + 1).padStart(2, '0'), 'track-position');
+    number.setAttribute('aria-label', 'Track ' + (index + 1));
+    const source = isVdo(item.video_id) ? 'VDO.Ninja' : suno ? 'Suno' : 'YouTube';
+    const status = item.unavailable ? 'Unavailable' : isPlaying ? 'Current track' : isNext ? 'Up next' : source;
+    const meta = node('div', undefined, 'track-meta');
+    meta.append(number, node('span', status, 'track-status'));
+    copy.append(meta, title);
+    if (item.added_by) {
+      const by = node('span', item.added_by, 'track-contributor');
+      by.title = 'Added by ' + item.added_by;
+      copy.append(by);
     }
-    actions.append(actionButton('×', `${item.id}:remove`, `Remove ${item.title}`, () => run(() => mutate('remove', { playlist_id: p.id, item_id: item.id }))));
-    menu.append(actions);li.append(ordinal, img, copy, contributor, menu);
+    const options = node('button', '•••', 'track-options-button');
+    options.dataset.key = item.id + ':options';
+    options.setAttribute('aria-label', 'Options for ' + item.title);
+    options.setAttribute('aria-haspopup', 'dialog');
+    options.setAttribute('aria-controls', 'trackOptions');
+    options.onclick = () => openTrackOptions(options, item.id);
+    li.append(cover, copy, options);
     fragment.append(li);
   });
   list.append(fragment);
@@ -497,6 +551,7 @@ async function leaveRoom() {
   $('emptyScreen').hidden = false;
   $('enablePlayback').hidden = true;
   setConnected(false, 'Not connected');
+  if (trackOptions.open) trackOptions.close();
   $('queue').replaceChildren();$('messages').replaceChildren();$('participants').replaceChildren();$('queueCount').textContent='0 tracks';$('nowPlaying').textContent='Nothing playing';
   queueSignature = membersSignature = messageSignature = ''; lastMessageId = unread = 0; messagesLoaded = false;
   renderedPlaying = null; centreOnPlaying = true; queueFilter = ''; $('queueSearch').value = '';
@@ -796,8 +851,6 @@ $('screenShield').addEventListener('click', () => {
   clearTimeout(shieldTimer);
   shieldTimer = setTimeout(() => {
     if ($('togglePlay').disabled) return;
-    $('shieldFlash').textContent = room.playback.playing ? 'Ⅱ' : '▶';
-    $('shieldFlash').classList.remove('show'); void $('shieldFlash').offsetWidth; $('shieldFlash').classList.add('show');
     $('togglePlay').click();
   }, 230);
 });
