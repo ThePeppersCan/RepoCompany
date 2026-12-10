@@ -48,31 +48,25 @@ async function test() {
     await page.goto(origin+'/reparty/?embedded=1');
     await dismiss(page);
     await page.setViewportSize({width:1024,height:520});
-    await page.getByRole('separator',{name:'Resize people in this room'}).press('End');
     const small = await measure(page), join = await page.locator('#startRoom').boundingBox();
-    assert.ok(small.height>=200,'short desktop still has usable picture');
-    assert.ok(join.y>=small.y && join.y+join.height<=small.y+small.height,'Join is fully visible');
-    await page.getByRole('button',{name:'Reset layout'}).click();
-    assert.ok((await measure(page)).height>=small.height);
+    assert.ok(small.height >= 200 && small.width > 900, 'short desktop has a wide, usable picture');
+    assert.ok(join.y >= small.y && join.y + join.height <= small.y + small.height, 'Join is fully visible');
     await page.setViewportSize({width:390,height:844});
-    await page.getByRole('tab',{name:/People/}).click();
-    assert.ok(await page.locator('#peoplePanel').isVisible());
-    await page.getByRole('tab',{name:'Room chat'}).click();
-    assert.equal(await page.locator('#peoplePanel').isVisible(),false);
-    await page.getByRole('tab',{name:/Queue/}).click();
-    await page.getByRole('button',{name:/Add a YouTube/}).click();
+    await page.getByRole('button',{name:'Chat',exact:true}).click();
+    assert.ok(await page.locator('#chatPanel').isVisible());
+    await page.getByRole('button',{name:'Close room chat'}).click();
+    await page.getByRole('button',{name:'Add link'}).click();
     assert.ok(await page.locator('#videoUrl').isVisible());
     await page.getByRole('button',{name:'Cancel',exact:true}).click();
     await page.setViewportSize({width:1280,height:720});
-    await page.locator('.ws-player-content > #peoplePanel').waitFor();
 
     // Drive the actual signed-in rendering path with deterministic media and RPC responses.
     function partyFixture() {
       const user = {id:'00000000-0000-0000-0000-000000000001',user_metadata:{username:'CatAsthma'}};
       const id = '123456789abc', item = {id:'qa',video_id:'abcdefghijk',title:'Test screening',added_by:'CatAsthma'};
       const playback = {item_id:item.id,video_id:item.video_id,position:0,playing:true,updated_at:new Date().toISOString()};
-      const room = {id,name:'Screening room',revision:1,playback,settings:{},playlists:[{id:'p',name:'Test playlist',items:[item]}]};
-      const snapshot = {room,members:[{user_id:user.id,name:'CatAsthma'}],messages:[]};
+      const room = {id,name:'Screening room',revision:1,playback,settings:{},playlists:[{id:'p',name:'Test playlist',items:[item]},{id:'old',name:'Older playlist',items:[{...item,id:'second',title:'From the older playlist'}]}]};
+      const snapshot = {room,members:[{user_id:user.id,name:'CatAsthma'},...Array.from({length:10},(_,i)=>({user_id:'member-'+i,name:'Listener '+i}))],messages:[]};
       const channel = {on(){return this},subscribe(){return this}};
       let watched = 595000;
       window.supabase={createClient(){return {
@@ -97,9 +91,21 @@ async function test() {
     }
     await page.route('**/vendor/supabase.js',route=>route.fulfill({contentType:'text/javascript',body:'('+partyFixture.toString()+')()'}));
     await page.goto(origin+'/reparty/?embedded=1');
-    await page.locator('#participants .person .level-caption b').waitFor();
+    await page.locator('#participants .person .level-caption b').first().waitFor();
     await page.waitForFunction(()=>document.querySelector('.level-caption small')?.textContent==='99%');
     assert.equal(await page.getByRole('progressbar',{name:'CatAsthma watch level 1'}).count(),1);
+    assert.equal(await page.locator('.ws-room-bar .person').count(),11);
+    assert.equal(await page.locator('#queueCount').innerText(),'2 tracks');
+    assert.equal(await page.locator('#queue .queue-title').last().innerText(),'From the older playlist');
+    for (const width of [320,390,740,900,1280]) {
+      await page.setViewportSize({width,height:720});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), 'no horizontal page overflow');
+      const screen=await measure(page), roster=await page.locator('.participants').boundingBox(), list=await page.locator('#playlistPanel').boundingBox();
+      assert.ok(roster.y+roster.height<=screen.y && list.y>=screen.y+screen.height);
+      assert.ok(screen.width>width*.9);
+      const chat=await page.locator('#chatTab').boundingBox();
+      assert.ok(chat.x+chat.width<=width && chat.x>=0);
+    }
     await page.locator('#screenShield').dblclick();
     await page.locator('html.video-fullscreen').waitFor();
     await page.keyboard.press('f');
@@ -108,9 +114,9 @@ async function test() {
     assert.equal(await page.locator('.level-burst i').count(),9);
     assert.equal(await page.getByRole('progressbar',{name:'CatAsthma watch level 2'}).count(),1);
     await page.emulateMedia({reducedMotion:'reduce'});
-    assert.equal(await page.locator('.level-rail').evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
+    assert.equal(await page.locator('.level-rail').first().evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
     assert.deepEqual(errors,[]);
-    console.log('PASS fullscreen entry, idle, exit and restore in player and portal; short desktop, mobile tabs, level bar and avatar burst');
+    console.log('PASS fullscreen entry, idle, exit and restore in player and portal; compact playlist, lobby overflow, mobile chat, level bar and avatar burst');
   } finally {await browser.close();}
 }
 test().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,0 +1,9 @@
+/* The collection and Wibs keep their own navigation and layout. */
+#repo-reparty.room-view .repo-reparty-body { grid-template-columns:minmax(0,1fr); }
+#repo-reparty.room-view .repo-reparty-body > :is(.ws-rp-sidebar,.ws-divider),
+#repo-reparty.room-view .repo-reparty-bar:not(:popover-open) { display:none; }
+#repo-reparty.room-view .repo-reparty-bar:popover-open {
+  position:fixed; inset:8px auto auto 8px; margin:0; width:max-content; max-width:calc(100vw - 16px);
+  height:auto; min-height:48px; padding:7px 12px; border:1px solid var(--wibs-line); border-radius:10px;
+  flex-wrap:wrap; gap:10px; background:var(--wibs-surface);
+}
