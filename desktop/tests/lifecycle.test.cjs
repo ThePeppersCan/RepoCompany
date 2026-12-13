@@ -643,6 +643,69 @@ function nativePresenceHarness({ pendingLoad = false, completeManagerIntro = tru
   return { ...h, windows, activity, checks: () => checks, GameView, children, portal, dialogs };
 }
 
+test('Craftydd uses verified usernames only, with no public library, arbitrary URL or subframe route', async () => {
+  const h = nativePresenceHarness();
+  const sender = { sender: h.contents, senderFrame: h.frame };
+  const user = h.context.fixture.account;
+  user.state.displayName = 'CatAsthma';
+  for (const username of ['Test', 'CatAsthma_', 'CovidPanda2', '']) {
+    user.state.username = username;
+    assert.equal(h.run('state().account.canPlayCraftydd'), false);
+    await assert.rejects(h.invoke(sender, 'play-craftydd', 'CovidPanda'), /unavailable/);
+  }
+  user.state.username = 'CovidPanda';
+  assert.equal(h.run('state().catalog.games.some(g => g.id === "craftydd")'), false);
+  await assert.rejects(h.invoke(sender, 'play', 'craftydd'), /library/);
+  await assert.rejects(h.invoke({ ...sender, senderFrame: {} }, 'play-craftydd'), /website/);
+  user.requireOnline = async () => { user.state.username = 'Other'; return user.identity; };
+  await assert.rejects(h.invoke(sender, 'play-craftydd'), /unavailable/);
+  user.state.username = 'CatAsthma'; user.state.status = 'offline';
+  assert.equal(h.run('state().account.canPlayCraftydd'), false);
+  assert.equal(h.windows.length, 0);
+});
+
+test('Craftydd opens one hosted view per session with game controls and releases it on account change', async () => {
+  for (const username of ['CatAsthma', 'CovidPanda', 'covidpanda']) {
+    const h = nativePresenceHarness();
+    const sender = { sender: h.contents, senderFrame: h.frame };
+    const user = h.context.fixture.account;
+    user.state.username = username;
+    assert.equal(h.run('state().account.canPlayCraftydd'), true);
+    await Promise.all([h.invoke(sender, 'play-craftydd', 'https://example.com/'), h.invoke(sender, 'play-craftydd')]);
+    assert.equal(h.windows.length, 1);
+    const game = h.windows[0];
+    assert.equal(game.webContents.getURL(), 'https://craftydd.repocompany.uk/');
+    const request = require('../lib/protocol.cjs').createHandler({
+      config: h.run('gameProtocolConfig()'), library: h.context.fixture.library, desktopRoot: desktop,
+      fetchNetwork: async req => new Response(new URL(req.url).pathname)
+    });
+    for (const path of ['/', '/opening.mp4', '/api/lobbies']) {
+      const result = await request(new Request('https://craftydd.repocompany.uk' + path));
+      assert.equal(await result.text(), path);
+    }
+    game.webContents.id = 77;
+    const intercept = h.run('handlePortalRequest');
+    for (const [webContentsId,resourceType,denied] of [[77,'mainFrame',false],[15,'mainFrame',true],[77,'subFrame',true]]) {
+      const blocked = await new Promise(done => intercept({webContentsId,resourceType,url:game.webContents.getURL()},r=>done(r.cancel)));
+      assert.equal(blocked,denied);
+    }
+    assert.equal(game.options.webPreferences.preload, undefined);
+    assert.equal(game.options.webPreferences.sandbox, true);
+    assert.equal(game.options.webPreferences.nodeIntegration, false);
+    assert.equal(h.run('state().activeGame.name'), 'Craftydd');
+    assert.equal(h.run('canUseGamePointer(currentGame().webContents,{isMainFrame:true,requestingUrl:craftydd.origin})'), true);
+    assert.equal(h.run('canUseGamePointer(currentGame().webContents,{isMainFrame:false,requestingUrl:craftydd.origin})'), false);
+    await h.run('executeCommand("window", "fullscreen")');
+    assert.equal(game.bounds.y, 0);
+    game.webContents.emit('before-input-event', { preventDefault: () => assert.fail('Game must receive Escape') }, { type: 'keyDown', key: 'Escape' });
+    game.webContents.executeJavaScript = () => assert.fail('Hosted game asked for a bridge');
+    if (username === 'CatAsthma') await h.run('exitCurrentGame()');
+    else { user.identity = 'other'; h.run('accountChanged()'); }
+    assert.equal(game.destroyed, true);
+    assert.equal(h.run('currentGame()'), null);
+  }
+});
+
 test('KURE plays the hosted game in one account-scoped native view and exits without an installation', async () => {
   const h = nativePresenceHarness();
   h.context.fixture.library.getInstalled = () => assert.fail('Hosted play requested installed files');

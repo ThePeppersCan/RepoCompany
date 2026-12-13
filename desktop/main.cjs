@@ -80,11 +80,26 @@ async function prepareRequiredUpdate() {
   closeEmbeddedDemo();
 }
 const publicCatalog = () => ({ games: config.games.map(({ developmentManifest, approvedOrigins, manifestUrl, ...game }) => game), demos: (config.demos || []).map(demo => ({ ...demo })) });
+// Private playtests are intentionally outside the library, download and demo
+// catalogues. The authenticated dashboard supplies the unique account name.
+const craftydd = Object.freeze({ id: 'craftydd', name: 'Craftydd', origin: 'https://craftydd.repocompany.uk', delivery: 'hosted' });
+function canPlayCraftydd() {
+  return account?.state.status === 'online' && !!account.identity &&
+    ['catasthma', 'covidpanda'].includes(account.state.username?.toLowerCase());
+}
+function activeGameInfo(id) { return id === craftydd.id ? craftydd : gameById(id); }
+function immersiveGame(id) { return id === 'kure' || id === craftydd.id; }
+// Let the native HTTPS handler stream the hosted game and its movie. Do
+// not add it to the public catalogue or allow arbitrary external links.
+function gameProtocolConfig() {
+  return { ...config, approvedOrigins: [...config.approvedOrigins, craftydd.origin], games: [...config.games, craftydd] };
+}
 const state = () => ({
-  version: app.getVersion(), view, selectedGame, selectedGameRevision, account: account?.snapshot() || { status: 'checking' }, signingIn,
+  version: app.getVersion(), view, selectedGame, selectedGameRevision,
+  account: { ...(account?.snapshot() || { status: 'checking' }), canPlayCraftydd: canPlayCraftydd() }, signingIn,
   connectivity: { online: account?.state.status !== 'offline' },
   library: library?.snapshot() || {}, catalog: publicCatalog(), running: [...games.keys(), ...(embeddedDemo ? [embeddedDemo.id] : [])],
-  activeGame: currentGame() ? { id: currentGame().__gameId, name: gameById(currentGame().__gameId).name, loading: !!currentGame().loading, introId: currentGame().introId, introLoops: currentGame().introLoops, closing: !!currentGame().__closing } : null,
+  activeGame: currentGame() ? { id: currentGame().__gameId, name: activeGameInfo(currentGame().__gameId).name, loading: !!currentGame().loading, introId: currentGame().introId, introLoops: currentGame().introLoops, closing: !!currentGame().__closing } : null,
   gameVisible: !!currentGame() && !currentGame().loading && !messageOverlay && !updateLocked(), messageOverlay, portalVisible: isPortalVisible(), social: { ...socialState }, media: companionState, fullscreen: !!(mainWindow?.isFullScreen?.() || currentGame()?.htmlFullscreen),
   entryVisible: updateLocked() || !portalViewVisible && (!currentGame() || !!currentGame().loading),
   requiredUpdate: requiredUpdate.snapshot(),
@@ -160,7 +175,7 @@ function handleMainWindowClose(event) {
   event.preventDefault();
   const window = mainWindow;
   if (!window || window.__askingToClose) return; window.__askingToClose = true;
-  return dialog.showMessageBox(window, { type: 'question', title: 'Close Repo Company?', message: 'Close the launcher?', detail: games.has('kure') ? 'Use Save Game in the KURE pause menu before closing.' : games.has('morogue') || games.has('comp-run') || embeddedDemo ? 'Your game will close and its unfinished run will end.' : games.size ? 'Your game progress will be saved before closing.' : 'The current download will stop. You can restart it from your library.', buttons: ['Keep open', 'Close launcher'], defaultId: 0, cancelId: 0, noLink: true }).then(async result => {
+  return dialog.showMessageBox(window, { type: 'question', title: 'Close Repo Company?', message: 'Close the launcher?', detail: games.has('craftydd') ? 'Use Save & Quit to menu in Craftydd before closing.' : games.has('kure') ? 'Use Save Game in the KURE pause menu before closing.' : games.has('morogue') || games.has('comp-run') || embeddedDemo ? 'Your game will close and its unfinished run will end.' : games.size ? 'Your game progress will be saved before closing.' : 'The current download will stop. You can restart it from your library.', buttons: ['Keep open', 'Close launcher'], defaultId: 0, cancelId: 0, noLink: true }).then(async result => {
     if (!quitting && !window.isDestroyed() && result.response === 1) { for (const game of games.values()) await saveBeforeClose(game); quitApproved = true; app.quit(); }
   }).catch(error => { if (!quitting) dialog.showErrorBox('Unable to save and close', error.message); }).finally(() => { window.__askingToClose = false; });
 }
@@ -228,9 +243,10 @@ function configureSessionPermissions(targetSession) {
 }
 function canUseInstalledGameInput(contents, details = {}, origin) {
   const record = currentGame();
-  if (!record || !['comp-run', 'kure'].includes(record.__gameId)) return false;
+  if (!record || !(record.__gameId === 'comp-run' || immersiveGame(record.__gameId))) return false;
+  if (record.__gameId === craftydd.id && !canPlayCraftydd()) return false;
   return canUseGameInput({ contents, details, origin, record, account, gameId: record.__gameId,
-    gameOrigin: gameById(record.__gameId).origin, window: mainWindow,
+    gameOrigin: activeGameInfo(record.__gameId).origin, window: mainWindow,
     blocked: quitting || updateLocked() || messageOverlay || portalViewVisible });
 }
 function canUseGamePointer(contents, details = {}, origin) {
@@ -295,7 +311,7 @@ function bounds() {
   if (portal && activePortal()) portal.setBounds(portalHtmlFullscreen ? { x:0, y:0, width, height } : portalArea);
   for (const record of games.values()) {
     if (!gameContents(record)) continue;
-    const fullscreen = record.__gameId === 'kure' && !messageOverlay && (record.htmlFullscreen || mainWindow.isFullScreen());
+    const fullscreen = immersiveGame(record.__gameId) && !messageOverlay && (record.htmlFullscreen || mainWindow.isFullScreen());
     record.view.setBounds(fullscreen ? { x: 0, y: 0, width, height } : area);
   }
 }
@@ -341,6 +357,12 @@ function selectLibrary(id) {
 }
 function handlePortalRequest(details, callback) {
   let url; try { url = new URL(details.url); } catch { callback({ cancel: true }); return; }
+  if (url.origin === craftydd.origin && ['mainFrame', 'subFrame'].includes(details.resourceType)) {
+    const record = games.get(craftydd.id);
+    const allowed = !quitting && !updateLocked() && canPlayCraftydd() && record?.__accountId === account.identity &&
+      details.resourceType === 'mainFrame' && gameContents(record)?.id === details.webContentsId;
+    callback({ cancel: !allowed }); return;
+  }
   let pathname; try { pathname = decodeURIComponent(url.pathname); } catch { callback({ cancel: true }); return; }
   if(url.origin==='https://deadbeat-nightmare-dash.fluffy-star-4855.chatgpt.site'&&['mainFrame','subFrame'].includes(details.resourceType)){
     const allowed=!quitting&&details.webContentsId===portalContentsId&&details.resourceType==='subFrame'&&pathname==='/'&&embeddedDemo?.id==='deadbeat'&&embeddedDemo.runtime==='repometry'&&account?.state.status==='online'&&account.identity===embeddedDemo.identity;
@@ -474,7 +496,8 @@ function accountChanged() {
   if (embeddedDemo && (account.state.status !== 'online' || account.identity !== embeddedDemo.identity)) closeEmbeddedDemo();
   else void reconcileEmbeddedDemo();
   for (const record of games.values()) {
-    if (record.__gameId === 'kure' && (account.state.status === 'signed-out' || (identity && identity !== record.__accountId))) disposeGame(record);
+    if (record.__gameId === craftydd.id && (account.state.status === 'signed-out' || (identity && (identity !== record.__accountId || !canPlayCraftydd())))) disposeGame(record);
+    else if (record.__gameId === 'kure' && (account.state.status === 'signed-out' || (identity && identity !== record.__accountId))) disposeGame(record);
     else gameContents(record)?.send('launcher:game-connection', gameConnection(record));
   }
   if (account.state.status === 'signed-out') { socialState = emptySocialState(); companionState = mediaControls.empty(); }
@@ -506,7 +529,7 @@ function gameConnection(window) {
   return { status: status === 'online' && account.identity !== window.__accountId ? 'account-changed' : status, accountId: status === 'online' && account.identity === window.__accountId ? window.__accountId : null };
 }
 async function saveBeforeClose(window) {
-  if (window.__gameId === 'morogue' || window.__gameId === 'kure' || !gameContents(window)) return;
+  if (window.__gameId === 'morogue' || immersiveGame(window.__gameId) || !gameContents(window)) return;
   if (window.__saving) return window.__saving;
   window.__saving = window.webContents.executeJavaScript(`(async()=>{
     if(!window.REPO_LAUNCHER_GAME?.beforeClose)throw Error('Your game is still starting. Please wait before closing.');
@@ -547,8 +570,8 @@ async function exitCurrentGame() {
   if (record.__gameId === 'morogue') { await closeGame(record); return; }
   if (record.__exitPrompt) return record.__exitPrompt;
   record.__exitPrompt = (async () => {
-    const name = gameById(record.__gameId).name;
-    const result = await dialog.showMessageBox(mainWindow, { type: 'question', title: 'Leave ' + name + '?', message: 'Return to your library?', detail: record.__gameId === 'kure' ? 'Use Save Game in the KURE pause menu before leaving.' : record.__gameId === 'comp-run' ? 'Your unfinished run will end. Completed runs and settings stay on this device.' : record.__gameId === 'morogue' ? 'Your unfinished Mora Mode or Endless Night run will end. Completed online results remain on your account.' : 'Your progress will be saved before leaving ' + name + '.', buttons: ['Keep playing', 'Exit game'], defaultId: 0, cancelId: 0, noLink: true });
+    const name = activeGameInfo(record.__gameId).name;
+    const result = await dialog.showMessageBox(mainWindow, { type: 'question', title: 'Leave ' + name + '?', message: 'Return to your library?', detail: record.__gameId === 'craftydd' ? 'Use Save & Quit to menu in Craftydd before leaving.' : record.__gameId === 'kure' ? 'Use Save Game in the KURE pause menu before leaving.' : record.__gameId === 'comp-run' ? 'Your unfinished run will end. Completed runs and settings stay on this device.' : record.__gameId === 'morogue' ? 'Your unfinished Mora Mode or Endless Night run will end. Completed online results remain on your account.' : 'Your progress will be saved before leaving ' + name + '.', buttons: ['Keep playing', 'Exit game'], defaultId: 0, cancelId: 0, noLink: true });
     if (!quitting && result.response === 1 && games.get(record.__gameId) === record) await closeGame(record);
   })().catch(error => { if (!quitting) dialog.showErrorBox('Unable to save and close', error.message); throw error; }).finally(() => { record.__exitPrompt = null; });
   return record.__exitPrompt;
@@ -580,8 +603,8 @@ async function openMessages(username = '', wibsworth = false) {
 async function gameCommand(event, action, value) {
   if (quitting || !windowContents(mainWindow)) throw new Error('The launcher is closing.');
   const found = [...games.entries()].find(([_id, window]) => { const contents = gameContents(window); return contents && contents === event.sender && event.senderFrame && event.senderFrame === contents.mainFrame; });
-  if (!found || new URL(event.senderFrame.url).origin !== gameById(found[0]).origin) throw new Error('This action belongs to the game.');
-  if (gameById(found[0]).delivery === 'hosted') throw new Error('This game uses its website account connection.');
+  if (!found || new URL(event.senderFrame.url).origin !== activeGameInfo(found[0]).origin) throw new Error('This action belongs to the game.');
+  if (activeGameInfo(found[0]).delivery === 'hosted') throw new Error('This game uses its website account connection.');
   const window = found[1];
   if (action === 'connection') { await account.refresh(); return gameConnection(window); }
   if (action === 'comp-run-account' && found[0] === 'comp-run') return requestCompRunAccount({account,record:window,alive:()=>!!gameContents(window)&&!quitting&&!updateLocked(),portalOrigin:config.portalOrigin,value});
@@ -641,15 +664,20 @@ async function playWeb(id) {
     return;
   }
 }
-async function play(id) {
+async function play(id, fromSettings = false) {
   requireCurrentLauncher();
-  const game = gameById(id);
+  const game = fromSettings && id === craftydd.id ? craftydd : gameById(id);
   const hosted = game.delivery === 'hosted';
   if (!hosted && !game.installable) throw new Error('This game is coming to the desktop library.');
   await reconcileEmbeddedDemo();
+  if (game === craftydd) {
+    const identity = await account.requireOnline();
+    if (!canPlayCraftydd() || identity !== account.identity) throw Error('Craftydd is unavailable for this account.');
+    requireCurrentLauncher();
+  }
   if (games.has(id)) { focusGame(games.get(id)); return; }
   if (games.size || embeddedDemo) throw new Error('Close your current game before starting another.');
-  const identity = await account.requireOnline(id === 'morogue' ? game.origin : undefined);
+  const identity = game === craftydd ? account.identity : await account.requireOnline(id === 'morogue' ? game.origin : undefined);
   if (id === 'morogue') {
     await activePortal()?.executeJavaScript('(async()=>{if(window.repoCharacterSync)await window.repoCharacterSync.ready();})()');
     if ((await portalSession())?.user?.id !== identity) throw new Error('Your account changed. Sign in again before playing.');
@@ -695,13 +723,14 @@ async function play(id) {
   // Large optional assets may keep loadURL pending after the game is usable.
   // Register this live game document as soon as its DOM is ready instead.
   record.webContents.on('dom-ready', startGamePresence);
-  if (id === 'kure') {
+  if (immersiveGame(id)) {
     record.webContents.on('enter-html-full-screen', () => { record.htmlFullscreen = true; bounds(); broadcast(); });
     record.webContents.on('leave-html-full-screen', () => { record.htmlFullscreen = false; bounds(); broadcast(); });
     record.webContents.on('before-input-event', (event, input) => {
       if (currentGame() !== record || messageOverlay || updateLocked() || input.type !== 'keyDown' || input.isAutoRepeat || record.htmlFullscreen) return;
       const fullscreen = mainWindow.isFullScreen();
-      if (input.key !== 'F11' && !(fullscreen && input.key === 'Escape')) return;
+      // Craftydd uses Escape to close inventory or pause. F11 toggles its window.
+      if (input.key !== 'F11' && !(id === 'kure' && fullscreen && input.key === 'Escape')) return;
       event.preventDefault();
       mainWindow.setFullScreen(!fullscreen);
     });
@@ -722,7 +751,7 @@ async function portalCommand(event, action, value) {
   if (!contents || event.sender !== contents || !event.senderFrame || event.senderFrame !== contents.mainFrame || !isPortalUrl(event.senderFrame.url)) throw new Error('This action belongs to the Repo Company website.');
   // The isolated portal preload has no public bridge. It accepts real clicks
   // on the website's own controls and exposes no paths, tokens or execution API.
-  if (!['state', 'install', 'update', 'uninstall', 'cancel', 'play', 'play-web', 'web-demo-closed', 'refresh', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
+  if (!['state', 'install', 'update', 'uninstall', 'cancel', 'play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
   return executeCommand(action, value);
 }
 async function executeCommand(action, value) {
@@ -786,10 +815,11 @@ async function executeCommand(action, value) {
       else if (value === 'fullscreen' && currentGame() && !updateLocked()) {
         const entering = !mainWindow.isFullScreen();
         mainWindow.setFullScreen(entering);
-        if (entering && currentGame().__gameId === 'kure') focusGame(currentGame());
+        if (entering && immersiveGame(currentGame().__gameId)) focusGame(currentGame());
       }
       else throw new Error('Unknown window action.');
       return;
+    case 'play-craftydd': return play(craftydd.id, true);
     case 'play': return play(value);
     case 'play-web': return playWeb(value);
     case 'web-demo-closed': demoById(value); if (embeddedDemo?.id === value) await reconcileEmbeddedDemo(); return;
@@ -827,7 +857,7 @@ async function launch() {
   sharedSession.on('will-download', (event, item, contents) => {
     const record = [...games.entries()].find(([id, window]) => id !== 'morogue' && gameContents(window) === contents);
     // Permit existing save exports and COMP-RUN's exact verified offline ZIP.
-    const game = record && gameById(record[0]);
+    const game = record && activeGameInfo(record[0]);
     const offlineCopy = game?.id === 'comp-run' && item.getFilename() === 'COMP-RUN-Offline.zip';
     if (!game || !item.getURL().startsWith('blob:' + game.origin + '/') || !(offlineCopy || game.id !== 'comp-run' && /\.(json|velmora|moratales)$/i.test(item.getFilename()))) { event.preventDefault(); return; }
     item.setSaveDialogOptions({ title: offlineCopy ? 'Download COMP-RUN offline' : 'Export ' + game.name + ' save', defaultPath: path.join(app.getPath('downloads'), path.basename(item.getFilename())) });
@@ -840,7 +870,7 @@ async function launch() {
   };
   library = new Library({ root: path.join(app.getPath('userData'), 'library'), catalog: { games: config.games.filter(game => game.installable) }, fetchImpl: network });
   await library.init(); if (quitting) return; library.on('change', broadcast);
-  await sharedSession.protocol.handle('https', createHandler({ config, library, desktopRoot, fetchNetwork: network }));
+  await sharedSession.protocol.handle('https', createHandler({ config: gameProtocolConfig(), library, desktopRoot, fetchNetwork: network }));
   await session.defaultSession.protocol.handle('repo-launcher', request => {
     const url = new URL(request.url);
     if (url.hostname !== 'app') return new Response('Not found', { status: 404 });

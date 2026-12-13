@@ -205,9 +205,27 @@ function initialize() {
     attachActions(panel);
     if(focusAction){const replacement=[...panel.querySelectorAll('button')].find(button=>{const action=actions.get(button);return action?.action===focusAction.action&&action?.id===focusAction.id;});if(replacement&&!replacement.disabled)replacement.focus({preventScroll:true});}
   }
+  // Only the verified main-process account can enable this private launcher action.
+  const canPlayCraftydd=()=>state.account?.status==='online'&&state.account.canPlayCraftydd===true;
+  let craftyddButton=null;
+  function renderCraftydd(controls) {
+    if(!controls||!canPlayCraftydd()){
+      if(craftyddButton){actions.delete(craftyddButton);craftyddButton.remove();craftyddButton=null;}
+      return;
+    }
+    if(!craftyddButton){
+      craftyddButton=document.createElement('button');
+      craftyddButton.id='launcher-play-craftydd';craftyddButton.type='button';craftyddButton.className='account-soft-button';
+      actions.set(craftyddButton,{action:'play-craftydd'});
+    }
+    if(craftyddButton.parentElement!==controls)controls.append(craftyddButton);
+    const opening=pending.has('play-craftydd:'),label=opening?'Opening Craftydd…':'Play Craftydd';
+    craftyddButton.disabled=opening;
+    if(craftyddButton.textContent!==label)craftyddButton.textContent=label;
+  }
   function renderSettings() {
     const dialog=document.getElementById('account-menu'),content=document.getElementById('account-content');
-    if(!content||dialog?.dataset.accountTab!=='settings')return;
+    if(!content||dialog?.dataset.accountTab!=='settings'){renderCraftydd(null);return;}
     let section=document.getElementById('launcher-update-settings');
     if(!section){
       section=document.createElement('section');section.id='launcher-update-settings';section.setAttribute('aria-labelledby','launcher-update-settings-heading');
@@ -226,6 +244,7 @@ function initialize() {
     const check=section.querySelector('#launcher-client-check'),restart=section.querySelector('#launcher-client-restart');
     check.disabled=updating||checking;actions.set(check,{action:'launcher-update'});
     restart.hidden=update.status!=='ready';restart.disabled=!update.canRestart||pending.has('launcher-restart:undefined');actions.set(restart,{action:'launcher-restart'});
+    renderCraftydd(section.querySelector('#launcher-client-controls'));
     const clientStatus=section.querySelector('#launcher-client-status');
     let clientText=update.message||'Launcher updates are checked automatically.';
     if(update.status==='downloading'&&Number.isFinite(update.progress))clientText+=' '+Math.round(Math.max(0,Math.min(1,update.progress))*100)+'%';
@@ -319,6 +338,8 @@ function initialize() {
     });
   }
   async function request(action,id) {
+    // The account can change between a native state event and the scheduled DOM update.
+    if(action==='play-craftydd'&&!canPlayCraftydd())return;
     const token=action+':'+(id||'');if(pending.has(token))return;
     pending.add(token);schedule();
     try {
