@@ -1,0 +1,54 @@
+name: Publish verified Repo Company 0.1.40
+on:
+  push:
+    branches: [codex/craftydd-client-20261213]
+    paths: [.github/workflows/release-craftydd-client.yml]
+permissions:
+  contents: write
+concurrency: launcher-v0.1.40
+jobs:
+  publish:
+    if: github.repository == 'ThePeppersCan/RepoCompany' && github.actor == 'ThePeppersCan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out the exact reviewed publisher and pinned verification key
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8edb8aa18a4ff2428ff4467ec7546eac8a682a76
+          persist-credentials: false
+          sparse-checkout: desktop
+      - name: Verify the signed installer staged by the Windows release build
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          origin=https://cf14ff74.repo-company-games.pages.dev
+          curl --fail --silent --show-error --retry 3 "$origin/launcher-update.json" --output launcher-update.json
+          echo "a7a6071d8228b79fd1de98e6b3888656586f57f6f7336dc9454774a63f53abd1  launcher-update.json" | sha256sum --check
+          for i in {0..6}; do
+            curl --fail --silent --show-error --retry 3 "$origin/launcher-$i.bin" --output "launcher-$i.bin"
+          done
+          cat launcher-{0..6}.bin > Repo-Company-0.1.40-Windows-x64.exe
+          echo "1499895c8252c2bef330ad45dc0813a0941bf2e325a5fda07e05e393c3f71911  Repo-Company-0.1.40-Windows-x64.exe" | sha256sum --check
+      - name: Publish the signed release with the existing launcher publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const { verifyManifest } = require('./desktop/lib/update-manifest.cjs');
+          const { fileDigest, publishGithub } = require('./desktop/tools/publish-launcher-release.cjs');
+          const config = require('./desktop/config.cjs')(process.cwd()).launcherUpdates;
+          const assert = require('node:assert/strict');
+          (async () => {
+            const installer = process.env.RUNNER_TEMP + '/Repo-Company-0.1.40-Windows-x64.exe';
+            const manifestFile = process.env.RUNNER_TEMP + '/launcher-update.json';
+            const {payload} = verifyManifest(require(manifestFile), config);
+            const digest = await fileDigest(installer);
+            assert.equal(payload.sourceCommit, '8edb8aa18a4ff2428ff4467ec7546eac8a682a76');
+            assert.equal(payload.version, '0.1.40');
+            assert.equal(payload.sequence, 40);
+            assert.equal(digest.sha512, payload.installer.sha512);
+            assert.equal(digest.size, payload.installer.size);
+            console.log(await publishGithub({installer,manifestFile,payload,digest}));
+          })().catch(e => {console.error(e.message);process.exitCode = 1;});
+          NODE
