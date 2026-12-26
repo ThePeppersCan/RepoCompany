@@ -517,8 +517,8 @@ async function signIn(value) {
     // are not written to launcher preferences, logs, URLs or renderer snapshots.
     const result = await contents.executeJavaScript(`(async()=>{try{if(!window.repoAccount?.signIn)return {ok:false,message:'Your account service is still loading. Please try again.'};await window.repoAccount.signIn(${JSON.stringify(value.username)},${JSON.stringify(value.password)},${value.create});return {ok:true};}catch(error){return {ok:false,message:String(error.message||'Unable to sign in.').slice(0,240)};}})()`);
     if (!result?.ok) throw new Error(result?.message || 'Unable to sign in.');
-    // A refresh started before authentication must finish before the final check.
-    await account.refresh(); await account.refresh();
+    // Only wait out a pre-login check when one is actually in flight.
+    await account.refreshAfterSignIn();
     if (contents !== activePortal() || account.state.status !== 'online') throw new Error('Your account could not be verified. Reconnect and try again.');
   } finally { signingIn = false; setPortalVisible(portalReady); broadcast(); }
   return state();
@@ -792,6 +792,7 @@ async function executeCommand(action, value) {
       socialState = { unread: value.unread, callActive: value.callActive, incomingCall: value.incomingCall === true, open: value.open === true };
       if (closed && messageOverlay && !portalNavigation && currentGame() && !companionState.reparty.open) focusGame(currentGame());
       broadcast(); return; }
+    case 'request-account': await shell.openExternal(new URL('/account-access/?mode=request', config.portalOrigin).href); return;
     case 'website': await shell.openExternal(config.portalOrigin); return;
     case 'refresh': if (!portalReady) await loadPortal(); if (quitting) return; await Promise.allSettled([account.refresh(), checkAndApplyUpdates()]); return state();
     case 'launcher-update': if (requiredUpdate.state.phase === 'save-error') await requiredUpdate.install(); else await checkLauncherUpdates(); return state();

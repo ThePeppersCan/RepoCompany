@@ -16,6 +16,10 @@ class Account extends EventEmitter {
     this.pending = this._refresh().finally(() => { this.pending = null; });
     return this.pending;
   }
+  async refreshAfterSignIn() {
+    if (this.pending) await this.pending;
+    return this.refresh();
+  }
   async _refresh() {
     try {
       const session = await this.getSession();

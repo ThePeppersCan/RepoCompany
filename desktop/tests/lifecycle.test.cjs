@@ -71,7 +71,8 @@ test('signed-out and offline clients cannot open the portal or use interactive l
 test('native login serializes authentication and only reveals the portal after final verification', async () => {
   const h = portalHarness(); let finish; const visibility = [];
   h.context.fixture.account.state.status = 'signed-out';
-  h.context.fixture.account.refresh = async () => { h.context.fixture.account.state.status = 'online'; };
+  let verifications = 0;
+  h.context.fixture.account.refreshAfterSignIn = async () => { verifications++; h.context.fixture.account.state.status = 'online'; };
   h.contents.executeJavaScript = () => new Promise(resolve => { finish = resolve; });
   h.context.gateWindow = { isDestroyed: () => false, webContents: { isDestroyed: () => false, send() {} } };
   h.context.gateView = { setVisible(value) { visibility.push(value); } };
@@ -81,6 +82,7 @@ test('native login serializes authentication and only reveals the portal after f
   h.run('account.state.status="online";setPortalVisible(true);');
   assert.equal(visibility.at(-1), false);
   finish({ok:true}); const result = await pending;
+  assert.equal(verifications, 1);
   assert.equal(result.signingIn, false); assert.equal(visibility.at(-1), true);
   assert.ok(!JSON.stringify(result).includes('fixture-password'));
   await assert.rejects(h.run('signIn({username:"bad!",password:"fixture-password",create:false})'), /username and password/);

@@ -35,9 +35,12 @@ async function run(){
     assert.equal(await shell.locator('.entry-atmosphere').evaluate(e=>getComputedStyle(e,'::before').animationName),'none');
     await shell.emulateMedia({reducedMotion:'no-preference'});
     await shell.locator('#sign-in-username').fill('LauncherTest');await shell.locator('#sign-in-password').fill('wrong-password');
+    await shell.locator('#password-visibility').click();
     await shell.locator('#sign-in-submit').click();await shell.locator('#sign-in-error').waitFor({state:'visible'});
     assert.match(await shell.locator('#sign-in-error').innerText(),/Invalid login/);assert.equal(await hiddenPortal(),true);
     assert.equal(await shell.locator('#sign-in-password').inputValue(),'');
+    assert.equal(await shell.locator('#sign-in-password').getAttribute('type'),'password');
+    assert.equal(await shell.locator('#password-visibility').getAttribute('aria-pressed'),'false');
     report.checks.push('signed-out gate, Escape and native navigation cannot bypass; invalid credentials remain locked; reduced motion');
     // Hold the fixture response to inspect the real loading animation.
     await portalEval('window.originalSignIn=repoAccount.signIn;repoAccount.signIn=async(...args)=>{await new Promise(resolve=>window.finishLogin=resolve);return originalSignIn(...args)};true');
@@ -60,8 +63,14 @@ async function run(){
     await shell.locator('#reconnect').click();await shell.waitForFunction(async()=> (await repoLauncher.getState()).account.status==='online');assert.equal(await hiddenPortal(),false);
     await portalEval('document.querySelector("#sign-out").click();true');await shell.evaluate(()=>repoLauncher.refresh());
     await shell.locator('#sign-in-form').waitFor({state:'visible'});assert.equal(await hiddenPortal(),true);
-    await shell.locator('#sign-in-mode').click();assert.equal(await shell.locator('#sign-in-submit').innerText(),'Create account');
-    report.checks.push('connection loss locks collection, reconnect restores same account, sign-out immediately returns to login, create-account form available');
+    assert.equal(await shell.locator('#sign-in-mode').innerText(),'Request an account');
+    await app.evaluate(({shell})=>{
+      shell.openExternal=async url=>{globalThis.__accountRequestURL=url;};
+    });
+    await shell.locator('#sign-in-mode').click();
+    assert.equal(await app.evaluate(()=>globalThis.__accountRequestURL),'https://repocompany.uk/account-access/?mode=request');
+    assert.equal(await shell.locator('#sign-in-submit').innerText(),'Log in');
+    report.checks.push('connection loss locks collection, reconnect restores same account, sign-out returns to login, requests open the website approval form');
     await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
   }finally{if(app)await app.close();const real=await fs.realpath(profile);assert.equal(path.dirname(real).toLowerCase(),(await fs.realpath(os.tmpdir())).toLowerCase());assert.ok(path.basename(real).startsWith('repo-login-test-'));await fs.rm(real,{recursive:true,force:true,maxRetries:5,retryDelay:200});}
 }

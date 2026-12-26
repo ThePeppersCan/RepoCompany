@@ -2,8 +2,12 @@
  'use strict';const bridge=window.repoLauncher;if(!bridge)return;
  const dock=document.createElement('nav');dock.className='companion-toolbar';dock.setAttribute('aria-label','Wibsworth, Wibs and Reparty controls');dock.hidden=true;document.querySelector('.window-controls').before(dock);
  const icons={pause:'<path d="M7 5v14M17 5v14"/>',play:'<path d="m8 5 11 7-11 7V5Z"/>',sound:'<path d="m11 4-6 5H2v6h3l6 5V4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',headphones:'<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 12h4v9H5a2 2 0 0 1-2-2v-7Zm18 0h-4v9h2a2 2 0 0 0 2-2v-7Z"/>',leave:'<path d="M3 15c4-6 14-6 18 0l-2 4-5-2v-3h-4v3l-5 2-2-4Z"/>'};
- function icon(b,name){b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';}
- function label(b,text){b.title=text;b.setAttribute('aria-label',text);}
+ function icon(b,name){
+  if(b.dataset.icon===name)return;
+  b.dataset.icon=name;
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
+ }
+ function label(b,text){if(b.title!==text){b.title=text;b.setAttribute('aria-label',text);}}
  function report(error){const n=document.querySelector('#shell-notice');n.hidden=false;n.textContent=String(error?.message||'Audio controls are temporarily unavailable.');}
  function button(text,action,glyph){const b=document.createElement('button');b.className='toolbar-button icon-button';b.type='button';label(b,text);if(glyph)icon(b,glyph);b.onclick=()=>Promise.resolve(action()).catch(report);dock.append(b);return b;}
  const ai=button('Open Wibsworth',()=>bridge.openWibsworth());ai.innerHTML='<img src="assets/wibsworth-icon.svg" alt="">';
@@ -16,6 +20,45 @@
  const wibs=button('Open Wibs',()=>bridge.openMessages());wibs.innerHTML='<img src="assets/wibs-icon.svg" alt="">';const unread=document.createElement('span');unread.className='companion-unread';unread.setAttribute('aria-hidden','true');unread.hidden=true;wibs.append(unread);
  const mic=button('Mute microphone',()=>bridge.mediaControl('wibs-mute'),'mic'),deafen=button('Deafen Wibs',()=>bridge.mediaControl('wibs-deafen'),'headphones'),leave=button('Leave Wibs call',()=>bridge.mediaControl('wibs-leave'),'leave');
  dock.replaceChildren(ai,wibs,mic,deafen,leave,divider,rp,play,next,mute,volume,leaveRoom);
- function render(s){dock.hidden=s.account?.status!=='online'||s.requiredUpdate?.locked===true||!s.portalReady;const p=s.media?.reparty||{},v=s.media?.voice||{};unread.hidden=!s.social?.unread;unread.textContent=s.social?.unread>99?'99+':String(s.social?.unread||'');label(wibs,s.social?.unread?'Wibs · '+s.social.unread+' unread':'Open Wibs');play.disabled=!p.canControl;play.hidden=next.hidden=mute.hidden=volume.hidden=leaveRoom.hidden=!p.active;next.disabled=!p.connected||!p.canControl;icon(play,p.paused?'play':'pause');label(play,p.paused?'Resume Reparty for me':'Pause Reparty for me');label(rp,p.title?'Reparty · '+p.title:'Open Reparty');rp.classList.toggle('is-active',!!p.active);mute.disabled=!p.active;mute.setAttribute('aria-pressed',String(!!p.muted));label(mute,p.muted?'Unmute Reparty':'Mute Reparty');volume.disabled=!p.canVolume;volume.title=p.canVolume?'Reparty volume':'Use the volume in the Suno player';if(document.activeElement!==volume)volume.value=p.volume??70;wibs.classList.toggle('is-active',!!v.active);mic.hidden=deafen.hidden=leave.hidden=!v.active;mic.disabled=!v.canMute;deafen.disabled=!v.canDeafen;mic.setAttribute('aria-pressed',String(!!v.muted));deafen.setAttribute('aria-pressed',String(!!v.deafened));label(mic,v.muted?'Unmute microphone':'Mute microphone');label(deafen,v.deafened?'Undeafen Wibs':'Deafen Wibs');}
- const stop=bridge.onState(render);bridge.getState().then(render).catch(report);addEventListener('pagehide',stop,{once:true});
+ let lastControls;
+ function render(s){
+  const hidden=s.account?.status!=='online'||s.requiredUpdate?.locked===true||!s.portalReady;
+  if(dock.hidden!==hidden)dock.hidden=hidden;
+  if(hidden){lastControls=null;return;}
+  const p=s.media?.reparty||{},v=s.media?.voice||{},count=s.social?.unread||0;
+  // Playback timestamps and download updates do not affect these controls.
+  const controls=[count,p.canControl,p.active,p.connected,p.paused,p.title,p.muted,p.canVolume,p.volume,
+    v.active,v.canMute,v.canDeafen,v.muted,v.deafened];
+  if(lastControls && controls.every((value,i)=>lastControls[i]===value))return;
+  lastControls=controls;
+  unread.hidden=!count;
+  unread.textContent=count>99?'99+':String(count||'');
+  label(wibs,count?'Wibs · '+count+' unread':'Open Wibs');
+  play.disabled=!p.canControl;
+  play.hidden=next.hidden=mute.hidden=volume.hidden=leaveRoom.hidden=!p.active;
+  next.disabled=!p.connected||!p.canControl;
+  icon(play,p.paused?'play':'pause');
+  label(play,p.paused?'Resume Reparty for me':'Pause Reparty for me');
+  label(rp,p.title?'Reparty · '+p.title:'Open Reparty');
+  rp.classList.toggle('is-active',!!p.active);
+  mute.disabled=!p.active;
+  mute.setAttribute('aria-pressed',String(!!p.muted));
+  label(mute,p.muted?'Unmute Reparty':'Mute Reparty');
+  volume.disabled=!p.canVolume;
+  volume.title=p.canVolume?'Reparty volume':'Use the volume in the Suno player';
+  if(document.activeElement!==volume)volume.value=p.volume??70;
+  wibs.classList.toggle('is-active',!!v.active);
+  mic.hidden=deafen.hidden=leave.hidden=!v.active;
+  mic.disabled=!v.canMute;
+  deafen.disabled=!v.canDeafen;
+  mic.setAttribute('aria-pressed',String(!!v.muted));
+  deafen.setAttribute('aria-pressed',String(!!v.deafened));
+  label(mic,v.muted?'Unmute microphone':'Mute microphone');
+  label(deafen,v.deafened?'Undeafen Wibs':'Deafen Wibs');
+ }
+ volume.addEventListener('blur',()=>{lastControls=null;});
+ let received=false;
+ const stop=bridge.onState(state=>{received=true;render(state);});
+ bridge.getState().then(state=>{if(!received)render(state);}).catch(error=>{if(!received)report(error);});
+ addEventListener('pagehide',stop,{once:true});
 })();

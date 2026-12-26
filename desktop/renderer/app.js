@@ -4,7 +4,7 @@
   const $ = selector => document.querySelector(selector);
   const activeDownloads = new Set(['queued', 'downloading', 'updating', 'verifying']);
   let state = {}, reconnecting = false, connectionError = '', unsubscribe, leaving = false, openingMessages = false, toolbarError = '';
-  let authenticating = false, createAccount = false, authError = '', previousPhase = '';
+  let authenticating = false, authError = '', previousPhase = '';
   let countdownTimer = null, updateRetrying = false;
 
   function renderUpdate() {
@@ -57,7 +57,7 @@
       text = 'Updating Repo Company' + (Number.isFinite(progress) ? ' · ' + Math.round(Math.max(0, Math.min(1, progress)) * 100) + '%' : '');
     } else if (state.launcherUpdate?.status === 'verifying') text = 'Verifying launcher update';
     else if (state.launcherUpdate?.status === 'ready') text = 'Launcher update ready';
-    $('#download-status').hidden = !text;
+    if ($('#download-status').hidden !== !text) $('#download-status').hidden = !text;
     if ($('#download-label').textContent !== text) $('#download-label').textContent = text;
   }
 
@@ -80,20 +80,22 @@
     window.repoBrandMotion?.setActive(state.entryVisible !== false && ['loading', 'signing-in'].includes(phase));
     document.body.dataset.locked = String(account.status !== 'online' || busy);
     $('.connection-card').setAttribute('aria-busy', String(['loading', 'signing-in'].includes(phase)));
-    $('#connection-title').textContent = busy ? (createAccount ? 'Creating your account' : 'Signing in') : gameLoading ? 'Opening ' + state.activeGame.name : reconnecting ? 'Reconnecting' : error ? 'Let’s reconnect' : showForm ? createAccount ? 'Create account' : 'Welcome home.' : 'Opening Repo Company';
-    $('#connection-message').textContent = busy ? 'Signing in to your Repo Company account.' : gameLoading ? 'Getting your game ready.' : reconnecting ? 'Connecting to your collection.' : error || (showForm ? createAccount ? '' : 'Sign in to your Repo Company account.' : 'Connecting to your collection.');
+    $('#connection-title').textContent = busy ? 'Signing in' : gameLoading ? 'Opening ' + state.activeGame.name : reconnecting ? 'Reconnecting' : error ? 'Let’s reconnect' : showForm ? 'Welcome home.' : 'Opening Repo Company';
+    $('#connection-message').textContent = busy ? 'Signing in to your Repo Company account.' : gameLoading ? 'Getting your game ready.' : reconnecting ? 'Connecting to your collection.' : error || (showForm ? 'Sign in to your Repo Company account.' : 'Connecting to your collection.');
     $('#sign-in-form').hidden = !showForm || busy;
     $('#sign-in-error').hidden = !authError;
     $('#sign-in-error').textContent = authError;
     $('#sign-in-submit').disabled = busy;
-    $('#sign-in-submit').textContent = createAccount ? 'Create account' : 'Log in';
-    $('#sign-in-password').autocomplete = createAccount ? 'new-password' : 'current-password';
-    $('#sign-in-mode').textContent = createAccount ? 'Back to log in' : 'Create account';
+    $('#sign-in-mode').disabled = busy;
     $('#connection-actions').hidden = !error || busy;
     $('#connection-note').hidden = !error || busy;
     $('#reconnect').disabled = reconnecting;
     $('#reconnect').textContent = reconnecting ? 'Connecting…' : 'Reconnect';
-    if (phase === 'sign-in' && previousPhase !== phase) requestAnimationFrame(() => $('#sign-in-username').focus());
+    if (phase === 'sign-in' && previousPhase !== phase) requestAnimationFrame(() => {
+      if (previousPhase === 'sign-in' && !$('#sign-in-form').hidden && !$('#sign-in-form').contains(document.activeElement)) {
+        (authError && $('#sign-in-username').value ? $('#sign-in-password') : $('#sign-in-username')).focus();
+      }
+    });
     previousPhase = phase;
   }
 
@@ -169,11 +171,25 @@
     event.preventDefault();
     if (!bridge || authenticating) return;
     authenticating = true; authError = ''; renderConnection();
-    try { receive(await bridge.signIn($('#sign-in-username').value.trim(), $('#sign-in-password').value, createAccount)); }
+    try { receive(await bridge.signIn($('#sign-in-username').value.trim(), $('#sign-in-password').value)); }
     catch (error) { authError = String(error?.message || 'Unable to sign in. Please try again.').replace(/^Error invoking remote method '[^']+': Error: /, ''); }
-    finally { authenticating = false; $('#sign-in-password').value = ''; renderConnection(); }
+    finally { authenticating = false; clearPassword(); renderConnection(); }
   });
-  $('#sign-in-mode').addEventListener('click', () => { createAccount = !createAccount; authError = ''; $('#sign-in-password').value = ''; renderConnection(); $('#sign-in-username').focus(); });
+  function clearPassword() {
+    const input = $('#sign-in-password');
+    input.value = '';
+    input.type = 'password';
+    $('#password-visibility').setAttribute('aria-label', 'Show password');
+    $('#password-visibility').setAttribute('aria-pressed', 'false');
+  }
+  $('#sign-in-mode').addEventListener('click', async () => {
+    if (!bridge || authenticating) return;
+    clearPassword();
+    authError = '';
+    try { await bridge.requestAccount(); }
+    catch { authError = 'Open repocompany.uk/account-access/?mode=request in your browser to request an account.'; }
+    renderConnection();
+  });
   $('#password-visibility').addEventListener('click', () => {
     const input = $('#sign-in-password'), visible = input.type === 'password';
     input.type = visible ? 'text' : 'password';
@@ -182,8 +198,10 @@
   });
 
   if (bridge) {
-    unsubscribe = bridge.onState(receive);
-    bridge.getState().then(receive).catch(() => {
+    let received = false;
+    unsubscribe = bridge.onState(next => { received = true; receive(next); });
+    bridge.getState().then(initial => { if (!received) receive(initial); }).catch(() => {
+      if (received) return;
       connectionError = 'Repo Company could not open. Please try reconnecting.'; renderConnection();
     });
   } else {

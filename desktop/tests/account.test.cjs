@@ -37,3 +37,21 @@ test('sign-out or account switching while verification is pending never publishe
     assert.equal(account.token, null); assert.equal(account.identity, null);
   }
 });
+
+test('sign-in verifies once and waits for any older session check before verifying', async () => {
+  let requests = 0;
+  const first = Promise.withResolvers();
+  let old = false;
+  const account = setup(url => { requests++; return good(url); }, async () => old ? first.promise : session);
+  await account.refreshAfterSignIn();
+  assert.equal(requests, 2);
+  old = true;
+  const previous = account.refresh();
+  old = false;
+  const pending = account.refreshAfterSignIn();
+  first.resolve(null);
+  await previous;
+  await pending;
+  assert.equal(requests, 4);
+  assert.equal(account.identity, session.user.id);
+});
