@@ -1,0 +1,453 @@
+name: Verify and tag Repo Company 0.1.41
+on:
+  push:
+    branches: [codex/verify-launcher-041]
+    paths: [.github/workflows/tag-launcher-041.yml]
+permissions:
+  contents: write
+concurrency: launcher-v0.1.41
+jobs:
+  tag:
+    if: github.repository == 'ThePeppersCan/RepoCompany' && github.actor == 'ThePeppersCan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out the published 0.1.40 source branch at its reviewed revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 7a096d34538c57aa85df6223029295ced9ef7d0d
+          sparse-checkout: desktop
+      - name: Reproduce the local source commit and require exact tree and commit matches before tagging
+        shell: bash
+        env:
+          GIT_AUTHOR_NAME: Codex
+          GIT_AUTHOR_EMAIL: codex@localhost
+          GIT_AUTHOR_DATE: "2026-12-26T04:34:48Z"
+          GIT_COMMITTER_NAME: Codex
+          GIT_COMMITTER_EMAIL: codex@localhost
+          GIT_COMMITTER_DATE: "2026-12-26T04:34:48Z"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 7a096d34538c57aa85df6223029295ced9ef7d0d
+          git apply --cached --whitespace=nowarn - <<'END_REVIEWED_PATCH'
+          diff --git a/desktop/lib/account.cjs b/desktop/lib/account.cjs
+          index 10a50ae1132b8387f30e3b3959549bc34589cbc0..1c48932f63940faa6ea8299ee6708473c5699890 100644
+          --- a/desktop/lib/account.cjs
+          +++ b/desktop/lib/account.cjs
+          @@ -16,6 +16,10 @@ class Account extends EventEmitter {
+               this.pending = this._refresh().finally(() => { this.pending = null; });
+               return this.pending;
+             }
+          +  async refreshAfterSignIn() {
+          +    if (this.pending) await this.pending;
+          +    return this.refresh();
+          +  }
+             async _refresh() {
+               try {
+                 const session = await this.getSession();
+          diff --git a/desktop/main.cjs b/desktop/main.cjs
+          index c08e18c317c9fb2522a6d8444fb1ec66e8defe6c..5e554dce952346fe6c92dd738a6bcb641dd87c0f 100644
+          --- a/desktop/main.cjs
+          +++ b/desktop/main.cjs
+          @@ -517,8 +517,8 @@ async function signIn(value) {
+               // are not written to launcher preferences, logs, URLs or renderer snapshots.
+               const result = await contents.executeJavaScript(`(async()=>{try{if(!window.repoAccount?.signIn)return {ok:false,message:'Your account service is still loading. Please try again.'};await window.repoAccount.signIn(${JSON.stringify(value.username)},${JSON.stringify(value.password)},${value.create});return {ok:true};}catch(error){return {ok:false,message:String(error.message||'Unable to sign in.').slice(0,240)};}})()`);
+               if (!result?.ok) throw new Error(result?.message || 'Unable to sign in.');
+          -    // A refresh started before authentication must finish before the final check.
+          -    await account.refresh(); await account.refresh();
+          +    // Only wait out a pre-login check when one is actually in flight.
+          +    await account.refreshAfterSignIn();
+               if (contents !== activePortal() || account.state.status !== 'online') throw new Error('Your account could not be verified. Reconnect and try again.');
+             } finally { signingIn = false; setPortalVisible(portalReady); broadcast(); }
+             return state();
+          @@ -792,6 +792,7 @@ async function executeCommand(action, value) {
+                 socialState = { unread: value.unread, callActive: value.callActive, incomingCall: value.incomingCall === true, open: value.open === true };
+                 if (closed && messageOverlay && !portalNavigation && currentGame() && !companionState.reparty.open) focusGame(currentGame());
+                 broadcast(); return; }
+          +    case 'request-account': await shell.openExternal(new URL('/account-access/?mode=request', config.portalOrigin).href); return;
+               case 'website': await shell.openExternal(config.portalOrigin); return;
+               case 'refresh': if (!portalReady) await loadPortal(); if (quitting) return; await Promise.allSettled([account.refresh(), checkAndApplyUpdates()]); return state();
+               case 'launcher-update': if (requiredUpdate.state.phase === 'save-error') await requiredUpdate.install(); else await checkLauncherUpdates(); return state();
+          diff --git a/desktop/package-lock.json b/desktop/package-lock.json
+          index 10fec20bfb590a3c19c576fd5c8ef37940277d2a..dd2ae3285f24757ea8df93acc75655803a5ab17b 100644
+          --- a/desktop/package-lock.json
+          +++ b/desktop/package-lock.json
+          @@ -1,12 +1,12 @@
+           {
+             "name": "repo-company-launcher",
+          -  "version": "0.1.40",
+          +  "version": "0.1.41",
+             "lockfileVersion": 3,
+             "requires": true,
+             "packages": {
+               "": {
+                 "name": "repo-company-launcher",
+          -      "version": "0.1.40",
+          +      "version": "0.1.41",
+                 "license": "UNLICENSED",
+                 "dependencies": {
+                   "electron-updater": "6.6.2"
+          diff --git a/desktop/package.json b/desktop/package.json
+          index 892d0e9f5b88d49397e2b0b1c50d04245df7ca27..b1acf23f3b7d3770a4ddc06f74dd7da2debedc12 100644
+          --- a/desktop/package.json
+          +++ b/desktop/package.json
+          @@ -1,6 +1,6 @@
+           {
+             "name": "repo-company-launcher",
+          -  "version": "0.1.40",
+          +  "version": "0.1.41",
+             "private": true,
+             "description": "Your Repo Company collection, installed and connected.",
+             "author": "Repo Company",
+          diff --git a/desktop/preload.cjs b/desktop/preload.cjs
+          index 40121ec7cb17277deff9a1dcc2704516d1b3c52c..32510b4641afe77d26b20cad5dc92da3a1bc2763 100644
+          --- a/desktop/preload.cjs
+          +++ b/desktop/preload.cjs
+          @@ -3,7 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
+           const invoke = (action, value) => ipcRenderer.invoke('launcher:command', action, value);
+           contextBridge.exposeInMainWorld('repoLauncher', Object.freeze({
+             getState: () => invoke('state'),
+          -  signIn: (username, password, create = false) => invoke('sign-in', { username, password, create }),
+          +  signIn: (username, password) => invoke('sign-in', { username, password, create: false }),
+          +  requestAccount: () => invoke('request-account'),
+             navigate: view => invoke('navigate', view),
+             install: id => invoke('install', id),
+             update: id => invoke('update', id),
+          diff --git a/desktop/renderer/app.js b/desktop/renderer/app.js
+          index f2098835eb6daaf9dca9cc041ff718f92cdaa7c7..85ad4b3b4090b3ff30dc0dc7d92d5da0cd1a9970 100644
+          --- a/desktop/renderer/app.js
+          +++ b/desktop/renderer/app.js
+          @@ -4,7 +4,7 @@
+             const $ = selector => document.querySelector(selector);
+             const activeDownloads = new Set(['queued', 'downloading', 'updating', 'verifying']);
+             let state = {}, reconnecting = false, connectionError = '', unsubscribe, leaving = false, openingMessages = false, toolbarError = '';
+          -  let authenticating = false, createAccount = false, authError = '', previousPhase = '';
+          +  let authenticating = false, authError = '', previousPhase = '';
+             let countdownTimer = null, updateRetrying = false;
+           
+             function renderUpdate() {
+          @@ -57,7 +57,7 @@
+                 text = 'Updating Repo Company' + (Number.isFinite(progress) ? ' · ' + Math.round(Math.max(0, Math.min(1, progress)) * 100) + '%' : '');
+               } else if (state.launcherUpdate?.status === 'verifying') text = 'Verifying launcher update';
+               else if (state.launcherUpdate?.status === 'ready') text = 'Launcher update ready';
+          -    $('#download-status').hidden = !text;
+          +    if ($('#download-status').hidden !== !text) $('#download-status').hidden = !text;
+               if ($('#download-label').textContent !== text) $('#download-label').textContent = text;
+             }
+           
+          @@ -80,20 +80,22 @@
+               window.repoBrandMotion?.setActive(state.entryVisible !== false && ['loading', 'signing-in'].includes(phase));
+               document.body.dataset.locked = String(account.status !== 'online' || busy);
+               $('.connection-card').setAttribute('aria-busy', String(['loading', 'signing-in'].includes(phase)));
+          -    $('#connection-title').textContent = busy ? (createAccount ? 'Creating your account' : 'Signing in') : gameLoading ? 'Opening ' + state.activeGame.name : reconnecting ? 'Reconnecting' : error ? 'Let’s reconnect' : showForm ? createAccount ? 'Create account' : 'Welcome home.' : 'Opening Repo Company';
+          -    $('#connection-message').textContent = busy ? 'Signing in to your Repo Company account.' : gameLoading ? 'Getting your game ready.' : reconnecting ? 'Connecting to your collection.' : error || (showForm ? createAccount ? '' : 'Sign in to your Repo Company account.' : 'Connecting to your collection.');
+          +    $('#connection-title').textContent = busy ? 'Signing in' : gameLoading ? 'Opening ' + state.activeGame.name : reconnecting ? 'Reconnecting' : error ? 'Let’s reconnect' : showForm ? 'Welcome home.' : 'Opening Repo Company';
+          +    $('#connection-message').textContent = busy ? 'Signing in to your Repo Company account.' : gameLoading ? 'Getting your game ready.' : reconnecting ? 'Connecting to your collection.' : error || (showForm ? 'Sign in to your Repo Company account.' : 'Connecting to your collection.');
+               $('#sign-in-form').hidden = !showForm || busy;
+               $('#sign-in-error').hidden = !authError;
+               $('#sign-in-error').textContent = authError;
+               $('#sign-in-submit').disabled = busy;
+          -    $('#sign-in-submit').textContent = createAccount ? 'Create account' : 'Log in';
+          -    $('#sign-in-password').autocomplete = createAccount ? 'new-password' : 'current-password';
+          -    $('#sign-in-mode').textContent = createAccount ? 'Back to log in' : 'Create account';
+          +    $('#sign-in-mode').disabled = busy;
+               $('#connection-actions').hidden = !error || busy;
+               $('#connection-note').hidden = !error || busy;
+               $('#reconnect').disabled = reconnecting;
+               $('#reconnect').textContent = reconnecting ? 'Connecting…' : 'Reconnect';
+          -    if (phase === 'sign-in' && previousPhase !== phase) requestAnimationFrame(() => $('#sign-in-username').focus());
+          +    if (phase === 'sign-in' && previousPhase !== phase) requestAnimationFrame(() => {
+          +      if (previousPhase === 'sign-in' && !$('#sign-in-form').hidden && !$('#sign-in-form').contains(document.activeElement)) {
+          +        (authError && $('#sign-in-username').value ? $('#sign-in-password') : $('#sign-in-username')).focus();
+          +      }
+          +    });
+               previousPhase = phase;
+             }
+           
+          @@ -169,11 +171,25 @@
+               event.preventDefault();
+               if (!bridge || authenticating) return;
+               authenticating = true; authError = ''; renderConnection();
+          -    try { receive(await bridge.signIn($('#sign-in-username').value.trim(), $('#sign-in-password').value, createAccount)); }
+          +    try { receive(await bridge.signIn($('#sign-in-username').value.trim(), $('#sign-in-password').value)); }
+               catch (error) { authError = String(error?.message || 'Unable to sign in. Please try again.').replace(/^Error invoking remote method '[^']+': Error: /, ''); }
+          -    finally { authenticating = false; $('#sign-in-password').value = ''; renderConnection(); }
+          +    finally { authenticating = false; clearPassword(); renderConnection(); }
+          +  });
+          +  function clearPassword() {
+          +    const input = $('#sign-in-password');
+          +    input.value = '';
+          +    input.type = 'password';
+          +    $('#password-visibility').setAttribute('aria-label', 'Show password');
+          +    $('#password-visibility').setAttribute('aria-pressed', 'false');
+          +  }
+          +  $('#sign-in-mode').addEventListener('click', async () => {
+          +    if (!bridge || authenticating) return;
+          +    clearPassword();
+          +    authError = '';
+          +    try { await bridge.requestAccount(); }
+          +    catch { authError = 'Open repocompany.uk/account-access/?mode=request in your browser to request an account.'; }
+          +    renderConnection();
+             });
+          -  $('#sign-in-mode').addEventListener('click', () => { createAccount = !createAccount; authError = ''; $('#sign-in-password').value = ''; renderConnection(); $('#sign-in-username').focus(); });
+             $('#password-visibility').addEventListener('click', () => {
+               const input = $('#sign-in-password'), visible = input.type === 'password';
+               input.type = visible ? 'text' : 'password';
+          @@ -182,8 +198,10 @@
+             });
+           
+             if (bridge) {
+          -    unsubscribe = bridge.onState(receive);
+          -    bridge.getState().then(receive).catch(() => {
+          +    let received = false;
+          +    unsubscribe = bridge.onState(next => { received = true; receive(next); });
+          +    bridge.getState().then(initial => { if (!received) receive(initial); }).catch(() => {
+          +      if (received) return;
+                 connectionError = 'Repo Company could not open. Please try reconnecting.'; renderConnection();
+               });
+             } else {
+          diff --git a/desktop/renderer/index.html b/desktop/renderer/index.html
+          index 7cc5ee277006c902ba1fcf16197bbe13593399dc..1c8a9ff7efa1bf68077ac703fe8e49fc3294c7b1 100644
+          --- a/desktop/renderer/index.html
+          +++ b/desktop/renderer/index.html
+          @@ -69,7 +69,7 @@
+                   <div class="password-field"><input id="sign-in-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" required><button id="password-visibility" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div>
+                   <p id="sign-in-error" role="alert" hidden></p>
+                   <button id="sign-in-submit" class="primary-button" type="submit">Log in</button>
+          -        <button id="sign-in-mode" class="sign-in-switch" type="button">Create account</button>
+          +        <button id="sign-in-mode" class="sign-in-switch" type="button">Request an account</button>
+                 </form>
+                 <div id="connection-actions" class="connection-actions" hidden>
+                   <button id="reconnect" class="primary-button">Reconnect</button>
+          diff --git a/desktop/renderer/media-controls.js b/desktop/renderer/media-controls.js
+          index f21cf6af4e2e6439f05465bb3d1f96b9be9d2d89..7d428bb12c8167285bc68eaa3a1330125c689560 100644
+          --- a/desktop/renderer/media-controls.js
+          +++ b/desktop/renderer/media-controls.js
+          @@ -2,8 +2,12 @@
+            'use strict';const bridge=window.repoLauncher;if(!bridge)return;
+            const dock=document.createElement('nav');dock.className='companion-toolbar';dock.setAttribute('aria-label','Wibsworth, Wibs and Reparty controls');dock.hidden=true;document.querySelector('.window-controls').before(dock);
+            const icons={pause:'<path d="M7 5v14M17 5v14"/>',play:'<path d="m8 5 11 7-11 7V5Z"/>',sound:'<path d="m11 4-6 5H2v6h3l6 5V4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',headphones:'<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 12h4v9H5a2 2 0 0 1-2-2v-7Zm18 0h-4v9h2a2 2 0 0 0 2-2v-7Z"/>',leave:'<path d="M3 15c4-6 14-6 18 0l-2 4-5-2v-3h-4v3l-5 2-2-4Z"/>'};
+          - function icon(b,name){b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';}
+          - function label(b,text){b.title=text;b.setAttribute('aria-label',text);}
+          + function icon(b,name){
+          +  if(b.dataset.icon===name)return;
+          +  b.dataset.icon=name;
+          +  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
+          + }
+          + function label(b,text){if(b.title!==text){b.title=text;b.setAttribute('aria-label',text);}}
+            function report(error){const n=document.querySelector('#shell-notice');n.hidden=false;n.textContent=String(error?.message||'Audio controls are temporarily unavailable.');}
+            function button(text,action,glyph){const b=document.createElement('button');b.className='toolbar-button icon-button';b.type='button';label(b,text);if(glyph)icon(b,glyph);b.onclick=()=>Promise.resolve(action()).catch(report);dock.append(b);return b;}
+            const ai=button('Open Wibsworth',()=>bridge.openWibsworth());ai.innerHTML='<img src="assets/wibsworth-icon.svg" alt="">';
+          @@ -16,6 +20,45 @@
+            const wibs=button('Open Wibs',()=>bridge.openMessages());wibs.innerHTML='<img src="assets/wibs-icon.svg" alt="">';const unread=document.createElement('span');unread.className='companion-unread';unread.setAttribute('aria-hidden','true');unread.hidden=true;wibs.append(unread);
+            const mic=button('Mute microphone',()=>bridge.mediaControl('wibs-mute'),'mic'),deafen=button('Deafen Wibs',()=>bridge.mediaControl('wibs-deafen'),'headphones'),leave=button('Leave Wibs call',()=>bridge.mediaControl('wibs-leave'),'leave');
+            dock.replaceChildren(ai,wibs,mic,deafen,leave,divider,rp,play,next,mute,volume,leaveRoom);
+          - function render(s){dock.hidden=s.account?.status!=='online'||s.requiredUpdate?.locked===true||!s.portalReady;const p=s.media?.reparty||{},v=s.media?.voice||{};unread.hidden=!s.social?.unread;unread.textContent=s.social?.unread>99?'99+':String(s.social?.unread||'');label(wibs,s.social?.unread?'Wibs · '+s.social.unread+' unread':'Open Wibs');play.disabled=!p.canControl;play.hidden=next.hidden=mute.hidden=volume.hidden=leaveRoom.hidden=!p.active;next.disabled=!p.connected||!p.canControl;icon(play,p.paused?'play':'pause');label(play,p.paused?'Resume Reparty for me':'Pause Reparty for me');label(rp,p.title?'Reparty · '+p.title:'Open Reparty');rp.classList.toggle('is-active',!!p.active);mute.disabled=!p.active;mute.setAttribute('aria-pressed',String(!!p.muted));label(mute,p.muted?'Unmute Reparty':'Mute Reparty');volume.disabled=!p.canVolume;volume.title=p.canVolume?'Reparty volume':'Use the volume in the Suno player';if(document.activeElement!==volume)volume.value=p.volume??70;wibs.classList.toggle('is-active',!!v.active);mic.hidden=deafen.hidden=leave.hidden=!v.active;mic.disabled=!v.canMute;deafen.disabled=!v.canDeafen;mic.setAttribute('aria-pressed',String(!!v.muted));deafen.setAttribute('aria-pressed',String(!!v.deafened));label(mic,v.muted?'Unmute microphone':'Mute microphone');label(deafen,v.deafened?'Undeafen Wibs':'Deafen Wibs');}
+          - const stop=bridge.onState(render);bridge.getState().then(render).catch(report);addEventListener('pagehide',stop,{once:true});
+          + let lastControls;
+          + function render(s){
+          +  const hidden=s.account?.status!=='online'||s.requiredUpdate?.locked===true||!s.portalReady;
+          +  if(dock.hidden!==hidden)dock.hidden=hidden;
+          +  if(hidden){lastControls=null;return;}
+          +  const p=s.media?.reparty||{},v=s.media?.voice||{},count=s.social?.unread||0;
+          +  // Playback timestamps and download updates do not affect these controls.
+          +  const controls=[count,p.canControl,p.active,p.connected,p.paused,p.title,p.muted,p.canVolume,p.volume,
+          +    v.active,v.canMute,v.canDeafen,v.muted,v.deafened];
+          +  if(lastControls && controls.every((value,i)=>lastControls[i]===value))return;
+          +  lastControls=controls;
+          +  unread.hidden=!count;
+          +  unread.textContent=count>99?'99+':String(count||'');
+          +  label(wibs,count?'Wibs · '+count+' unread':'Open Wibs');
+          +  play.disabled=!p.canControl;
+          +  play.hidden=next.hidden=mute.hidden=volume.hidden=leaveRoom.hidden=!p.active;
+          +  next.disabled=!p.connected||!p.canControl;
+          +  icon(play,p.paused?'play':'pause');
+          +  label(play,p.paused?'Resume Reparty for me':'Pause Reparty for me');
+          +  label(rp,p.title?'Reparty · '+p.title:'Open Reparty');
+          +  rp.classList.toggle('is-active',!!p.active);
+          +  mute.disabled=!p.active;
+          +  mute.setAttribute('aria-pressed',String(!!p.muted));
+          +  label(mute,p.muted?'Unmute Reparty':'Mute Reparty');
+          +  volume.disabled=!p.canVolume;
+          +  volume.title=p.canVolume?'Reparty volume':'Use the volume in the Suno player';
+          +  if(document.activeElement!==volume)volume.value=p.volume??70;
+          +  wibs.classList.toggle('is-active',!!v.active);
+          +  mic.hidden=deafen.hidden=leave.hidden=!v.active;
+          +  mic.disabled=!v.canMute;
+          +  deafen.disabled=!v.canDeafen;
+          +  mic.setAttribute('aria-pressed',String(!!v.muted));
+          +  deafen.setAttribute('aria-pressed',String(!!v.deafened));
+          +  label(mic,v.muted?'Unmute microphone':'Mute microphone');
+          +  label(deafen,v.deafened?'Undeafen Wibs':'Deafen Wibs');
+          + }
+          + volume.addEventListener('blur',()=>{lastControls=null;});
+          + let received=false;
+          + const stop=bridge.onState(state=>{received=true;render(state);});
+          + bridge.getState().then(state=>{if(!received)render(state);}).catch(error=>{if(!received)report(error);});
+          + addEventListener('pagehide',stop,{once:true});
+           })();
+          diff --git a/desktop/tests/account.test.cjs b/desktop/tests/account.test.cjs
+          index 7440ac2fe02b826c3913f5c4cc8bea6442406d9a..03715a4ed765861ca6cb3bd9326c38a686858861 100644
+          --- a/desktop/tests/account.test.cjs
+          +++ b/desktop/tests/account.test.cjs
+          @@ -37,3 +37,21 @@ test('sign-out or account switching while verification is pending never publishe
+               assert.equal(account.token, null); assert.equal(account.identity, null);
+             }
+           });
+          +
+          +test('sign-in verifies once and waits for any older session check before verifying', async () => {
+          +  let requests = 0;
+          +  const first = Promise.withResolvers();
+          +  let old = false;
+          +  const account = setup(url => { requests++; return good(url); }, async () => old ? first.promise : session);
+          +  await account.refreshAfterSignIn();
+          +  assert.equal(requests, 2);
+          +  old = true;
+          +  const previous = account.refresh();
+          +  old = false;
+          +  const pending = account.refreshAfterSignIn();
+          +  first.resolve(null);
+          +  await previous;
+          +  await pending;
+          +  assert.equal(requests, 4);
+          +  assert.equal(account.identity, session.user.id);
+          +});
+          diff --git a/desktop/tests/lifecycle.test.cjs b/desktop/tests/lifecycle.test.cjs
+          index d603b902e371dbc211bc039d920ea2565880c43d..78f0736fd145b0cc44158fc0610c0444bac2352b 100644
+          --- a/desktop/tests/lifecycle.test.cjs
+          +++ b/desktop/tests/lifecycle.test.cjs
+          @@ -71,7 +71,8 @@ test('signed-out and offline clients cannot open the portal or use interactive l
+           test('native login serializes authentication and only reveals the portal after final verification', async () => {
+             const h = portalHarness(); let finish; const visibility = [];
+             h.context.fixture.account.state.status = 'signed-out';
+          -  h.context.fixture.account.refresh = async () => { h.context.fixture.account.state.status = 'online'; };
+          +  let verifications = 0;
+          +  h.context.fixture.account.refreshAfterSignIn = async () => { verifications++; h.context.fixture.account.state.status = 'online'; };
+             h.contents.executeJavaScript = () => new Promise(resolve => { finish = resolve; });
+             h.context.gateWindow = { isDestroyed: () => false, webContents: { isDestroyed: () => false, send() {} } };
+             h.context.gateView = { setVisible(value) { visibility.push(value); } };
+          @@ -81,6 +82,7 @@ test('native login serializes authentication and only reveals the portal after f
+             h.run('account.state.status="online";setPortalVisible(true);');
+             assert.equal(visibility.at(-1), false);
+             finish({ok:true}); const result = await pending;
+          +  assert.equal(verifications, 1);
+             assert.equal(result.signingIn, false); assert.equal(visibility.at(-1), true);
+             assert.ok(!JSON.stringify(result).includes('fixture-password'));
+             await assert.rejects(h.run('signIn({username:"bad!",password:"fixture-password",create:false})'), /username and password/);
+          diff --git a/desktop/tests/login-desktop.cjs b/desktop/tests/login-desktop.cjs
+          index 48a6922351920ddd7266ac6f11b8e7c35c2d2e5e..372dcc5ca62e63370c39e5fedf5e28149012fece 100644
+          --- a/desktop/tests/login-desktop.cjs
+          +++ b/desktop/tests/login-desktop.cjs
+          @@ -35,9 +35,12 @@ async function run(){
+               assert.equal(await shell.locator('.entry-atmosphere').evaluate(e=>getComputedStyle(e,'::before').animationName),'none');
+               await shell.emulateMedia({reducedMotion:'no-preference'});
+               await shell.locator('#sign-in-username').fill('LauncherTest');await shell.locator('#sign-in-password').fill('wrong-password');
+          +    await shell.locator('#password-visibility').click();
+               await shell.locator('#sign-in-submit').click();await shell.locator('#sign-in-error').waitFor({state:'visible'});
+               assert.match(await shell.locator('#sign-in-error').innerText(),/Invalid login/);assert.equal(await hiddenPortal(),true);
+               assert.equal(await shell.locator('#sign-in-password').inputValue(),'');
+          +    assert.equal(await shell.locator('#sign-in-password').getAttribute('type'),'password');
+          +    assert.equal(await shell.locator('#password-visibility').getAttribute('aria-pressed'),'false');
+               report.checks.push('signed-out gate, Escape and native navigation cannot bypass; invalid credentials remain locked; reduced motion');
+               // Hold the fixture response to inspect the real loading animation.
+               await portalEval('window.originalSignIn=repoAccount.signIn;repoAccount.signIn=async(...args)=>{await new Promise(resolve=>window.finishLogin=resolve);return originalSignIn(...args)};true');
+          @@ -60,8 +63,14 @@ async function run(){
+               await shell.locator('#reconnect').click();await shell.waitForFunction(async()=> (await repoLauncher.getState()).account.status==='online');assert.equal(await hiddenPortal(),false);
+               await portalEval('document.querySelector("#sign-out").click();true');await shell.evaluate(()=>repoLauncher.refresh());
+               await shell.locator('#sign-in-form').waitFor({state:'visible'});assert.equal(await hiddenPortal(),true);
+          -    await shell.locator('#sign-in-mode').click();assert.equal(await shell.locator('#sign-in-submit').innerText(),'Create account');
+          -    report.checks.push('connection loss locks collection, reconnect restores same account, sign-out immediately returns to login, create-account form available');
+          +    assert.equal(await shell.locator('#sign-in-mode').innerText(),'Request an account');
+          +    await app.evaluate(({shell})=>{
+          +      shell.openExternal=async url=>{globalThis.__accountRequestURL=url;};
+          +    });
+          +    await shell.locator('#sign-in-mode').click();
+          +    assert.equal(await app.evaluate(()=>globalThis.__accountRequestURL),'https://repocompany.uk/account-access/?mode=request');
+          +    assert.equal(await shell.locator('#sign-in-submit').innerText(),'Log in');
+          +    report.checks.push('connection loss locks collection, reconnect restores same account, sign-out returns to login, requests open the website approval form');
+               await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
+             }finally{if(app)await app.close();const real=await fs.realpath(profile);assert.equal(path.dirname(real).toLowerCase(),(await fs.realpath(os.tmpdir())).toLowerCase());assert.ok(path.basename(real).startsWith('repo-login-test-'));await fs.rm(real,{recursive:true,force:true,maxRetries:5,retryDelay:200});}
+           }
+          diff --git a/tools/test-launcher-renderer.cjs b/tools/test-launcher-renderer.cjs
+          new file mode 100644
+          index 0000000000000000000000000000000000000000..5d513f896b8cd5c3dbce0af07f8c4f2b05995e04
+          --- /dev/null
+          +++ b/tools/test-launcher-renderer.cjs
+          @@ -0,0 +1,71 @@
+          +'use strict';
+          +// Run the actual Windows shell UI with a deterministic, local IPC stand-in.
+          +// This complements the Electron smoke test on machines where it cannot start.
+          +const {chromium} = require('playwright');
+          +const {pathToFileURL} = require('node:url');
+          +const assert = require('node:assert/strict');
+          +const path = require('node:path');
+          +async function main(){
+          +  const browser = await chromium.launch({channel:'msedge',headless:true});
+          +  try{
+          +    const page = await browser.newPage({viewport:{width:1100,height:720},reducedMotion:'reduce'});
+          +    const errors=[];
+          +    page.on('pageerror',e=>errors.push(e.message));
+          +    await page.addInitScript(()=>{
+          +      const listeners = new Set();
+          +      const initial = Promise.withResolvers();
+          +      window.pushStateToShell = next => listeners.forEach(f=>f(next));
+          +      window.finishStartup = initial.resolve;
+          +      window.requests = 0;
+          +      window.repoLauncher = {
+          +        onState(fn){listeners.add(fn);return ()=>listeners.delete(fn);},
+          +        getState(){return initial.promise;},
+          +        async signIn(){throw Error('Invalid login');},
+          +        async requestAccount(){window.requests++;},
+          +        async mediaControl(){}
+          +      };
+          +    });
+          +    await page.goto(pathToFileURL(path.resolve(__dirname,'../desktop/renderer/index.html')).href);
+          +    await page.evaluate(()=>{
+          +      pushStateToShell({account:{status:'signed-out'},portalReady:true,entryVisible:true});
+          +      finishStartup({account:{status:'checking'},portalReady:false});
+          +    });
+          +    await page.locator('#sign-in-form').waitFor({state:'visible'});
+          +    await page.locator('#sign-in-username').fill('Player');
+          +    await page.locator('#sign-in-password').fill('fixture-password');
+          +    await page.locator('#password-visibility').click();
+          +    assert.equal(await page.locator('#sign-in-password').getAttribute('type'),'text');
+          +    await page.locator('#sign-in-submit').click();
+          +    await page.locator('#sign-in-error').waitFor({state:'visible'});
+          +    assert.equal(await page.locator('#sign-in-password').inputValue(),'');
+          +    assert.equal(await page.locator('#sign-in-password').getAttribute('type'),'password');
+          +    assert.equal(await page.locator('#password-visibility').getAttribute('aria-pressed'),'false');
+          +    assert.equal(await page.locator('#sign-in-mode').innerText(),'Request an account');
+          +    await page.locator('#sign-in-mode').click();
+          +    assert.equal(await page.evaluate(()=>window.requests),1);
+          +    const changes = await page.evaluate(async()=>{
+          +      const state = {account:{status:'online'},entryVisible:false,portalReady:true,
+          +        social:{unread:2},media:{voice:{active:true,canMute:true},reparty:{active:true,canControl:true,canVolume:true,volume:54}}};
+          +      pushStateToShell(state);
+          +      const dock = document.querySelector('.companion-toolbar');
+          +      const observer = new MutationObserver(()=>{});
+          +      observer.observe(dock,{attributes:true,subtree:true,childList:true,characterData:true});
+          +      for (let n=1;n<=50;n++){
+          +        state.media.reparty.position=n;
+          +        pushStateToShell(structuredClone(state));
+          +      }
+          +      const count=observer.takeRecords().length;
+          +      observer.disconnect();
+          +      state.social.unread=120;
+          +      state.media.reparty.paused=true;
+          +      pushStateToShell(state);
+          +      return count;
+          +    });
+          +    assert.equal(changes,0);
+          +    assert.equal(await page.locator('.companion-unread').innerText(),'99+');
+          +    assert(await page.getByRole('button',{name:'Resume Reparty for me'}).isVisible());
+          +    assert.deepEqual(errors,[]);
+          +    console.log('PASS: shell startup race, masked password reset, account request, media state and unread updates, 0 toolbar mutations across 50 unchanged snapshots.');
+          +  }finally{await browser.close();}
+          +}
+          +main().catch(e=>{console.error(e);process.exitCode=1;});
+          END_REVIEWED_PATCH
+          tree=$(git write-tree)
+          test "$tree" = 6e11e00284c960a99bead43f5ed7f3833c769628
+          commit=$(git commit-tree "$tree" -p HEAD -m "Prepare 0.1.41 with faster sign-in, stable toolbar updates and correct account requests")
+          test "$commit" = 70c24dfbe85f862e09c15b5d28e63c643a222665
+          git push --atomic origin "$commit:refs/heads/codex/launcher-smoothness-041" "$commit:refs/tags/launcher-v0.1.41"
