@@ -214,7 +214,11 @@ async function run(browser,optimized) {
       assert(await frame.evaluate(()=>{
         const r=document.getElementById('screen').getBoundingClientRect();
         const controls=document.querySelector('#television .playback-controls').getBoundingClientRect();
-        return r.x===0 && r.y===0 && r.width===innerWidth && r.bottom===controls.top && controls.bottom===innerHeight;
+        const full=document.getElementById('fullscreen');
+        const button=full.getBoundingClientRect();
+        return r.x===0 && r.y===0 && r.width===innerWidth && r.height===innerHeight &&
+          controls.top>r.top && controls.bottom<r.bottom &&
+          full.contains(document.elementFromPoint(button.x+button.width/2,button.y+button.height/2));
       }));
       await page.keyboard.press('Escape');
       await frame.waitForSelector('html:not(.video-fullscreen)');

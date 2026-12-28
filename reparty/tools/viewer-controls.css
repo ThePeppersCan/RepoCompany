@@ -10,12 +10,13 @@
 html.studio.studio-youtube {
   --studio-dock:54px;--studio-head:54px;--studio-pad:clamp(12px,2.6vw,56px);
   --studio-size:36px;--studio-float:clamp(36px,5.3dvh,56px);
-  --transport-bottom:max(10px,calc(var(--studio-float) - 6px),env(safe-area-inset-bottom));
+  --header-top:max(10px,calc(var(--studio-float) - 12px),env(safe-area-inset-top));
+  --transport-bottom:max(10px,calc(var(--studio-float) - 22px),env(safe-area-inset-bottom));
 }
 .studio.studio-youtube #television:before,
 .studio.studio-youtube #television :is(#screenShield,#studioFeature) {display:none!important}
 .studio.studio-youtube:not(.video-fullscreen) .app .ws-room-bar {
-  top:max(var(--studio-float),env(safe-area-inset-top));height:var(--studio-head);opacity:1;pointer-events:auto;visibility:visible;
+  top:var(--header-top);height:var(--studio-head);opacity:1;pointer-events:auto;visibility:visible;
   background:transparent;text-shadow:0 1px 5px #000;
 }
 .studio.studio-youtube #roomBrand{font-size:clamp(21px,1.4vw,26px)}
@@ -36,7 +37,7 @@ html.studio.studio-youtube {
 }
 .studio.studio-youtube .ws-room-bar:before{
   --fade-direction:to bottom;
-  inset:calc(-1 * max(var(--studio-float),env(safe-area-inset-top))) calc(-1 * var(--studio-pad)) -56px;
+  inset:calc(-1 * var(--header-top)) calc(-1 * var(--studio-pad)) -56px;
 }
 .studio.studio-youtube #television .playback-controls:before{
   --fade-direction:to top;
