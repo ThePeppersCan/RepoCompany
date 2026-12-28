@@ -51,10 +51,12 @@ function ytDuration(value) {
   return Number.isSafeInteger(total) && total > 0 ? total : null;
 }
 
+// Workers only supports manual or follow. Leave redirects as non-OK
+// responses so neither credential is ever forwarded to a new location.
 function ytFetch(resource, params, key, timeout) {
   const url = new URL('https://youtube.googleapis.com/youtube/v3/' + resource);
   url.search = new URLSearchParams(params).toString();
-  return fetch(url, {headers:{'X-Goog-Api-Key':key}, redirect:'error', signal:AbortSignal.timeout(timeout)});
+  return fetch(url, {headers:{'X-Goog-Api-Key':key}, redirect:'manual', signal:AbortSignal.timeout(timeout)});
 }
 
 async function ytItems(rows, key) {
@@ -99,7 +101,7 @@ export async function searchYouTube(request, env, config) {
   try {
     const auth = await fetch(new URL('/auth/v1/user', config.url), {
       headers:{apikey:config.key, Authorization:'Bearer ' + bearer[1]},
-      signal:AbortSignal.timeout(5000), redirect:'error'
+      signal:AbortSignal.timeout(5000), redirect:'manual'
     });
     if (auth.status === 429 || auth.status >= 500) return ytReply({error:'Unable to verify your session right now.'}, 503);
     if (auth.ok) account = (await auth.json())?.id;

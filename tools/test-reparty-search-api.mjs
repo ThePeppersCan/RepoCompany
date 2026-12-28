@@ -105,14 +105,14 @@ test('guest search sends only normalized public parameters to the official API',
   assert.equal(calls.auth[0].headers.get('Authorization'), 'Bearer guest');
   assert.equal(calls.auth[0].headers.get('apikey'), config.key);
   assert(!calls.auth[0].headers.has('x-goog-api-key'));
-  assert.equal(calls.auth[0].redirect, 'error');
+  assert.equal(calls.auth[0].redirect, 'manual');
   assert.deepEqual(Object.fromEntries(new URL(calls.search[0].url).searchParams), {
     q:'Geometry & graphs #3', maxResults:'15', type:'video', part:'snippet', videoEmbeddable:'true', videoSyndicated:'true'
   });
   assert.deepEqual(Object.fromEntries(new URL(calls.videos[0].url).searchParams), {part:'contentDetails', id});
   for (const req of [...calls.search,...calls.videos]) {
     assert.equal(req.method, 'GET');
-    assert.equal(req.redirect, 'error');
+    assert.equal(req.redirect, 'manual');
     assert(!req.url.includes(env.YOUTUBE_API_KEY));
     assert.equal(req.headers.get('X-Goog-Api-Key'), env.YOUTUBE_API_KEY);
     assert(!req.headers.has('Authorization') && !req.headers.has('apikey'));
