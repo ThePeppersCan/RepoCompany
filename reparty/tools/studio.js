@@ -48,6 +48,9 @@
 
  // Keep actual level meters and names in the original, accessible people dialog.
  const roster=$('participants'),watchers=button('studioWatchers','people','People in this room',()=>$('morePeople').click());
+ watchers.setAttribute('aria-haspopup','dialog');
+ watchers.setAttribute('aria-controls','rosterDialog');
+ on($('rosterDialog'),'close',()=>watchers.focus({preventScroll:true}));
  watchers.insertAdjacentHTML('beforeend','<span></span>');
  $('roomRoster').append(watchers);
  function refreshPeople(){

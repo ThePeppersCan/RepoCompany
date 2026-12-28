@@ -53,18 +53,37 @@ export function createWatchClock(read, send, receive) {
   return {sample,finish};
 }
 
-export function levelMeter() {
+// The same portrait moves between the toolbar and the people dialog. Keep its
+// decoration outside the avatar, whose contents change when a photo arrives.
+const portraits = new WeakMap();
+export function levelMeter(portrait) {
   const meter = document.createElement('div');
   meter.className = 'watch-level';
   meter.innerHTML = '<div class="level-caption"><span>Level <b></b></span><small></small></div>' +
     '<div class="level-rail" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>';
+  if (portrait) {
+    const ring = document.createElement('span');
+    ring.className = 'watch-ring';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.innerHTML = '<svg viewBox="0 0 48 48" fill="none">' +
+      '<circle class="orbit-track" cx="24" cy="24" r="21"/>' +
+      '<circle class="orbit-progress" cx="24" cy="24" r="21" pathLength="100" transform="rotate(-90 24 24)"/>' +
+      '<g class="orbit-dust" fill="currentColor"><circle cx="45" cy="24" r="1.25"/>' +
+      '<circle cx="44.3" cy="19.8" r=".83" opacity=".78"/><circle cx="42" cy="17" r=".68" opacity=".64"/>' +
+      '<circle cx="42.6" cy="13.9" r=".53" opacity=".42"/><circle cx="3" cy="24" r=".7" opacity=".65"/></g></svg>' +
+      '<b></b>';
+    ring.hidden = meter.hidden = true;
+    portrait.append(ring);
+    portraits.set(meter, ring);
+  }
   return meter;
 }
 
 export function paintLevel(meter, milliseconds, name) {
   const {level, fraction} = watchLevel(milliseconds);
   const percent = Math.floor(fraction * 100);
-  meter.style.setProperty('--level-hue', levelHue(level).toFixed(1));
+  const hue = levelHue(level).toFixed(1);
+  meter.style.setProperty('--level-hue', hue);
   meter.style.setProperty('--level-fill', (fraction * 100).toFixed(3) + '%');
   meter.querySelector('b').textContent = level.toLocaleString();
   meter.querySelector('small').textContent = percent + '%';
@@ -73,6 +92,14 @@ export function paintLevel(meter, milliseconds, name) {
   rail.setAttribute('aria-valuenow', String(percent));
   rail.setAttribute('aria-valuetext', percent + '% towards level ' + (level + 1));
   meter.title = 'Level ' + level + ' · ' + percent + '% towards level ' + (level + 1);
+  const ring = portraits.get(meter);
+  if (ring) {
+    ring.style.setProperty('--level-hue', hue);
+    ring.style.setProperty('--remaining', (100 - fraction * 100).toFixed(3));
+    ring.querySelector('b').textContent = String(level);
+    ring.parentElement.title = name + ' · ' + meter.title;
+    ring.hidden = meter.hidden = false;
+  }
   return level;
 }
 

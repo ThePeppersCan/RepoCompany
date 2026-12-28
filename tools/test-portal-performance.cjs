@@ -36,7 +36,8 @@ async function run(){
         files.set(name,data.length);
         return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:data});
       }
-      const source=pathFor(cache,name)||pathFor(root,name);
+      // The reviewed Studio fixture keeps shell artwork beside the URL cache.
+      const source=pathFor(cache,name)||pathFor(path.resolve(cache,'../shelf-inputs'),name)||pathFor(root,name);
       if(source){files.set(name,fs.statSync(source).size);return route.fulfill({path:source});}
       missing.add(name);return route.fulfill({status:404,body:''});
     });
@@ -85,6 +86,10 @@ async function run(){
       entry.idle=await sample(Number(seconds)*1000);
       console.log(JSON.stringify({...entry,phase:'idle'}));
       if(label==='after'){assert.equal(entry.idle.clears,0);assert.equal(entry.idle.running.length,0);assert.ok(!files.has('/original-case-assets/open-case-stage-v3.png'));}
+      if(label==='after' && await p.locator('#dashboard.studio').count()) {
+        assert.equal(entry.frameRequests,0);
+        assert.equal(await p.evaluate(()=>typeof window.repoFrames),'undefined');
+      }
       if(label==='after')assert.ok(entry.imageBytes<7000000);
       if(i>0){results.push(entry);return;}
       await p.evaluate(()=>window.repoReparty.open());
@@ -180,7 +185,15 @@ async function run(){
       await page.evaluate(()=>repoReparty.open());
       const f=await page.locator('#repo-reparty iframe').elementHandle();
       const player=await f.contentFrame();
-      await player.waitForFunction(()=>window.repoRepartyPlayer?.getState().listening&&document.querySelectorAll('.person .repo-avatar-frame img').length===4);
+      await player.waitForFunction(()=>window.repoRepartyPlayer?.getState().listening);
+      const studio=file===optimized && await player.locator('html.studio').count()>0;
+      await player.waitForFunction(selector=>document.querySelectorAll(selector).length===4,
+        studio?'#participants .watch-ring:not([hidden])':'.person .repo-avatar-frame img');
+      if(studio) {
+        assert.equal(await player.locator('.repo-avatar-frame,.has-avatar-frame').count(),0);
+        assert.equal(await player.locator('#studioCaptions').getAttribute('aria-pressed'),'false');
+        assert.equal(await player.locator('#studioQualityOptions [aria-pressed=true]').textContent(),'Auto');
+      }
       await page.waitForFunction(()=>repoReparty.getState().active);
       await page.waitForSelector('.repo-reparty-opening',{state:'detached'});
       if(processReport){
@@ -196,11 +209,22 @@ async function run(){
       await player.waitForFunction(()=>document.documentElement.dataset.repoPortalVisible==='true');
       await page.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='false';});
       await player.waitForFunction(()=>document.documentElement.dataset.repoPortalVisible==='false');
+      if(studio) {
+        await player.waitForFunction(()=>document.getAnimations().every(a=>
+          a.playState!=='running' || a.effect.getTiming().iterations!==Infinity));
+      }
       await page.evaluate(()=>repoReparty.command('mute'));
       await page.waitForFunction(()=>repoReparty.getState().muted);
       await page.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='true';repoReparty.command('leave');});
       await page.waitForFunction(()=>!repoReparty.getState().active);
       await page.evaluate(()=>repoReparty.close());
+      if(studio) {
+        assert.equal(await page.locator('.repo-avatar-frame,.has-avatar-frame').count(),0);
+        assert.equal(await page.evaluate(()=>typeof window.repoFrames),'undefined');
+        console.log('PASS integrated player, four watch rings, viewer controls, close, resume, launcher visibility, mute and leave');
+        return;
+      }
+      // Older collection builds still display frames and expose their preview.
       await page.evaluate(()=>{
         const box=document.createElement('div');
         box.id='frame-preview-test';

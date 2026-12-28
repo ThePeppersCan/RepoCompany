@@ -36,19 +36,26 @@ Remove-Item Env:\PORTAL_PROCESS_REPORT
 
 ## Studio collection and Reparty
 
-Build from the reviewed 0.1.42 portal and player directories and the first Studio release. The builder checks the input hashes and keeps the existing routes, bindings and versioned assets for open tabs. The Windows launcher uses the same hosted collection and embedded player.
+Build from the reviewed 0.1.42 portal and player directories and both earlier Studio releases. Supply the Studio refresh as the fifth argument to retain its content-addressed files for open tabs. The Windows launcher uses the same hosted collection and embedded player.
 
 ```powershell
-node workers/portal-performance/studio-build.cjs ../portal-optimized ../reparty-publish ../studio-rollout ../studio-refresh
+node workers/portal-performance/studio-build.cjs ../portal-optimized ../reparty-publish ../studio-rollout ../fixed ../studio-refresh
+node tools/test-reparty-viewer-controls.cjs ../fixed ../studio-refresh/live
+node tools/test-playtime.cjs
+node tools/test-game-playtime.cjs
 ```
 
 Deploy the player first. Run the first check before deploying the portal and the second after both have been published. These commands compare the public responses with the output manifest and bundled assets.
 
 ```powershell
-node tools/verify-studio.cjs ../studio-refresh player
-node tools/verify-studio.cjs ../studio-refresh
+node tools/verify-studio.cjs ../fixed player
+node tools/verify-studio.cjs ../fixed
 ```
 
-The 0.1.43 native title bar owns Collection and Profile. Browsers and older clients use the two controls beside Chat. Check both paths, including a direct visit to Reparty and a return to the collection with background listening active.
+Check Home in normal view, theatre and after leaving the room. Also check the Profile control in browsers and the native title bar. Use the baseline player fixture under `../fixed/live` and run `node tools/test-reparty-low-power.cjs ../fixed` to test four watch levels, fullscreen, hidden controls, background listening and return to the collection.
 
-YouTube selects playback quality automatically. Test fullscreen using the four-corner button, F and a double-click on the video. Escape should restore the previous window without opening settings. The low-power test also covers the full-window fallback for rejected fullscreen requests. Supply the baseline player fixture under `../studio-refresh/live` and run `node tools/test-reparty-low-power.cjs ../studio-refresh`.
+The quality preference changes the embedded player's rendering size. YouTube selects the actual stream and reports its quality. CC and V are local to each viewer. Neither preference writes to the shared room.
+
+Craftydd screenshots are listed in `scenes/gallery.json`. Each scene uses a full game capture and an 800-pixel WebP preview. The builder derives immutable URLs for both. The gallery keeps the preview visible until the large image decodes. Test all three shots in the launcher and browser, including fast arrow-key navigation and closing with Escape.
+
+The portal now also serves the exact phone companion entry at `/app/`. The frame shop and inventory UI have been retired without changing ownership records. The playtime connection under `/rc041-craftydd-*` uses the existing production dashboard D1 database. It calls the authenticated play handler for Craftydd only. No database migration is needed. Verify the portal and its tracker files before switching the Craftydd game. The game build under `workers/craftydd-launch` uses the original Kites Worker and preserves the base payload, media and multiplayer code.

@@ -56,7 +56,8 @@
 #dashboard.studio:is([data-selected-game=moratales],[data-selected-game=velmora-tales]) #selected-tagline{display:none}
 #dashboard.studio #open-selected,#dashboard.studio .actions .play,#dashboard.studio[data-coming-soon=true] .studio-inspect{
   display:inline-flex;align-items:center;justify-content:center;padding:0 32px;min-width:198px;width:auto;min-height:60px;
-  background:linear-gradient(#fff6df,#f0e1bb);border-radius:60px;color:#1a1916;letter-spacing:-.012em;gap:15px;font-size:22px;font-weight:630;
+  --action-fill:linear-gradient(#fff6df,#f0e1bb);
+  background:var(--action-fill);border-radius:60px;color:#1a1916;letter-spacing:-.012em;gap:15px;font-size:22px;font-weight:630;
   box-shadow:0 6px 28px #0004,0 1px #fff inset;transition:transform .16s ease-out
 }
 #dashboard.studio #open-selected{min-width:225px;min-height:63px;margin-top:41px}
@@ -112,6 +113,10 @@
 #dashboard.studio .game-achievement-link,#dashboard.studio .coming-soon-download{margin-top:12px;font-size:16px}
 #dashboard.studio[data-launcher-update-required=true] .game-achievement-link{position:absolute;top:345px;left:390px}
 #dashboard.studio[data-launcher-update-required=true] .description{font-size:21px}
+/* The native Play button keeps its account-soft-button class when moved from Settings.
+   Override that class's important translucent hover background only inside the case. */
+#dashboard.studio .actions #launcher-play-craftydd.play:hover{background:var(--action-fill)!important}
+#dashboard.studio[data-open-game=craftydd] .actions .play:focus-visible{outline:3px solid #ffe0a4;outline-offset:5px}
 #dashboard.studio[data-open-game=craftydd] .actions #launcher-play-craftydd.play:not(:disabled){font-size:0;gap:0}
 #dashboard.studio[data-open-game=craftydd] .actions #launcher-play-craftydd.play:not(:disabled):after{font-size:22px}
 #dashboard.studio .screenshots{top:auto;left:105px;right:105px;bottom:53px;width:auto}

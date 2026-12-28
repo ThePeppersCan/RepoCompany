@@ -11,10 +11,14 @@ function field(source,id){
 if(process.argv[3]!=='player'){
  const src=fs.readFileSync(path.join(dir,'portal/site.mjs'),'utf8');
  assert.equal(hash(src),manifest.workers[0]);
+ if(manifest.pages.length===3)tests.set('/app/',{allowed:[manifest.pages[2]]});
+ if(src.includes('const timeFiles=')){
+   for(const [key,contents] of Object.entries(field(src,'timeFiles')))tests.set(key,{allowed:[hash(contents)],cache:'no-store'});
+ }
  for(const slug of ['','Reparty','Craftydd','Account','Wibs','Wibsworth','CompRun','Morogue','VelmoraManager','VelmoraTales','Comp9','Moratales','KURE'])tests.set('/'+slug,{allowed:manifest.pages});
  for(const [key,contents] of Object.entries(field(src,'assets')))tests.set(key,{allowed:[hash(contents)]});
  for(const file of fs.readdirSync(path.join(dir,'portal/shelf'))){
-  if(file.startsWith('rc041-'))tests.set('/'+file,{allowed:[hash(fs.readFileSync(path.join(dir,'portal/shelf',file)))]});
+  if(file.startsWith('rc041-'))tests.set('/'+file,{allowed:[hash(fs.readFileSync(path.join(dir,'portal/shelf',file)))],cache:'immutable'});
  }
 }
 if(process.argv[3]!=='portal'){
@@ -34,6 +38,7 @@ async function run(){
     const r=await fetch('https://repocompany.uk'+key,{redirect:key==='/Wibsworth'||key==='/reparty/index.html?embedded=1'?'follow':'manual',signal:AbortSignal.timeout(12000)});
     const digest=hash(Buffer.from(await r.arrayBuffer()));
     assert.equal(r.status,200);
+    if(key.includes('-shelf-craftydd-'))assert.match(r.headers.get('content-type')||'',/^image\/webp\b/);
     if(key==='/reparty/index.html?embedded=1')assert.equal(r.url,'https://repocompany.uk/reparty/?embedded=1');
     assert(allowed.includes(digest),'unexpected file '+digest);
     if(cache)assert(r.headers.get('cache-control')?.includes(cache),'cache policy');

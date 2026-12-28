@@ -1,0 +1,101 @@
+/* The full stroke is earned time. Only the dust moves independently. */
+.studio #participants .portrait-level-effect{isolation:isolate}
+.studio #participants .avatar{
+  overflow:hidden;box-shadow:0 0 0 1px #111917;
+  background:linear-gradient(145deg,#364749,#1f292d);color:#f6e8c9;
+}
+.studio .watch-ring{
+  position:absolute;inset:0;pointer-events:none;z-index:3;
+  --tint:hsl(var(--level-hue) 80% 74%);
+}
+.studio .watch-ring svg{display:block;width:100%;height:100%;overflow:visible;stroke:none}
+.studio .watch-ring .orbit-track{stroke:#071117b8;stroke-width:3.7}
+.studio .watch-ring .orbit-progress{
+  stroke:var(--tint);stroke-width:2.3;stroke-dasharray:100;stroke-dashoffset:var(--remaining);
+  transition:stroke-dashoffset 1s ease-out;
+}
+.studio .watch-ring .orbit-dust{color:#fff6dc;transform-origin:24px 24px;filter:drop-shadow(0 0 1.2px var(--tint))}
+.studio .watch-ring b{
+  position:absolute;left:50%;top:0;transform:translate(-50%,-54%);min-width:19px;
+  padding:0 4px;border-radius:10px;background:#10191c;color:#fff1d6;
+  box-shadow:0 0 0 1px #f4dfae54,0 2px 4px #0005;
+  font:600 10px/14px "Segoe UI",sans-serif;text-align:center;font-variant-numeric:tabular-nums;
+}
+.studio #studioWatchers{flex:none}
+.studio #studioWatchers:after{z-index:4}
+/* Keep whole circles rather than overlapping the level numbers at small widths. */
+@container (max-width:222px){
+ .studio #roomRoster #participants .person:nth-child(3){display:none!important}
+}
+@container (max-width:180px){
+ .studio #roomRoster #participants .person:nth-child(2){display:none!important}
+}
+@container (max-width:132px){
+ .studio #roomRoster #studioWatchers span{display:none}
+ .studio #roomRoster #studioWatchers svg{display:block}
+}
+@container (max-width:81px){
+ .studio #roomRoster #participants{display:none}
+}
+@media(max-width:1030px){
+ @container (min-width:138px){
+  .studio #roomRoster #participants .person:nth-child(2){display:flex!important}
+ }
+}
+.studio #rosterDialog{
+  width:min(450px,calc(100% - 24px));padding:22px 24px;max-height:85dvh;overflow:auto;
+  background:linear-gradient(150deg,#20292b,#13191c 76%);border:1px solid #ffffff26;
+}
+.studio #rosterHeading{margin-bottom:13px}
+.studio #rosterDialog #participants{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:0;
+}
+.studio #rosterDialog #participants .person{
+  width:100%;gap:16px;align-items:center;padding:18px 0;
+  border-top:1px solid #fff1;
+}
+.studio #rosterDialog #participants .person:last-child{padding-bottom:4px}
+.studio #rosterDialog #participants .avatar{width:50px;height:50px}
+.studio #rosterDialog .online-dot{display:none}
+.studio #rosterDialog .member-name{font-size:15px;font-weight:600;line-height:1.3}
+.studio #rosterDialog #participants .watch-level:not([hidden]){
+  display:flex;flex-direction:column;gap:5px;align-items:stretch;margin-top:2px;
+}
+.studio #rosterDialog #participants .level-caption{display:flex;align-items:baseline;justify-content:space-between}
+.studio #rosterDialog #participants .level-caption :is(span,b,small){font-size:12px;color:#c2cbcc}
+.studio #rosterDialog #participants .level-caption small{color:hsl(var(--level-hue) 81% 79%);font-weight:600}
+.studio #rosterDialog #participants .level-rail{
+  height:7px;overflow:hidden;border-radius:7px;background:#ffffff1c;
+}
+.studio #rosterDialog .level-rail:after{content:none}
+.studio #rosterDialog .level-rail>i{
+  position:relative;overflow:hidden;transform-origin:left;
+  background:linear-gradient(90deg,hsl(var(--level-hue) 56% 49%),hsl(calc(var(--level-hue) + 6) 76% 77%));
+}
+.studio #rosterDialog .level-rail>i:after{
+  content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 26%,#ffffff69 50%,transparent 74%);
+  transform:translateX(-100%);
+}
+@media(prefers-reduced-motion:no-preference){
+ .studio:not([data-repo-portal-visible=false]) #rosterDialog[open] .level-rail>i{animation:meter-in 1.15s cubic-bezier(.18,.74,.26,1)}
+ .studio:not([data-repo-portal-visible=false]) #rosterDialog[open] .level-rail>i:after{animation:meter-glint 4s ease-in-out infinite}
+ .studio:not([data-repo-portal-visible=false]) :is(#rosterDialog[open],#roomRoster) .orbit-progress{animation:orbit-in 1.45s ease-out}
+ .studio:not([data-repo-portal-visible=false]) #rosterDialog[open] .orbit-dust,
+ .studio:not(.studio-idle,[data-repo-portal-visible=false]) #roomRoster .orbit-dust{
+   animation:orbit 6.8s linear infinite;animation-delay:var(--drift,0s);
+ }
+ .studio #participants .person:nth-child(3n+2){--drift:-2.15s}
+ .studio #participants .person:nth-child(3n+3){--drift:-4.4s}
+}
+@keyframes orbit-in{from{stroke-dashoffset:100}}
+@keyframes orbit{to{transform:rotate(1turn)}}
+@keyframes meter-in{from{transform:scaleX(0)}}
+@keyframes meter-glint{0%,15%{transform:translateX(-100%)}62%,100%{transform:translateX(100%)}}
+@media(min-width:546px){
+ .studio.theatre:not(.studio-provider,.provider-fullscreen):has(#emptyScreen[hidden]) #roomRoster :is(.orbit-dust,.orbit-progress){animation:none}
+}
+@media(max-width:420px){
+  .studio #rosterDialog{padding:18px}
+  .studio #rosterDialog #participants .person{gap:12px}
+  .studio #rosterDialog #participants .avatar{width:43px;height:43px}
+}

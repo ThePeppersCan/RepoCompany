@@ -1,9 +1,9 @@
 'use strict';
-// Build from the reviewed 0.1.42 worker pair. Older browser sessions keep all
-// their versioned dependencies, and neither the route list nor the bindings change.
+// Preserve the reviewed 0.1.42 and Studio assets for open sessions. This
+// release also handles the phone entry and authenticated Craftydd playtime.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
-const [portalDir,playerDir,previous,destination] = process.argv.slice(2).map(p=>path.resolve(p));
-if (!destination || [portalDir,playerDir,previous].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory>');
+const [portalDir,playerDir,previous,destination,refresh] = process.argv.slice(2).map(p=>path.resolve(p));
+if (!destination || [portalDir,playerDir,previous,refresh].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh]');
 const roomSrc=path.resolve(__dirname,'../../reparty/tools');
 const read=file=>fs.readFileSync(file,'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -30,8 +30,8 @@ assert.equal(hash(player),'ff3baebc7b5aa4f60896a01404ee605f9f44251cbecec22e83b4a
 const documents=data(portal,'documents'),assets=data(portal,'assets'),scripts=data(player,'lowPowerAssets');
 // Cached Studio pages still need the exact files their entry points reference.
 // Merge just those immutable assets. Rebuild the current entry points from source.
-function retain(file,field,digest,target) {
- const worker=read(path.join(previous,file));
+function retain(file,field,digest,target,dir=previous) {
+ const worker=read(path.join(dir,file));
  assert.equal(hash(worker),digest,'Previous Studio release has changed: '+file);
  for(const [name,content] of Object.entries(data(worker,field))){
   if(!name.startsWith('/rc041-studio-')&&!name.startsWith('/reparty/studio-'))continue;
@@ -41,6 +41,10 @@ function retain(file,field,digest,target) {
 }
 retain('portal/site.mjs','assets','503aaae99631e6b63c744892c17fec720a9b38caeb5fd9e9a48267d50a746029',assets);
 retain('player/room-worker.mjs','lowPowerAssets','584e64a286f1b5ba06d2dc53562956dd93973b66063f2d782f9290b85f64f8be',scripts);
+if(refresh){
+ retain('portal/site.mjs','assets','d6ebcbd5a7954047d3837ffad5fe113287d8883dc0d8a7295d8875a51bf38430',assets,refresh);
+ retain('player/room-worker.mjs','lowPowerAssets','fe06d4a1aa33bb84f9a0c378cef15adfbd132e8726ffa5bc382a05eff9391b3b',scripts,refresh);
+}
 const report={portal:{},reparty:{}};
 function asset(side,file,contents) {
  const digest=hash(contents);
@@ -49,26 +53,46 @@ function asset(side,file,contents) {
  report[side][key]=digest;
  return key;
 }
+require('./no-frames.cjs')({documents,assets,asset,once});
 const css=asset('portal','collection.css',source(__dirname,'studio.css')+'\n'+source(__dirname,'studio-room.css'));
 const js=asset('portal','collection.js',source(__dirname,'studio.js'));
 for(const doc of documents){
  doc.after=once(doc.after,'</head>','<link rel="stylesheet" href="'+css+'"></head>');
  doc.after=once(doc.after,'</body>','<script defer src="'+js+'"></script></body>');
 }
-const nextPortal=edit(edit(portal,'assets',assets),'documents',documents);
+require('./phone-profile.cjs')({documents,assets,asset,once});
+const config=JSON.parse(read(path.join(portalDir,'wrangler.json')));
+config.routes.push({pattern:'https://repocompany.uk/app/',zone_name:'repocompany.uk'});
+const gallery=require('./craftydd-scenes.cjs')({portal,documents,assets,asset,hash,once,write});
+const nextPortal=require('./craftydd-playtime.cjs')(edit(edit(gallery,'assets',assets),'documents',documents),config,once);
 write('portal/site.mjs',nextPortal);
-write('portal/wrangler.json',read(path.join(portalDir,'wrangler.json')));
+write('portal/wrangler.json',JSON.stringify(config,null,2)+'\n');
 fs.cpSync(path.join(portalDir,'shelf'),path.join(destination,'portal','shelf'),{recursive:true});
 let html=data(player,'guestEntry');
 const baseline=Object.keys(scripts).find(s=>s.startsWith('/reparty/low-power-')&&s.endsWith('-app.js'));
 let app=scripts[baseline];
 const fullscreen=asset('reparty','fullscreen.js',source(roomSrc,'../fullscreen.mjs'));
 app=once(app,'./fullscreen.mjs?v=8a3541de0c90',fullscreen);
+const levels=asset('reparty','watch-levels.mjs',source(roomSrc,'../watch-levels.mjs'));
+app=once(app,'./watch-levels.mjs?v=8a3541de0c90',levels);
+app=once(app,'const meter = levelMeter();','const meter = levelMeter(portrait);');
+app=once(app,'paintLevel(meter, memberTimes.get(m.user_id) || 0, m.name);',
+  'if (memberTimes.has(m.user_id)) paintLevel(meter, memberTimes.get(m.user_id), m.name);');
+// Retain versioned assets for open sessions. New rooms render the original
+// profile pictures and characters with no cosmetic frame layer.
+const profileName='low-power-382303bf47a0878d-profiles.js';
+const profiles=scripts['/reparty/'+profileName];
+const frameCode=profiles.match(/    element\.classList\.toggle\('has-avatar-frame',[\s\S]*?    frame\?\.querySelector\('canvas'\)\?\.remove\(\);\n/);
+assert(frameCode,'Missing frame render block');
+app=once(app,'./'+profileName,asset('reparty','profiles.js',once(profiles,frameCode[0],'')));
+html=once(html,'  <link rel="stylesheet" href="../avatar-frames.css?v=73a4bc00ddbc">','');
+html=once(html,'  <script src="../avatar-frames.js?v=0011f9b6614d"></script>','');
 app=once(app,'li.append(cover, copy, options);','li.append(cover, copy, options);\n    window.repoStudio?.item(li,item);');
 app=once(app,'if (playbackChanged) applyPlayback().catch(error => notify(friendly(error)));','if (playbackChanged) applyPlayback().catch(error => notify(friendly(error)));\n  window.repoStudio?.sync(room);');
 app=once(app,'roomId = null; room = null; playerVideo = null; blocked = false;','roomId = null; room = null; playerVideo = null; blocked = false;\n  window.repoStudio?.sync(null);');
-const theme=asset('reparty','room.css',source(roomSrc,'studio.css'));
-const behavior=asset('reparty','room.js',source(roomSrc,'studio.js'));
+app=require(path.join(roomSrc,'viewer-controls.cjs'))(app);
+const theme=asset('reparty','room.css',['studio.css','home.css','levels.css','viewer-controls.css'].map(file=>source(roomSrc,file)).join('\n'));
+const behavior=asset('reparty','room.js',source(roomSrc,'studio.js')+'\n'+source(roomSrc,'home.js'));
 const moduleName=asset('reparty','app.js',app);
 html=once(html,'</head>','  <link rel="stylesheet" href="'+theme+'">\n</head>');
 html=once(html,'<script type="module" src="'+path.basename(baseline)+'">','<script defer src="'+behavior+'"></script><script type="module" src="'+moduleName+'">');

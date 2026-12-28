@@ -39,7 +39,10 @@ function fixture() {
     rpc(name,params) {
       if(name==='reparty_watch_tick') {
         counts.samples++;
-        return {abortSignal:async()=>({data:[]})};
+        // Level 15 at 13%, half a level, a level boundary and a near-full bar.
+        const data = snapshot.members.map(({user_id:member_id},i) =>
+          ({member_id, watched_ms:[119862000,300000,600000,2220000][i] || 0}));
+        return {abortSignal:async()=>({data})};
       }
       if(name==='reparty_lobby_action')return Promise.resolve({data:params.p_action==='default'?{id}:{rooms:[],has_more:false}});
       switch(params.p_action) {
@@ -51,8 +54,9 @@ function fixture() {
     }
   }}};
   window.YT={Player:class {
-    constructor(id,options){this.start=performance.now();this.id='';this.playing=false;setTimeout(options.events.onReady,0);}
-    loadVideoById(v){this.id=v.videoId;this.playing=true;counts.plays++;}
+    constructor(id,options){this.events=options.events;this.start=performance.now();this.id='';this.playing=false;setTimeout(options.events.onReady,0);}
+    loadVideoById(v){this.id=v.videoId;this.playing=true;counts.plays++;this.events.onApiChange?.();this.events.onPlaybackQualityChange?.({data:'hd720'});}
+    loadModule(){} unloadModule(){}
     cueVideoById(v){this.id=v.videoId;this.playing=false;}
     getVideoData(){return {video_id:this.id};}
     getPlayerState(){return this.playing?1:2;}
@@ -95,8 +99,15 @@ async function run(browser,optimized) {
   });
   await page.goto(origin);
   const frame=page.frames()[1];
-  await frame.waitForFunction(withFrames=>window.repoRepartyPlayer?.getState().listening && document.querySelectorAll(withFrames?'.person .repo-avatar-frame img':'#participants .person').length===4,frames);
-  await page.waitForTimeout(1300);
+  const studio = optimized && await frame.locator('html.studio').count() > 0;
+  await frame.waitForFunction(selector=>window.repoRepartyPlayer?.getState().listening &&
+    document.querySelectorAll(selector).length===4, studio ? '#participants .watch-ring:not([hidden])' :
+      frames ? '.person .repo-avatar-frame img' : '#participants .person');
+  if (studio) {
+    assert.equal(await frame.locator('.repo-avatar-frame,.has-avatar-frame,[src*="avatar-frames.js"]').count(), 0);
+    await frame.waitForSelector('html.studio-idle');
+    await frame.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'));
+  } else await page.waitForTimeout(1300);
   const cdp=await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
   const metrics=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
@@ -137,11 +148,48 @@ async function run(browser,optimized) {
     await page.waitForTimeout(2150);
     assert.equal((await stats()).mutations,paused.mutations,'paused room and unchanged snapshots must leave the DOM alone');
     assert.equal(await page.evaluate(()=>window.reports.length),reports,'no timestamp-only polls');
-    if (await frame.locator('html.studio').count()) {
+    if (studio) {
+      await page.mouse.move(55,55);
+      const watchers=frame.locator('#studioWatchers');
+      await watchers.click();
+      await frame.waitForSelector('#rosterDialog[open]');
+      const roster=frame.locator('#rosterDialog .person');
+      assert.equal(await roster.count(),4);
+      assert.deepEqual(await roster.evaluateAll(people=>people.map(el=>[
+        el.querySelector('.watch-ring b').textContent,
+        el.querySelector('[role=progressbar]').getAttribute('aria-valuenow')
+      ])),[['15','13'],['1','50'],['2','0'],['2','90']]);
+      assert(await frame.evaluate(()=>['orbit','meter-glint'].every(name=>
+        document.getAnimations().some(a=>a.animationName===name && a.playState==='running'))));
+      await frame.waitForFunction(()=>document.getAnimations().every(a=>a.animationName!=='meter-in'));
+      assert.deepEqual(await roster.evaluateAll(people=>people.map(el=>{
+        const rail=el.querySelector('.level-rail');
+        return Math.round(100*rail.firstElementChild.getBoundingClientRect().width/rail.getBoundingClientRect().width);
+      })),[13,50,0,90]);
+      await page.keyboard.press('Escape');
+      await frame.waitForSelector('#roomRoster #participants');
+      const theatre=frame.locator('#theatreToggle');
+      await theatre.click();
+      assert(await frame.locator('#roomRoster').isHidden());
+      assert.deepEqual(await frame.locator('#roomRoster').evaluate(el=>
+        el.getAnimations({subtree:true}).filter(a=>a.playState==='running' &&
+          (a.animationName==='orbit-in' || a.effect.getTiming().iterations===Infinity)).map(a=>a.animationName)),[]);
+      await theatre.click();
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await watchers.click();
+      await frame.waitForSelector('#rosterDialog[open]');
+      assert.equal(await roster.locator('.watch-ring:visible').count(),4);
+      assert.equal(await frame.locator('#rosterDialog').evaluate(el=>el.getAnimations({subtree:true}).length),0);
+      await page.keyboard.press('Escape');
+      await page.emulateMedia({reducedMotion:'no-preference'});
       // Exercise the actual transport after measuring idle work. The parent
       // iframe owns fullscreen in Electron, even when the child has focus.
       const full=frame.locator('#fullscreen');
-      assert.equal(await frame.locator('#studioQuality,#qualityBar,#studioHeading small').count(),0);
+      assert.equal(await frame.locator('#qualityBar,#studioHeading small').count(),0);
+      assert.equal(await frame.locator('#studioCaptions').getAttribute('aria-pressed'),'false');
+      await frame.locator('#studioQuality').click();
+      assert.equal(await frame.locator('#studioQualityOptions [aria-pressed=true]').textContent(),'Auto');
+      await page.keyboard.press('Escape');
       await full.click();
       await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#repo-reparty iframe'));
       await frame.waitForSelector('html.video-fullscreen');
@@ -179,6 +227,10 @@ async function run(browser,optimized) {
       const display=await readTime();
       await page.waitForTimeout(1250);
       assert.equal(await readTime(),display,'hidden time bar should not repaint');
+      assert.equal((await stats()).canvases,0);
+      assert.deepEqual(await frame.evaluate(()=>document.getAnimations().filter(a=>
+        a.playState==='running' && a.effect.getTiming().iterations===Infinity).map(a=>a.animationName)),[],
+        'hidden playback must stop repeating animations');
       assert.equal(await frame.evaluate(()=>repoRepartyPlayer.getState().listening),true);
       await page.evaluate(mode=>{
         if(mode==='launcher')document.documentElement.dataset.repoPortalVisible='true';

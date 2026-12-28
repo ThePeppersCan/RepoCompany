@@ -1,0 +1,32 @@
+.studio .ws-room-bar #studioNav-collection {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;
+  min-width:42px;height:42px;padding:0 15px;
+  border:1px solid #ffffff45;border-radius:22px;
+  background:#090d0f8c;color:var(--ink);font-weight:550;
+  transition:color .15s,background .15s,border-color .15s;
+}
+.studio #studioNav-collection svg {
+  width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+.studio .ws-room-bar #studioNav-collection:is(:hover,:focus-visible) {
+  background:#15191cde;color:var(--accent);border-color:var(--accent);
+}
+.studio .ws-room-bar #studioNav-collection:active {background:#292723}
+/* Theatre normally hides the header completely. Reveal Home with the player
+   controls, then return the full header whenever the screen is empty. */
+@media (min-width:546px) {
+  .studio.theatre:not(.studio-idle,.video-fullscreen) .ws-room-bar:has(#studioNav-collection) {
+    opacity:1;visibility:visible;pointer-events:auto;
+  }
+  .studio.theatre:not(.studio-provider,.provider-fullscreen):has(#emptyScreen[hidden])
+    .ws-room-bar:has(#studioNav-collection) > :not(#studioNav-collection) {visibility:hidden}
+}
+@media (max-width:1210px) {
+  .studio .ws-room-bar #studioNav-collection {padding:0}
+  .studio #studioNav-collection span {display:none}
+}
+@media (max-width:660px) {
+  .studio .ws-room-bar #studioNav-collection {height:38px;min-width:38px}
+  .studio .ws-room-bar:has(#studioNav-collection) #roomBrand {display:none}
+}

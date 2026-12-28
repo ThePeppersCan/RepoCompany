@@ -34,13 +34,12 @@ html.studio{
 .studio :is(#workspaceInvite,#chatTab,#exitGuest):hover,.studio #chatTab[aria-expanded=true]{background:transparent;color:var(--accent)}
 .studio #chatTab svg{width:24px;height:24px}
 .studio #workspaceInvite svg{display:none}
-.studio #roomRoster{position:relative;display:flex;justify-content:end;align-items:center;margin:0 0 0 auto;flex:0 1 248px;min-width:0;min-height:37px;gap:10px}
-.studio #roomRoster #participants{gap:0;min-width:0}
-.studio #roomRoster #participants .person{flex:none;width:37px;position:relative}
+.studio #roomRoster{position:relative;display:flex;justify-content:end;align-items:center;margin:0 0 0 auto;flex:0 1 248px;min-width:0;min-height:42px;gap:10px;container-type:inline-size}
+.studio #roomRoster #participants{gap:5px;min-width:0;justify-content:end}
+.studio #roomRoster #participants .person{flex:none;width:40px;position:relative}
 .studio #roomRoster #participants .person:nth-child(-n+3){display:flex!important}
 .studio #roomRoster #participants .person:nth-child(n+4),.studio #roomRoster .person>div,.studio #roomRoster .online-dot,.studio #morePeople{display:none}
-.studio #roomRoster .person+.person{margin-left:-8px}
-.studio #roomRoster .avatar{width:37px;height:37px;box-shadow:0 0 0 2px #111917}
+.studio #roomRoster .avatar{width:40px;height:40px;box-shadow:0 0 0 1px #111917}
 .studio #studioWatchers{border:none;min-height:40px;padding:0}.studio #studioWatchers svg{display:none}
 .studio #studioWatchers:after{content:"";position:absolute;inset:0}
 .studio #studioWatchers:hover{color:var(--accent);background:none}
