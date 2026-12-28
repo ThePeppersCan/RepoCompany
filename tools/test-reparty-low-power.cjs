@@ -54,7 +54,7 @@ function fixture() {
     }
   }}};
   window.YT={Player:class {
-    constructor(id,options){this.events=options.events;this.start=performance.now();this.id='';this.playing=false;setTimeout(options.events.onReady,0);}
+    constructor(id,options){testRoom.playerVars=options.playerVars;this.events=options.events;this.start=performance.now();this.id='';this.playing=false;setTimeout(options.events.onReady,0);}
     loadVideoById(v){this.id=v.videoId;this.playing=true;counts.plays++;this.events.onApiChange?.();this.events.onPlaybackQualityChange?.({data:'hd720'});}
     loadModule(){} unloadModule(){}
     cueVideoById(v){this.id=v.videoId;this.playing=false;}
@@ -79,7 +79,8 @@ async function run(browser,optimized) {
       return route.fulfill({contentType:'text/html',body:
         '<style>body{margin:0}dialog{padding:0;max-width:none;max-height:none}iframe{display:block;width:98vw;height:95vh;border:0}</style>'+
         '<script>window.reports=[];addEventListener("message",e=>{if(e.data.type==="repo-reparty-state")reports.push(e.data.state)})</script>'+
-        '<dialog id="repo-reparty" open><iframe title="Room" allow="autoplay; fullscreen" src="/reparty/?embedded=1"></iframe></dialog>'});
+        '<dialog id="repo-reparty" open><nav class="repo-section-nav" hidden><button data-nav="collection"></button></nav>' +
+        '<iframe title="Room" allow="autoplay; fullscreen" src="/reparty/?embedded=1"></iframe></dialog>'});
     }
     if(url.origin===origin && url.pathname==='/vendor/supabase.js') return route.fulfill({contentType:'text/javascript',body:'('+fixture.toString()+')()'});
     if(url.origin===origin && url.pathname==='/api/reparty-profiles') {
@@ -187,9 +188,13 @@ async function run(browser,optimized) {
       const full=frame.locator('#fullscreen');
       assert.equal(await frame.locator('#qualityBar,#studioHeading small').count(),0);
       assert.equal(await frame.locator('#studioCaptions').getAttribute('aria-pressed'),'false');
+      assert.equal(await frame.evaluate(()=>testRoom.playerVars.controls),1);
+      assert(await frame.locator('#screenShield').isHidden());
+      assert.equal(await frame.locator('#studioQuality').textContent(),'720p');
       await frame.locator('#studioQuality').click();
-      assert.equal(await frame.locator('#studioQualityOptions [aria-pressed=true]').textContent(),'Auto');
+      assert.equal(await frame.locator('#studioQualityOptions output').textContent(),'720p');
       await page.keyboard.press('Escape');
+      assert(await frame.locator('#studioQualityOptions').isHidden());
       await full.click();
       await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#repo-reparty iframe'));
       await frame.waitForSelector('html.video-fullscreen');
@@ -208,6 +213,11 @@ async function run(browser,optimized) {
         await full.click();
         await frame.waitForSelector('html.video-fullscreen');
         assert.equal(await full.getAttribute('aria-label'),'Exit expanded player');
+        assert(await full.isVisible());
+        await full.click();
+        await frame.waitForSelector('html:not(.video-fullscreen)');
+        await full.click();
+        await frame.waitForSelector('html.video-fullscreen');
         await page.keyboard.press('Escape');
         await frame.waitForSelector('html:not(.video-fullscreen)');
       } finally {

@@ -13,7 +13,7 @@
   home.title = 'Back to collection';
   home.setAttribute('aria-label', 'Home · Collection');
   home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-    '<path d="M3 10.25 12 3l9 7.25V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg><span>Home</span>';
+    '<path d="M3 10.25 12 3l9 7.25V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>';
   home.onclick = () => target.click();
   bar.prepend(home);
   document.querySelector('#studioNav:empty')?.remove();

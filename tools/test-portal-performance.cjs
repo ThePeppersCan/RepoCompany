@@ -192,7 +192,9 @@ async function run(){
       if(studio) {
         assert.equal(await player.locator('.repo-avatar-frame,.has-avatar-frame').count(),0);
         assert.equal(await player.locator('#studioCaptions').getAttribute('aria-pressed'),'false');
-        assert.equal(await player.locator('#studioQualityOptions [aria-pressed=true]').textContent(),'Auto');
+        assert.equal(await player.evaluate(()=>testRoom.playerVars.controls),1);
+        assert(await player.locator('#screenShield').isHidden());
+        assert.equal(await player.locator('#studioQuality').textContent(),'720p');
       }
       await page.waitForFunction(()=>repoReparty.getState().active);
       await page.waitForSelector('.repo-reparty-opening',{state:'detached'});

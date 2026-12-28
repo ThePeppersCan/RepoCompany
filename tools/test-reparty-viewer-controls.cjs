@@ -14,17 +14,25 @@ function provider() {
   YT.Player = class extends YT.Player {
     constructor(id, options) {
       super(id, options);
-      this.events = options.events;
+      this.interruptions = 0;
       const frame = document.createElement('iframe');
       frame.id = id;
+      // Only the provider owns these controls. Exercise real pointer hit tests
+      // inside the iframe and report changes via its existing event channel.
+      if (options.playerVars.controls === 1) frame.srcdoc =
+        '<button style="position:absolute;top:4px;right:4px" onclick="this.nextElementSibling.hidden=false">Playback Settings</button>' +
+        '<div id="options" hidden><button onclick="parent.provider.report(\'medium\')">360p</button>' +
+        '<button onclick="parent.provider.report(\'hd1080\')">1080p</button></div>';
       document.getElementById(id).replaceWith(frame);
       window.provider = this;
     }
+    report(data) { this.events.onPlaybackQualityChange({data}); }
+    pauseVideo() { this.interruptions++; super.pauseVideo(); }
+    stopVideo() { this.interruptions++; super.stopVideo(); }
     loadVideoById(opts) {
       super.loadVideoById(opts);
       this.captions = true;
       this.events.onApiChange();
-      this.events.onPlaybackQualityChange({data:'hd720'});
     }
     // YouTube can return an empty track list even with automatic captions.
     getOption() { return []; }
@@ -71,31 +79,60 @@ async function test(browser) {
   assert.equal(await room.evaluate(() => provider.captions), false);
 
   const player = room.locator('#youtubePlayer'), frame = await player.elementHandle();
-  for (const [mode, expected] of [['higher',1920],['saver',640],['auto',1280]]) {
-    await quality.click();
-    assert.equal(await menu.locator('output').textContent(), '720p');
-    await menu.locator('[data-mode=' + mode + ']').click();
-    assert.equal(await player.evaluate(e => e.clientWidth), expected);
-    assert.equal(Math.round((await player.boundingBox()).width), 1280);
-    assert(await frame.evaluate(e => e.isConnected));
-  }
-  assert.deepEqual(await room.evaluate(() => [testRoom.counts.plays, testRoom.counts.jumps, provider.captions]), [2,0,false]);
-  await room.locator('#fullscreen').click();
-  await room.waitForSelector('html.video-fullscreen');
+  const native = room.frameLocator('#youtubePlayer');
+  const settings = native.getByRole('button', {name:'Playback Settings'});
+  assert.equal(await room.evaluate(() => testRoom.playerVars.controls), 1);
+  assert(await room.locator('#screenShield').isHidden());
+  assert.equal(await quality.textContent(), '720p');
+  const before = await player.boundingBox();
+  const gear = await settings.elementHandle();
+  const interruptions = await room.evaluate(() => provider.interruptions);
   await quality.click();
+  assert.equal(await quality.getAttribute('aria-expanded'), 'true');
+  assert.match(await menu.innerText(), /Settings.*Quality/);
+  assert((await menu.boundingBox()).y >= before.y + before.height - 1);
+  await settings.click();
+  for (const label of ['360p','1080p']) {
+    await native.getByRole('button', {name:label}).click();
+    assert.equal(await menu.locator('output').textContent(), label);
+    assert.equal(await quality.textContent(), label);
+    assert.deepEqual(await player.boundingBox(), before);
+    assert(await frame.evaluate(e => e.isConnected));
+    assert(await gear.evaluate(e => e.isConnected), 'The provider did not reload');
+  }
+  await menu.getByRole('button', {name:'Close quality help'}).click();
+  assert.equal(await quality.getAttribute('aria-expanded'), 'false');
+  assert(await quality.evaluate(button => button === document.activeElement));
+  await page.keyboard.press('q');
+  await menu.waitFor();
   await page.keyboard.press('Escape');
   await menu.waitFor({state:'hidden'});
-  assert(await room.locator('html.video-fullscreen').count());
+  assert.equal(await room.evaluate(() => provider.interruptions), interruptions);
+  assert.deepEqual(await room.evaluate(() => [testRoom.counts.plays, testRoom.counts.jumps,
+    provider.captions, testRoom.snapshot.room.revision, provider.playing]), [2,0,false,2,true]);
+  const full = room.locator('#fullscreen');
+  await full.click();
+  await room.waitForSelector('html.video-fullscreen');
+  assert(await full.isHidden());
+  assert(await settings.isVisible());
+  assert(await menu.isHidden());
   await page.keyboard.press('Escape');
   await room.waitForSelector('html:not(.video-fullscreen)');
-  for (const [width, height] of [[320,568],[568,320],[390,844],[1024,768]]) {
+  for (const [width, height] of [[320,568],[360,740],[568,320],[390,844],[768,1024],[1024,768],[1920,1080]]) {
     await page.setViewportSize({width,height});
-    await quality.click();
-    for (const target of [menu, quality, cc, room.locator('#fullscreen')]) {
+    const bounds = async target => {
       const box = await target.boundingBox();
+      assert(box, 'The control should be visible at ' + width);
       assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1);
-    }
-    await page.keyboard.press('Escape');
+      return box;
+    };
+    for (const target of [quality, cc, full, settings]) await bounds(target);
+    const area = await bounds(player);
+    assert(area.width >= 200 && area.height >= 200);
+    await quality.click();
+    assert((await bounds(menu)).y >= area.y + area.height - 1);
+    assert(await frame.evaluate(e => e.isConnected));
+    await menu.locator('button').click();
   }
   await room.evaluate(() => testRoom.update(s => s.room.playback.video_id = 'vdo:fixture'));
   await cc.waitFor({state:'hidden'});

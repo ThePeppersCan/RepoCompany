@@ -2,8 +2,8 @@
 // Preserve the reviewed 0.1.42 and Studio assets for open sessions. This
 // release also handles the phone entry and authenticated Craftydd playtime.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
-const [portalDir,playerDir,previous,destination,refresh] = process.argv.slice(2).map(p=>path.resolve(p));
-if (!destination || [portalDir,playerDir,previous,refresh].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh]');
+const [portalDir,playerDir,previous,destination,refresh,scenic] = process.argv.slice(2).map(p=>path.resolve(p));
+if (!destination || [portalDir,playerDir,previous,refresh,scenic].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release]');
 const roomSrc=path.resolve(__dirname,'../../reparty/tools');
 const read=file=>fs.readFileSync(file,'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -45,6 +45,7 @@ if(refresh){
  retain('portal/site.mjs','assets','d6ebcbd5a7954047d3837ffad5fe113287d8883dc0d8a7295d8875a51bf38430',assets,refresh);
  retain('player/room-worker.mjs','lowPowerAssets','fe06d4a1aa33bb84f9a0c378cef15adfbd132e8726ffa5bc382a05eff9391b3b',scripts,refresh);
 }
+if(scenic)retain('player/room-worker.mjs','lowPowerAssets','a05109bd5cd8c386a1d030bdf15540fabf9ce15f1f8b3cd9305c49af355afe33',scripts,scenic);
 const report={portal:{},reparty:{}};
 function asset(side,file,contents) {
  const digest=hash(contents);

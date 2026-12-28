@@ -27,6 +27,7 @@ export function createFullscreen(tv, button) {
     if (on === root.classList.contains('video-fullscreen')) return;
     root.classList.remove('studio-idle');
     root.classList.toggle('video-fullscreen', on);
+    root.classList.toggle('studio-expanded', expanded);
     const label = expanded ? 'Exit expanded player' : on ? 'Exit fullscreen' : 'Full screen';
     button.setAttribute('aria-label', label);
     button.title = label + ' (F)';

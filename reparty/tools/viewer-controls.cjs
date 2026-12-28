@@ -17,9 +17,15 @@ module.exports = function withViewerControls(app) {
   const id = room?.playback?.video_id;
   const youtubeId = id && !isVdo(id) && !isSuno(id) ? id : null;
   captions.source(youtubeId, !room);
-  videoQuality.source(youtubeId, !room);`);
+  videoQuality.source(youtubeId);`);
+  replace("// Reparty's own controls drive playback; YouTube's are hidden and a click shield covers the embed.",
+    '// Keep the native settings menu usable without replacing the player or its stream.');
+  replace('controls: viewing.supported ? 0 : 1, disablekb: viewing.supported ? 1 : 0, fs: 1',
+    'controls: 1, disablekb: viewing.supported ? 1 : 0, fs: viewing.supported ? 0 : 1');
   replace('onStateChange: onPlayerState,', `onApiChange: () => captions.sync(),
-      onPlaybackQualityChange: event => videoQuality.report(event.data),
+      onPlaybackQualityChange: event => {
+        if (playerVideo && playerVideo === room?.playback?.video_id && !wrongVideo()) videoQuality.report(event.data);
+      },
       onStateChange: onPlayerState,`);
   replace('function onPlayerState(event) {', `function onPlayerState(event) {
   if (event.data === 1 || event.data === 5) captions.sync();`);
