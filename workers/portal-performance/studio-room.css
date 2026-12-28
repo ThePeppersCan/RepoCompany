@@ -1,0 +1,21 @@
+/* The outer dialog belongs to the website and the Windows launcher alike. */
+#repo-reparty.rc-page, #repo-reparty::backdrop, #repo-reparty .repo-reparty-body{background:#090c0d;color:#f9f5e9}
+#repo-reparty.rc-page>.repo-reparty-bar.repo-section-bar{
+ background:linear-gradient(112deg,#101414,#151717 58%,#101414);
+ color:#f9f5e9;min-height:62px;height:62px;padding-inline:clamp(18px,5.4vw,104px);flex:none;
+ border-bottom:1px solid #ebd0a119;--wibs-accent:#edce94;--wibs-ink:#f9f5e9;
+}
+#repo-reparty .repo-section-nav>.repo-section-button,#repo-reparty .rc-brand{color:#f9f5e9;transition:color .16s ease,background .16s ease}
+#repo-reparty .rc-brand:hover,#repo-reparty .repo-section-nav>.repo-section-button:hover{color:#efd49b}
+#repo-reparty .repo-section-menu{background:#141718;color:#fcf5e9;border:1px solid #f9e4bf33}
+#repo-reparty .repo-section-menu button:hover{background:#f3d39b16}
+#repo-reparty .repo-reparty-body iframe{background:#090c0d;color-scheme:dark}
+@media(max-width:820px),(max-height:580px){
+ #repo-reparty.rc-page>.repo-reparty-bar.repo-section-bar{min-height:49px;height:49px;padding-inline:12px}
+ #repo-reparty .rc-brand .publisher-wordmark{display:none}
+ #repo-reparty.rc-page>.repo-reparty-bar .rc-brand{transform:scale(.82);transform-origin:center left}
+}
+@media(prefers-reduced-motion:no-preference){
+ #repo-reparty[open]:not(.repo-workspace-transition)>.repo-reparty-body{animation:studio-room-in .31s cubic-bezier(.18,.8,.3,1)}
+ @keyframes studio-room-in{from{opacity:.15;transform:translateY(6px)}to{opacity:1;transform:none}}
+}

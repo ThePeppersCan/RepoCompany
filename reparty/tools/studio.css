@@ -1,0 +1,231 @@
+/* Scoped to the enhanced player. The unmodified room remains usable if the script fails. */
+html.studio{
+ --ink:#f9f5e9!important;--muted:#bbbfbd!important;--panel:#161c1e!important;--bg:#090d0f!important;
+ --raised:#2c3335!important;--line:#ffffff24!important;--accent:#f3d49b!important;--on-accent:#161b1a!important;
+ --studio-pad:clamp(18px,5.4vw,104px);--studio-edge:clamp(22px,5.15vh,62px);
+ --studio-slide:230ms cubic-bezier(.25,.75,.28,1);--studio-list:clamp(302px,23vw,350px);--studio-chat:clamp(320px,24vw,364px);--studio-side:0px;--studio-size:clamp(42px,4vw,54px);
+ font:16px/1.35 "Segoe UI Variable","Segoe UI",sans-serif;color-scheme:dark!important;
+}
+.studio .app{position:relative;display:block;background:#080b0d}
+.studio .watch-layout{position:absolute;inset:0;display:block;padding:0}
+.studio .watch-layout>.ws-divider{display:none}
+.studio .watch-column{position:absolute;inset:0 var(--studio-side) 0 0;overflow:hidden;container-type:inline-size;transition:right var(--studio-slide)}
+.studio #television{position:relative;min-height:0;flex:1;border:none;border-radius:0;overflow:hidden;background:#060809}
+.studio #screen{min-height:0;background:#060809}
+.studio #television:before{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(to bottom,#010406b8,transparent 25% 53%,#040609b7 86%,#040507e8);transition:opacity .22s}
+.studio #television:has(#togglePlay[data-playing=true]):before{background:linear-gradient(to bottom,#010406ac,transparent 19% 70%,#05070ac9 96%)}
+.studio button:focus-visible,.studio a:focus-visible,.studio input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.studio .ws-room-bar{
+ position:absolute;z-index:7;top:max(var(--studio-edge),env(safe-area-inset-top));left:var(--studio-pad);right:calc(var(--studio-pad) + var(--studio-side));min-height:42px;
+ display:flex;align-items:center;gap:clamp(12px,1.65vw,32px);padding:0;flex-wrap:nowrap;border:0;background:transparent;
+ color:var(--ink);text-shadow:0 2px 10px #0005;transition:opacity .22s,transform .22s,right var(--studio-slide);
+}
+.studio .ws-room-bar button{color:inherit;font-size:15px;font-weight:500}
+.studio #roomBrand{gap:10px;font-size:clamp(22px,2vw,33px);letter-spacing:-.045em}
+.studio #roomBrand b{font-weight:650}.studio #roomBrand img{width:1.48em;height:1.48em}
+.studio #workspaceRooms{max-width:22vw;padding:0 0 0 1.45vw;line-height:1.3;border-left-color:#fff5;border-radius:0;font-size:16px}
+.studio #workspaceRooms strong{font-weight:500}.studio #workspaceRooms:hover{color:var(--accent);background:none}
+.studio :is(#workspaceInvite,#chatTab,#exitGuest){display:flex;align-items:center;justify-content:center;gap:9px;border-radius:12px;min-height:42px;padding:0 2px;background:transparent;border:0}
+.studio :is(#workspaceInvite,#chatTab,#exitGuest):hover,.studio #chatTab[aria-expanded=true]{background:transparent;color:var(--accent)}
+.studio #chatTab svg{width:24px;height:24px}
+.studio #workspaceInvite svg{display:none}
+.studio #roomRoster{position:relative;display:flex;justify-content:end;align-items:center;margin:0 0 0 auto;flex:0 1 248px;min-width:0;min-height:37px;gap:10px}
+.studio #roomRoster #participants{gap:0;min-width:0}
+.studio #roomRoster #participants .person{flex:none;width:37px;position:relative}
+.studio #roomRoster #participants .person:nth-child(-n+3){display:flex!important}
+.studio #roomRoster #participants .person:nth-child(n+4),.studio #roomRoster .person>div,.studio #roomRoster .online-dot,.studio #morePeople{display:none}
+.studio #roomRoster .person+.person{margin-left:-8px}
+.studio #roomRoster .avatar{width:37px;height:37px;box-shadow:0 0 0 2px #111917}
+.studio #studioWatchers{border:none;min-height:40px;padding:0}.studio #studioWatchers svg{display:none}
+.studio #studioWatchers:after{content:"";position:absolute;inset:0}
+.studio #studioWatchers:hover{color:var(--accent);background:none}
+.studio #unread:not([hidden]){color:var(--accent);font-size:12px;font-weight:600}
+.studio #rosterDialog #participants .person{flex-basis:auto}
+.studio #emptyScreen{background:radial-gradient(ellipse at 50% 40%,#273033,#0a0f10 75%);gap:13px}
+.studio #emptyScreen h1{font:400 clamp(32px,4vw,64px)/1.1 Georgia,serif;letter-spacing:-.045em}
+.studio #emptyScreen p{max-width:32em;margin:0;overflow-wrap:anywhere;color:var(--muted)}
+.studio #emptyScreen .primary,.studio #enablePlaybackButton{border-radius:32px;padding:12px 24px;font-weight:600}
+.studio #studioFeature{position:absolute;left:var(--studio-pad);right:var(--studio-pad);bottom:calc(2 * var(--studio-edge) + var(--studio-size) + 48px);z-index:5;display:flex;align-items:end;justify-content:space-between;gap:5%;pointer-events:none;text-shadow:0 2px 16px #0009}
+.studio #studioHeading{min-width:0}
+.studio #studioFeature small{display:block;font-size:clamp(11px,.9vw,14px);font-weight:650;letter-spacing:.19em;text-transform:uppercase;color:var(--accent)}
+.studio #studioFeature h1{font:400 clamp(44px,6.25cqw,112px)/1.05 Georgia,"Times New Roman",serif;margin:10px 0 15px -.035em;letter-spacing:-.043em;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.studio #studioFeature h1.long{font-size:clamp(30px,4.1cqw,63px)}
+.studio #studioHeading p{font-size:clamp(14px,1.15vw,19px);color:#f2eee7;overflow:hidden;text-overflow:ellipsis;white-space:pre;margin:0}
+.studio #studioPeek{display:flex;gap:14px;align-items:center;text-align:left;padding:10px 15px 10px 10px;background:#0b1015b3;border:1px solid #ffffff40;border-radius:15px;flex:none;max-width:41%;pointer-events:auto}
+.studio #studioPeek:hover{background:#101517ed;border-color:var(--accent)}
+.studio #studioPeek img{display:block;flex:none;width:clamp(92px,11cqw,176px);aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.studio #studioPeek span{display:grid;min-width:0;gap:5px}
+.studio #studioPeek small{font-size:10px}
+.studio #studioPeek b{font-size:clamp(15px,1.23vw,21px);font-weight:600;max-width:15vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.studio #studioPeek em{font-size:13px;color:#cbcbca;font-style:normal}
+.studio #studioPeek em:empty,.studio[data-studio-panel=playlist] #studioPeek,
+.studio #television:has(:is(#togglePlay[data-playing=true],#emptyScreen:not([hidden]),#enablePlayback:not([hidden]))) #studioFeature{display:none}
+/* Keep native buttons, including all provider-specific actions, in the transport. */
+.studio #television .playback-controls{
+ position:absolute;inset:auto var(--studio-pad) max(var(--studio-edge),env(safe-area-inset-bottom));z-index:6;
+ display:flex;align-items:center;gap:clamp(10px,1.6cqw,31px);padding:0;min-height:var(--studio-size);background:none;
+ color:var(--ink);transition:opacity .22s,transform .22s;
+}
+.studio #television .playback-controls button{display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;min-width:30px;height:44px;margin:0;gap:9px;padding:0;border:0;border-radius:24px;background:transparent;font-weight:550;color:var(--ink);font-size:15px}
+.studio #television .playback-controls button:hover,.studio #television .playback-controls button:is([aria-expanded=true],[aria-pressed=true]){color:var(--accent)}
+.studio #television .playback-controls button:disabled{opacity:.36}
+.studio #television .playback-controls svg{width:25px;height:25px;stroke-width:1.7}
+.studio #television .playback-controls #togglePlay{width:var(--studio-size);height:var(--studio-size);border-radius:50%;background:linear-gradient(#fff6df,#f0e1bb);color:#0b1011}
+.studio #television .playback-controls #togglePlay:hover{background:var(--accent)}
+.studio #togglePlay svg,.studio #nextVideo svg{fill:currentColor}
+.studio #television :is(#studioForward,#studioRewind) svg{width:30px;height:30px}
+.studio #television #videoTime{white-space:nowrap;font-variant-numeric:tabular-nums;font-size:14px;color:#ebeeea;margin-right:auto}
+.studio #television .volume{width:clamp(48px,7cqw,119px);margin-left:-5px}
+.studio #television .timeline{display:flex;position:absolute;left:0;right:0;bottom:calc(100% + 7px);height:32px}
+.studio #television input[type=range]{appearance:none;margin:0;background:none;cursor:pointer;height:32px;--bar:4px;--dot:14px;--tone:var(--accent);accent-color:var(--tone)}
+.studio #television input[type=range]:disabled{cursor:default;opacity:.55}
+.studio #television #volume{--tone:#fff;--bar:3px;--dot:11px}
+.studio #television input[type=range]::-webkit-slider-runnable-track{height:var(--bar);border-radius:5px;background:linear-gradient(90deg,var(--tone) 0 var(--studio-pct,0%),#ffffff59 var(--studio-pct,0%))}
+.studio #television input[type=range]::-webkit-slider-thumb{appearance:none;margin-top:calc((var(--bar) - var(--dot))/2);width:var(--dot);height:var(--dot);background:var(--tone);border-radius:50%}
+.studio #television input[type=range]::-moz-range-track{background:#ffffff59;border-radius:4px;height:var(--bar)}
+.studio #television input[type=range]::-moz-range-progress,.studio #television input[type=range]::-moz-range-thumb{background:var(--tone);border:none}
+.studio #television #theatreToggle{margin-left:2px;padding-left:17px;border-left:1px solid #fff4;border-radius:0;height:25px}
+.studio.studio-idle:not(.studio-provider,.studio-native-controls,.provider-fullscreen) :is(.ws-room-bar,#television .playback-controls),
+.studio.video-fullscreen #television.controls-asleep:before{opacity:0;pointer-events:none}
+.studio.studio-idle:not(.studio-provider,.studio-native-controls,.provider-fullscreen) .screen-shield{cursor:none}
+.studio #studioPlaylist,.studio #theatreToggle,.studio #fullscreen{order:1}
+.studio.studio-native-controls .ws-room-bar{display:none!important}
+.studio.studio-native-controls:not(.video-fullscreen) .watch-column{top:0}
+.studio.studio-idle:not(.studio-provider,.studio-native-controls,.provider-fullscreen) #television:before{opacity:0}
+.studio #studioShade{position:absolute;inset:0;z-index:8;background:#03040570}
+/* Playlist and chat share one right-hand column. No iframe is moved on toggle. */
+.studio :is(#playlistPanel,#chatPanel){
+ position:absolute;z-index:9;inset:0 0 0 auto;width:min(93vw,var(--studio-chat));height:auto;min-height:0;display:flex;flex-direction:column;
+ background:linear-gradient(150deg,#1b2224,#101416 72%);box-shadow:0 0 40px #0003;color:var(--ink);border:0;border-left:1px solid var(--line);border-radius:0;
+ padding:max(25px,env(safe-area-inset-top)) 22px max(22px,env(safe-area-inset-bottom));
+ transition:transform var(--studio-slide),opacity var(--studio-slide),display var(--studio-slide) allow-discrete;
+}
+.studio :is(#playlistPanel,#chatPanel)[hidden]{transform:translateX(100%);opacity:0;pointer-events:none}
+.studio #studioShade{transition:opacity var(--studio-slide),display var(--studio-slide) allow-discrete}
+.studio #studioShade[hidden]{opacity:0;pointer-events:none}
+@starting-style{
+ .studio :is(#playlistPanel,#chatPanel):not([hidden]){transform:translateX(100%);opacity:0}
+ .studio #studioShade:not([hidden]){opacity:0}
+}
+.studio #playlistPanel{width:var(--studio-list);padding-inline:18px}
+.studio #playlistHeading{font-size:23px}
+.studio #playlistPanel>header,.studio #chatPanel>header{display:flex;align-items:center;gap:8px;padding:0 0 20px;height:auto;min-height:56px;flex:none}
+.studio .playlist-mark,.studio #searchToggle span{display:none}
+.studio :is(#playlistHeading,#chatHeading){font-size:clamp(22px,1.83vw,30px);font-weight:590;letter-spacing:-.037em;margin:0 auto 0 0}
+.studio #queueCount{position:absolute;left:18px;top:calc(max(25px,env(safe-area-inset-top)) + 41px);padding:0;margin:0;border:0;color:var(--muted);font-size:13px}
+.studio #playlistPanel>header{padding-bottom:34px}
+.studio #playlistPanel header button,.studio #chatPanel header button{display:grid;place-items:center;width:36px;min-width:36px;height:36px;padding:0;border-radius:50%;color:var(--ink);border:1px solid var(--line)}
+.studio #playlistPanel header button svg,.studio #chatPanel header button svg{height:18px;width:18px}
+.studio #playlistPanel :is(.link-bar,.queue-search){position:static;align-items:center;padding:7px;flex:none;box-shadow:none;margin:0 0 10px;background:#ffffff06}
+.studio #playlistPanel :is(.link-bar,.queue-search) input{border:none;padding:8px;background:transparent}
+.studio #playlistPanel #queue{grid-template-columns:minmax(0,1fr);min-height:0;gap:5px;margin:0 -12px;padding:5px 2px 12px;scrollbar-width:thin;overscroll-behavior:contain}
+.studio #queue .queue-item{grid-template-columns:clamp(85px,6.65vw,98px) minmax(0,1fr) 32px;gap:10px;padding:9px 3px 9px 9px;min-height:0;border-radius:11px;border:1px solid transparent;background:none}
+.studio #queue .queue-item:is(:hover,:focus-within){background:#ffffff09}
+.studio #queue .is-playing{background:#f3d49b0e;border-color:#f3d49b38;box-shadow:none}
+.studio .track-cover{height:auto;aspect-ratio:16/9;border-radius:7px}
+.studio .studioDuration{position:absolute;right:4px;bottom:4px;font:550 11px/1.4 "Segoe UI",sans-serif;background:#06090cd9;color:white;border-radius:4px;padding:1px 5px;font-variant-numeric:tabular-nums}
+.studio .track-copy{gap:5px}
+.studio .track-meta{font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+.studio .is-playing .track-meta{color:var(--accent)}
+.studio .queue-title{font-size:15px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;font-weight:570;letter-spacing:-.01em;line-height:1.24}
+.studio .track-contributor{font-size:12px}.studio .track-options-button{width:32px;height:38px}
+.studio #queue .track-position,.studio #queue .track-status:before,.studio #queue .track-contributor:is(.is-playing *,.studio-next *){display:none}
+.studio #queue .track-contributor:before{content:"Added by "}
+.studio #queue .queue-item:has(.track-contributor):not(.is-playing,.studio-next,.is-unavailable) .track-meta{display:none}
+.studio #queue .track-copy{gap:4px}
+.studio #studioFoot{display:flex;align-items:center;gap:8px;flex:none;padding-top:16px;border-top:1px solid var(--line)}
+.studio #studioFoot button{display:flex;align-items:center;justify-content:center;width:33px;height:40px;padding:0;gap:8px;border-radius:30px;border:0;font-size:14px;color:var(--muted)}
+.studio #studioFoot #focusAdd{width:auto;padding:0 16px;margin-right:auto;background:#ffffff05;color:var(--ink);border:1px solid #fff3}
+.studio #studioFoot #focusAdd svg{width:16px}
+.studio #studioFoot button:is(:hover,[aria-pressed=true]){color:var(--accent)}
+.studio #resync :is(i,span){display:none}
+.studio #chatPanel #messages{min-height:0;flex:1;overflow:auto;scrollbar-width:thin}
+.studio #chatPanel strong{color:var(--accent)}
+.studio #chatPanel textarea{padding:5px;font-size:15px}
+.studio #chatPanel #sendMessage{padding:6px}
+.studio #chatPanel #chatForm{display:flex;align-items:center;background:#ffffff07}
+.studio .toast{z-index:14}
+/* External players own their own interactive surfaces. Reserve room for them. */
+.studio:is(.studio-provider,.studio-native-controls,.provider-fullscreen) #television:before,
+.studio:is(.studio-provider,.studio-native-controls,.provider-fullscreen) #studioFeature,
+.studio.studio-native-controls #television .playback-controls{display:none}
+.studio:not(.video-fullscreen):is(.studio-provider,.studio-native-controls,.provider-fullscreen) .ws-room-bar{top:8px}
+.studio:not(.video-fullscreen):is(.studio-provider,.provider-fullscreen) .watch-column{top:58px}
+.studio:not(.video-fullscreen):is(.studio-provider,.provider-fullscreen) #television .playback-controls{position:relative;inset:auto;margin:31px var(--studio-pad) 12px}
+.studio #sunoNotice{padding:6px 16px}
+.studio.video-fullscreen #television{position:fixed;inset:0;z-index:20}
+.studio.video-fullscreen #studioPlaylist,.studio.video-fullscreen #theatreToggle{display:none!important}
+@media(min-width:915px){
+ .studio[data-studio-panel=playlist]:not(.video-fullscreen){--studio-side:var(--studio-list)}
+ .studio[data-studio-panel=chat]:not(.video-fullscreen){--studio-side:var(--studio-chat)}
+ .studio #playlistPanel header #studioChat,.studio #chatPanel header #studioFromChat{display:none}
+}
+@container (max-width:980px){
+ .studio #television .volume,.studio #studioPlaylist span,.studio #studioPeek svg{display:none}
+ .studio #television .playback-controls{gap:14px}
+}
+@container (max-width:740px){
+ .studio #studioPeek,.studio #television :is(#studioRewind,#studioForward){display:none}
+ .studio #television .playback-controls{gap:8px}
+ .studio #television #videoTime{font-size:12px}
+}
+@container (max-width:545px){
+ .studio #television .playback-controls{gap:4px}
+ .studio #television .playback-controls button{min-width:28px;width:30px}
+ .studio #television .playback-controls svg{width:21px;height:21px}
+ .studio #television #theatreToggle{display:none}
+ .studio #studioFeature h1.long{font-size:clamp(25px,6.5cqw,36px);-webkit-line-clamp:3}
+}
+@media(max-width:1210px){
+ .studio[data-studio-panel]:not([data-studio-panel=""]) #roomBrand b{display:none}
+ .studio:not([data-studio-panel=""]) #workspaceRooms{max-width:16vw}
+ .studio:not([data-studio-panel=""]) #workspaceInvite span{display:none}
+ .studio:not([data-studio-panel=""]) #workspaceInvite svg{display:block}
+}
+@media(max-width:1030px){
+ .studio .ws-room-bar{gap:12px}
+ .studio #studioWatchers span,.studio #workspaceInvite span,.studio #chatTab>span:not(#unread){display:none}
+ .studio #studioWatchers svg,.studio #workspaceInvite svg{display:block}
+ .studio #workspaceInvite,.studio #chatTab{min-width:40px;padding:0 10px}
+ .studio #roomRoster{flex-basis:160px}
+}
+@media(max-width:914px){
+ .studio #playlistPanel{width:min(87vw,322px);min-width:min(93vw,296px);padding-inline:17px}
+ .studio #playlistPanel>header{gap:4px}
+ .studio #playlistPanel header button{width:33px;min-width:33px}
+ .studio #playlistHeading{font-size:21px}
+}
+@media(max-width:660px){
+ html.studio{--studio-pad:4.2vw;--studio-edge:20px}
+ .studio .ws-room-bar{gap:7px}
+ .studio #workspaceRooms,.studio .ws-room-bar button{font-size:13px}
+ .studio #workspaceRooms{max-width:29vw;padding-left:8px}
+ .studio #roomBrand b,.studio #roomRoster #participants{display:none}
+ .studio #roomRoster{order:0;flex-basis:33px}.studio #studioWatchers{min-width:30px}
+ .studio #workspaceInvite,.studio #chatTab,.studio #exitGuest{min-width:36px;min-height:37px;padding-inline:8px}
+ .studio #playlistPanel,.studio #chatPanel{padding-inline:16px}
+ .studio #queueCount{left:16px}
+ .studio #playlistPanel>header{gap:5px}
+ .studio #queue .queue-item{grid-template-columns:85px minmax(0,1fr) 32px;gap:9px}
+ .studio #playlistPanel header button{width:33px;min-width:33px;height:35px}
+ .studio #studioFoot #focusAdd{padding-inline:11px}
+ .studio #studioFoot{gap:4px}
+}
+@media(max-width:359px){
+ .studio #roomBrand{display:none}
+ .studio #television .playback-controls{gap:1px}
+ .studio #television #videoTime{font-size:10px}
+ .studio #playlistHeading{font-size:19px}
+ .studio #queue .queue-item{grid-template-columns:75px minmax(0,1fr) 29px}
+}
+@media(max-height:510px){
+ html.studio{--studio-edge:10px;--studio-size:39px}
+ .studio #studioFeature{bottom:99px}.studio #studioFeature h1{font-size:34px;margin-block:5px;-webkit-line-clamp:1}
+ .studio #studioHeading p,.studio #studioPeek,.studio .empty-screen img{display:none}
+ .studio #playlistPanel,.studio #chatPanel{padding-block:9px}
+ .studio #queueCount{top:48px}.studio #studioFoot{padding-top:8px}
+ .studio #emptyScreen h1{font-size:25px}
+}
+@media(prefers-reduced-motion:reduce){
+ .studio *,.studio *:before,.studio *:after{transition:none!important;animation:none!important}
+}

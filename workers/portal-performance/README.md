@@ -33,3 +33,20 @@ Remove-Item Env:\PORTAL_PROCESS_REPORT
 - The generated wrangler.json contains production routes. Use a separate staging configuration and test bindings. The generated Worker uses HOME and SHELF. Retain the full shelf directory and existing immutable asset URLs.
 - Check sign-in, guest navigation, opening a case, game load and exit, a shared room with actual media, voice, hidden playback and recovery. Compare whole process CPU, working set and GPU with identical media and window states.
 - Roll back by restoring the previous Worker version and previous player HTML. Retain both generations of hashed files for cached pages.
+
+## Studio collection and Reparty
+
+Build the two releases from the reviewed 0.1.42 portal and player directories. The builder checks the input hashes and keeps the existing routes, bindings and older versioned assets for open tabs. The Windows launcher uses the same hosted collection and embedded player.
+
+```powershell
+node workers/portal-performance/studio-build.cjs ../portal-optimized ../reparty-publish ../studio-rollout
+```
+
+Deploy the player first. Run the first check before deploying the portal and the second after both have been published. These commands compare the public responses with the output manifest and bundled assets.
+
+```powershell
+node tools/verify-studio.cjs ../studio-rollout player
+node tools/verify-studio.cjs ../studio-rollout
+```
+
+For playback QA, use a YouTube video with several formats. Select HD or press Q, use the native Settings → Quality menu, then select Done. Check that the same player stays mounted and that a second viewer's playback stays in sync. YouTube manages available formats and persistence. Test the playlist with mouse, keyboard and touch, including during fullscreen playback and with reduced motion enabled.
