@@ -5,32 +5,44 @@
   content:"";position:absolute;bottom:5px;width:18px;height:2px;border-radius:1px;background:currentColor
 }
 
-/* One unframed picture. YouTube draws the picture, Reparty owns the
-   transport unless the viewer explicitly opens the provider settings. */
+/* Keep one fixed video rectangle. Only the controls and their soft shadows
+   fade. Neither the header nor the transport contributes to player size. */
 html.studio.studio-youtube {
   --studio-dock:54px;--studio-head:54px;--studio-pad:clamp(12px,2.6vw,56px);
-  --studio-size:36px;--reveal:180ms cubic-bezier(.24,.64,.3,1);
+  --studio-size:36px;--studio-float:clamp(36px,5.3dvh,56px);
+  --transport-bottom:max(10px,calc(var(--studio-float) - 6px),env(safe-area-inset-bottom));
 }
-.studio.studio-youtube :is(.app,#television,#television #screen){background:#000}
 .studio.studio-youtube #television:before,
 .studio.studio-youtube #television :is(#screenShield,#studioFeature) {display:none!important}
 .studio.studio-youtube:not(.video-fullscreen) .app .ws-room-bar {
-  top:0;height:var(--studio-head);opacity:1;pointer-events:auto;visibility:visible;
+  top:max(var(--studio-float),env(safe-area-inset-top));height:var(--studio-head);opacity:1;pointer-events:auto;visibility:visible;
   background:transparent;text-shadow:0 1px 5px #000;
 }
 .studio.studio-youtube #roomBrand{font-size:clamp(21px,1.4vw,26px)}
-.studio.studio-youtube:not(.video-fullscreen) .watch-column{top:var(--studio-head);transition:top var(--reveal),right var(--studio-slide)}
+.studio.studio-youtube .watch-column{top:0;bottom:0}
 .studio.studio-youtube #television #screen {
-  position:absolute;inset:0 0 var(--studio-dock);width:100%;height:auto;max-width:none;
+  position:absolute;inset:0;width:100%;height:100%;max-width:none;
   padding:0;border:0;min-height:0;border-radius:0;box-shadow:none;
-  transition:bottom var(--reveal);
 }
 .studio.studio-youtube #television #youtubePlayer {pointer-events:auto}
 .studio.studio-youtube #television .playback-controls {
-  position:absolute;inset:auto 0 0;margin:0;padding:0 var(--studio-pad);height:var(--studio-dock);
+  position:absolute;inset:auto 0 var(--transport-bottom);margin:0;padding:0 var(--studio-pad);height:var(--studio-dock);
   gap:clamp(4px,1.45cqw,26px);opacity:1;pointer-events:auto;transform:none;
-  border:0;background:transparent;
+  border:0;background:transparent;text-shadow:0 1px 5px #000;
 }
+.studio.studio-youtube .ws-room-bar:before,.studio.studio-youtube #television .playback-controls:before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  background:linear-gradient(var(--fade-direction),#03060980,#03060965 48%,transparent);
+}
+.studio.studio-youtube .ws-room-bar:before{
+  --fade-direction:to bottom;
+  inset:calc(-1 * max(var(--studio-float),env(safe-area-inset-top))) calc(-1 * var(--studio-pad)) -56px;
+}
+.studio.studio-youtube #television .playback-controls:before{
+  --fade-direction:to top;
+  inset:-56px 0 calc(-1 * var(--transport-bottom));
+}
+.studio.studio-youtube :is(.ws-room-bar,.playback-controls) :is(svg,input[type=range]){filter:drop-shadow(0 1px 2px #0009)}
 .studio.studio-youtube #television .timeline{
   position:static;flex:1;min-width:32px;display:flex;align-items:center;height:32px
 }
@@ -47,18 +59,17 @@ html.studio.studio-youtube {
 .studio.studio-youtube #television .playback-controls svg{width:22px;height:22px}
 .studio.studio-youtube #television :is(#studioRewind,#studioForward) svg{width:24px;height:24px}
 
-/* While watching, give the space back to the picture. Leave a narrow
-   mouse target at the window edges so the parent can always wake up,
-   even though the video frame receives its own pointer events. */
+/* The cross-origin player receives its own pointer events. Keep the two
+   rows discoverable by touchpad, mouse and keyboard even at zero opacity. */
 @media(hover:hover) and (pointer:fine){
-  html.studio.studio-youtube.studio-idle:not(.video-fullscreen) .watch-column{top:6px}
   html.studio.studio-youtube.studio-idle:not(.video-fullscreen) .app .ws-room-bar,
   html.studio.studio-youtube.studio-idle:not(.video-fullscreen) #television .playback-controls,
   html.studio.studio-youtube.video-fullscreen #television.controls-asleep .playback-controls{
-    opacity:0;pointer-events:none;
+    opacity:0;pointer-events:auto;
   }
-  html.studio.studio-youtube.studio-idle:not(.video-fullscreen) #television #screen,
-  html.studio.studio-youtube.video-fullscreen #television.controls-asleep #screen{bottom:6px}
+  html.studio.studio-youtube.studio-idle:not(.video-fullscreen) .ws-room-bar:before,
+  html.studio.studio-youtube.studio-idle:not(.video-fullscreen) #television .playback-controls:before,
+  html.studio.studio-youtube.video-fullscreen #television.controls-asleep .playback-controls:before{pointer-events:auto}
 }
 .studio.studio-youtube.video-fullscreen #studioQuality{display:none}
 @media(min-width:546px){
@@ -70,10 +81,14 @@ html.studio.studio-youtube {
   border:1px solid #ffffff40;border-radius:6px;
 }
 .studio.studio-youtube #television #studioQuality:hover {border-color:var(--accent)}
+/* Swap out the room controls in native settings. Keep the provider gear
+   and bottom timeline accessible without a second transport or resize. */
+.studio.studio-youtube:has(#studioQualityOptions:not([hidden])) .app .ws-room-bar{display:none}
 .studio #television #studioQualityOptions:not([hidden]){
-  position:absolute;bottom:0;left:0;right:0;height:var(--studio-dock);
-  z-index:8;display:flex;align-items:center;justify-content:flex-end;
-  gap:clamp(8px,1.5vw,20px);padding:0 var(--studio-pad);
+  position:absolute;top:max(54px,env(safe-area-inset-top));left:var(--studio-pad);right:auto;bottom:auto;
+  max-width:calc(100% - 2 * var(--studio-pad));border-radius:14px;background:#101820a6;backdrop-filter:blur(12px);
+  z-index:8;display:flex;align-items:center;
+  gap:clamp(8px,1.5vw,20px);padding:8px 12px;
   font-size:14px;line-height:1.25;text-shadow:0 1px 5px #0009;
 }
 .studio #studioQualityOptions output{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
@@ -97,7 +112,7 @@ html.studio.studio-youtube {
   .studio.studio-youtube #television .timeline{min-width:22px}
 }
 @media(max-height:510px){
-  html.studio.studio-youtube{--studio-head:48px;--studio-dock:48px;--studio-size:32px}
+  html.studio.studio-youtube{--studio-head:48px;--studio-dock:48px;--studio-size:32px;--studio-float:10px}
 }
 @media(max-height:295px){
   html.studio.studio-youtube{--studio-head:0px}

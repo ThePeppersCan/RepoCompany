@@ -109,6 +109,23 @@ async function test(browser) {
   const menu = room.locator('#studioQualityOptions');
   const player = room.locator('#screen > iframe#youtubePlayer');
   const transport = room.locator('#television .playback-controls');
+  const header = room.locator('.ws-room-bar');
+  async function checkOverlay(width, height) {
+    const area = {x:0,y:0,width,height};
+    assert.deepEqual(await player.boundingBox(),area,'Controls must not reserve space above or below the picture');
+    for (const row of [header, transport]) {
+      const rect = await row.boundingBox();
+      assert(rect && rect.y >= 0 && rect.y + rect.height <= height + 1);
+      assert.equal(await row.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+    }
+    return area;
+  }
+  async function checkQualityHelp(area) {
+    const box = await menu.boundingBox();
+    assert(await header.isHidden());
+    assert(box.y + box.height <= area.height - 48,'Help overlaps native transport');
+    assert.deepEqual(await player.boundingBox(),area,'Settings changed the picture dimensions');
+  }
   const native = room.frameLocator('#youtubePlayer');
   const settings = native.getByRole('button', {name:'Playback Settings'});
   await room.waitForFunction(() => window.provider?.captions === false);
@@ -156,7 +173,24 @@ async function test(browser) {
 
   await checkMode(false);
   assert.equal(await quality.textContent(), '720p');
-  const before = await player.boundingBox();
+  const before = await checkOverlay(1280,720);
+  // Simulate the room going idle and bring each row back from the edge.
+  // Capture intermediate size changes as well as the final rectangle.
+  await player.evaluate(el=>{
+    const observer = new ResizeObserver(rows=>testRoom.sizes.push(rows[0].contentRect.height));
+    testRoom.sizes = [];
+    observer.observe(el);
+  });
+  for (const y of [2,718]) {
+    await page.mouse.move(640,360);
+    await room.evaluate(()=>document.documentElement.classList.add('studio-idle'));
+    await room.waitForFunction(()=>getComputedStyle(document.querySelector('.playback-controls')).opacity==='0');
+    assert.deepEqual(await player.boundingBox(),before);
+    await page.mouse.move(640,y);
+    await room.waitForFunction(()=>getComputedStyle(document.querySelector('.playback-controls')).opacity==='1');
+    await checkOverlay(1280,720);
+  }
+  assert.deepEqual(await room.evaluate(()=>[...new Set(testRoom.sizes)]),[720]);
   await quality.click();
   await checkMode(true);
   assert.equal(await original.evaluate(frame => frame.isConnected), false);
@@ -164,7 +198,7 @@ async function test(browser) {
   const frame = await player.elementHandle();
   assert.match(await menu.innerText(), /Settings.*Quality/);
   assert.match(await menu.innerText(), /on this device/);
-  assert((await menu.boundingBox()).y >= before.y + before.height - 1);
+  await checkQualityHelp(before);
   await settings.click();
   for (const label of ['360p','1080p']) {
     await native.getByRole('button', {name:label}).click();
@@ -223,12 +257,13 @@ async function test(browser) {
       const r = button.getBoundingClientRect();
       return button.contains(document.elementFromPoint(r.x + r.width / 2, r.top + 1));
     }), 'The seek bar must not intercept Fullscreen at ' + width);
-    const area = await bounds(player);
+    const area = await checkOverlay(width,height);
     assert(area.width >= 200 && area.height >= 200);
     await quality.click();
     await checkMode(true);
     await bounds(settings);
-    assert((await bounds(menu)).y >= area.y + area.height - 1);
+    await bounds(menu);
+    await checkQualityHelp(area);
     assert(await menu.evaluate(tip => tip.scrollHeight <= tip.clientHeight && tip.scrollWidth <= tip.clientWidth));
     assert.deepEqual(await player.boundingBox(), area);
     await menu.locator('button').click();
