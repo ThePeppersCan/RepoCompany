@@ -394,8 +394,9 @@ function handlePortalRequest(details, callback) {
   }
   callback({ cancel: quitting });
 }
-async function navigate(destination) {
+async function navigate(destination, fromShell = false) {
   if (!['library', 'home', 'account', 'achievements'].includes(destination)) throw new Error('Choose a valid launcher page.');
+  if (fromShell && (currentGame()?.loading || currentGame()?.__closing)) throw new Error('Wait for your game to finish opening or closing.');
   const contents = activePortal();
   if (!contents || !windowContents(mainWindow)) throw new Error('The launcher is closing.');
   // Home/account navigation keeps the running game behind a full-width portal.
@@ -405,6 +406,10 @@ async function navigate(destination) {
   view = destination; portalError = ''; setPortalVisible(true); bounds(); broadcast();
   const hash = { library: '#account/profile', home: '#collection', account: '#account/profile', achievements: '#account/achievements' }[destination];
   if (!portalReady) await loadPortal(hash);
+  else if (fromShell && (destination === 'home' || destination === 'account')) {
+    if (!hiddenTest) contents.focus();
+    contents.send('launcher:portal-section', destination);
+  }
   else await contents.executeJavaScript(`location.hash=${JSON.stringify(hash)};`).catch(() => loadPortal(hash));
   if (destination === 'library' && contents === activePortal()) contents.send('launcher:portal-library');
 }
@@ -590,7 +595,7 @@ async function openReparty() {
   const contents=activePortal();if(!contents||!windowContents(mainWindow))throw Error('The launcher is closing.');
   portalNavigation=false;messageOverlay=true;const game=currentGame();if(gameContents(game)){game.view.setVisible(true);mainWindow.contentView.addChildView(portal);}
   setPortalVisible(portalReady);bounds();broadcast();if(!portalReady)await loadPortal();if(contents!==activePortal())return;if(!hiddenTest)contents.focus();
-  await contents.executeJavaScript("(()=>{if(!window.repoReparty?.open)throw Error('Reparty is still connecting. Refresh the client and try again.');window.repoReparty.open();})()");
+  await contents.executeJavaScript("(()=>{if(!window.repoReparty?.open)throw Error('Reparty is still connecting. Refresh the client and try again.');window.repoReparty.open();window.accountMenu?.close({route:false});})()");
 }
 async function openWibsworth() { return openMessages('', true); }
 async function openMessages(username = '', wibsworth = false) {
@@ -606,8 +611,8 @@ async function openMessages(username = '', wibsworth = false) {
   if (!portalReady) await loadPortal();
   if (contents !== activePortal()) return;
   if (!hiddenTest) contents.focus();
-  if(wibsworth){await contents.executeJavaScript("(()=>{if(!window.repoWibsworth?.open)throw Error('Wibsworth is still connecting. Refresh the client and try again.');window.repoWibsworth.open();})()");return;}
-  await contents.executeJavaScript(`(async()=>{const deadline=Date.now()+5000;while(!window.repoMessaging?.open&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));if(!window.repoMessaging?.open)throw Error('Messages are still connecting. Please try again.');await window.repoMessaging.open(${JSON.stringify(username)});})()`);
+  if(wibsworth){await contents.executeJavaScript("(()=>{if(!window.repoWibsworth?.open)throw Error('Wibsworth is still connecting. Refresh the client and try again.');window.repoWibsworth.open();window.accountMenu?.close({route:false});})()");return;}
+  await contents.executeJavaScript(`(async()=>{const deadline=Date.now()+5000;while(!window.repoMessaging?.open&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));if(!window.repoMessaging?.open)throw Error('Messages are still connecting. Please try again.');await window.repoMessaging.open(${JSON.stringify(username)});window.accountMenu?.close({route:false});})()`);
 }
 async function gameCommand(event, action, value) {
   if (quitting || !windowContents(mainWindow)) throw new Error('The launcher is closing.');
@@ -753,7 +758,7 @@ async function play(id, fromSettings = false) {
 }
 async function command(event, action, value) {
   if (!trustedShell(event)) throw new Error('This action belongs to the launcher.');
-  return executeCommand(action, value);
+  return executeCommand(action, value, true);
 }
 async function portalCommand(event, action, value) {
   const contents = activePortal();
@@ -763,7 +768,7 @@ async function portalCommand(event, action, value) {
   if (!['state', 'install', 'update', 'uninstall', 'cancel', 'play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'account-changed', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
   return executeCommand(action, value);
 }
-async function executeCommand(action, value) {
+async function executeCommand(action, value, fromShell = false) {
   if (['navigate', 'messages', 'reparty', 'wibsworth', 'media-control', 'install', 'update', 'uninstall', 'automatic-game-updates', 'discord-presence', 'activity-add', 'activity-remove'].includes(action)) await account.requireOnline();
   if (!['state', 'window', 'launcher-update', 'launcher-reconnect', 'social-state', 'media-state', 'web-demo-closed'].includes(action)) requireCurrentLauncher();
   switch (action) {
@@ -787,7 +792,7 @@ async function executeCommand(action, value) {
       return state();
     }
     case 'sign-in': return signIn(value);
-    case 'navigate': await navigate(value); return state();
+    case 'navigate': await navigate(value, fromShell); return state();
     case 'exit-game': await exitCurrentGame(); return state();
     case 'messages': await openMessages(); return state();
     case 'reparty': await openReparty(); return state();
