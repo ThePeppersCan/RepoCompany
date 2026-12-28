@@ -13,8 +13,41 @@ const root=path.resolve(__dirname,'..');
  await assert.rejects(shell.evaluate(()=>repoLauncher.mediaControl('execute','not allowed')),/Invalid audio control/);
  await shell.getByRole('button',{name:'Reparty · Forest radio',exact:true}).click();await portal.waitForFunction(()=>__media.reparty.open);const state=await shell.evaluate(()=>repoLauncher.getState());assert.equal(state.media.reparty.open,true);assert.equal(state.media.voice.active,true);assert.equal(state.media.reparty.title,'Forest radio');
  await portal.evaluate(()=>dispatchEvent(new Event('repo-collection-open')));await shell.waitForFunction(async()=>(await repoLauncher.getState()).view==='home');await portal.waitForFunction(()=>location.hash==='#collection');assert.equal((await shell.evaluate(()=>repoLauncher.getState())).media.reparty.active,true);
+ await portal.evaluate(()=>{
+   window.__sections=[];
+   window.__controls=[];
+   window.repoReparty.close=()=>{__media.reparty.open=false;dispatchEvent(new CustomEvent('repo-media-state',{detail:__media}));};
+   window.repoMessaging={close() {window.__inbox=false;}};
+   window.accountMenu={
+     open({tab}){window.__profile=true;__sections.push(tab);location.hash='#account/'+tab;},
+     close(){window.__profile=false;}
+   };
+   window.repoCollection={open(){
+     repoReparty.close();accountMenu.close();__sections.push('home');location.hash='#collection';
+     dispatchEvent(new Event('repo-collection-open'));
+   }};
+   window.__inbox=true;
+ });
+ assert.equal(await portal.evaluate(()=>document.documentElement.dataset.repoTitlebarNavigation),'true');
+ const titleButton=name=>shell.locator('.titlebar').getByRole('button',{name,exact:true});
+ await titleButton('Open profile').click();
+ await portal.waitForFunction(()=>window.__profile&&!window.__inbox&&!__media.reparty.open&&location.hash==='#account/profile',null,{timeout:5000});
+ assert.equal((await shell.evaluate(()=>repoLauncher.getState())).view,'account');
+ await titleButton('Reparty · Forest radio').click();
+ await portal.waitForFunction(()=>!window.__profile&&__media.reparty.open);
+ await titleButton('Open collection').click();
+ await portal.waitForFunction(()=>!__media.reparty.open&&location.hash==='#collection');
+ await titleButton('Open collection').click();
+ await portal.waitForFunction(()=>__sections.length===3);
+ assert.deepEqual(await portal.evaluate(()=>__sections),['profile','home','home']);
+ assert.deepEqual(await portal.evaluate(()=>__controls),[]);
+ const background=await shell.evaluate(()=>repoLauncher.getState());
+ assert.equal(background.view,'home');
+ assert.equal(background.media.reparty.active,true);
+ assert.equal(background.media.reparty.suno.playing,true);
+ assert.equal(background.media.voice.active,true);
  await shell.setViewportSize({width:1050,height:700});assert.equal(await shell.locator('.titlebar').evaluate(e=>e.scrollWidth>e.clientWidth),false);
- const screenshot=await app.evaluate(async({webContents})=>{const wc=webContents.getAllWebContents().find(w=>w.getURL()==='repo-launcher://app/index.html');return wc?(await wc.capturePage()).toPNG().toString('base64'):null;});if(screenshot)await fs.writeFile(path.resolve(root,'../../../outputs/reparty-launcher-controls.png'),Buffer.from(screenshot,'base64'));
+ const screenshot=await app.evaluate(async({webContents})=>{const wc=webContents.getAllWebContents().find(w=>w.getURL()==='repo-launcher://app/index.html');return wc?(await wc.capturePage()).toPNG().toString('base64'):null;});if(screenshot)await fs.writeFile(path.resolve(root,'qa/reparty-launcher-controls.png'),Buffer.from(screenshot,'base64'));
  await portal.locator('#sign-out').evaluate(n=>n.click());await shell.evaluate(()=>repoLauncher.refresh());await shell.locator('.companion-toolbar').waitFor({state:'hidden'});console.log('PASS: native isolated IPC, titlebar personal playback and Wibs controls, volume, rejection of unknown commands, open Reparty, compact layout and sign-out.');
  }finally{await app.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

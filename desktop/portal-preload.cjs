@@ -1,7 +1,7 @@
 'use strict';
 // This isolated-world preload adds desktop controls to the existing website.
 // The website never receives a native bridge or access to ipcRenderer.
-const { ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
 if (process.isMainFrame) {
   const allowed = ['https://repocompany.uk','https://www.repocompany.uk'];
@@ -56,6 +56,7 @@ function initialize() {
     document.documentElement.dataset.repoRunners = 'true';
     document.documentElement.dataset.repoNativeMessageSound = 'true';
     document.documentElement.dataset.repoSunoPlayback = 'true';
+    document.documentElement.dataset.repoTitlebarNavigation = 'true';
     publishPortalVisibility(portalVisible); return true;
   }
   if (!markLauncherDocument()) {
@@ -405,7 +406,32 @@ function initialize() {
   });
   addEventListener('repo-activity-refresh',()=>{void request('activity-refresh');});
   addEventListener('online',()=>{void invoke('launcher-reconnect').catch(()=>{});});
-  addEventListener('repo-collection-open',()=>{libraryRequested=false;setLibrary(false);void invoke('navigate','home').catch(error=>toast(error.message));});
+  let openingSection = false;
+  addEventListener('repo-collection-open',()=>{
+    if (openingSection) return;
+    libraryRequested=false;setLibrary(false);void invoke('navigate','home').catch(error=>toast(error.message));
+  });
+  ipcRenderer.on('launcher:portal-section', (_event, section) => {
+    if (section !== 'home' && section !== 'account') return;
+    libraryRequested = false;
+    setLibrary(false);
+    // Reuse the live portal. Its collection event is synchronous and the shell
+    // has already updated the game overlay and navigation for this click.
+    openingSection = true;
+    try {
+      contextBridge.executeInMainWorld({ args: [section], func: destination => {
+        if (destination === 'home') {
+          if (window.repoCollection?.open) window.repoCollection.open();
+          else location.hash = '#collection';
+        } else {
+          window.repoMessaging?.close();
+          window.repoReparty?.close();
+          if (window.accountMenu?.open) window.accountMenu.open({tab:'profile'});
+          else location.hash = '#account/profile';
+        }
+      }});
+    } finally { openingSection = false; }
+  });
   // Social content is bounded, untrusted display data. No credentials or media cross this bridge.
   addEventListener('repo-message-notification',event=>{const d=event.detail;if(!d||typeof d!=='object')return;void invoke('message-notification',{id:d.id,username:d.username,channel:typeof d.channel==='string'?d.channel:'',name:typeof d.name==='string'?d.name.slice(0,32):'',text:typeof d.text==='string'?d.text.slice(0,160):'',volume:d.volume}).catch(()=>{});});
   addEventListener('repo-message-sound',event=>{const d=event.detail;if(d&&typeof d.key==='string'&&Number.isFinite(d.volume))void invoke('notification-sound',{key:d.key,volume:d.volume}).catch(()=>{});});
