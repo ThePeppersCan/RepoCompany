@@ -10,9 +10,9 @@
  function label(b,text){if(b.title!==text){b.title=text;b.setAttribute('aria-label',text);}}
  function report(error){const n=document.querySelector('#shell-notice');n.hidden=false;n.textContent=String(error?.message||'Audio controls are temporarily unavailable.');}
  function button(text,action,glyph){const b=document.createElement('button');b.className='toolbar-button icon-button';b.type='button';label(b,text);if(glyph)icon(b,glyph);b.onclick=()=>Promise.resolve(action()).catch(report);dock.append(b);return b;}
- icons.collection='<rect x="3" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><path d="m17 5 3-1 3 15-3 1Z"/>';
+ icons.home='<path d="M3 10.25 12 3l9 7.25V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>';
  icons.profile='<circle cx="12" cy="7" r="4"/><path d="M3 22v-3a9 9 0 0 1 18 0v3H3Z"/>';
- const collection=button('Open collection',()=>bridge.navigate('home'),'collection');
+ const home=button('Home · Collection',()=>bridge.navigate('home'),'home');
  const profile=button('Open profile',()=>bridge.navigate('account'),'profile');
  const ai=button('Open Wibsworth',()=>bridge.openWibsworth());ai.innerHTML='<img src="assets/wibsworth-icon.svg" alt="">';
  const rp=button('Open Reparty',()=>bridge.openReparty());rp.innerHTML='<img src="assets/reparty-tv.svg" alt="">';
@@ -23,7 +23,7 @@
  const divider=document.createElement('span');divider.className='toolbar-divider';dock.append(divider);
  const wibs=button('Open Wibs',()=>bridge.openMessages());wibs.innerHTML='<img src="assets/wibs-icon.svg" alt="">';const unread=document.createElement('span');unread.className='companion-unread';unread.setAttribute('aria-hidden','true');unread.hidden=true;wibs.append(unread);
  const mic=button('Mute microphone',()=>bridge.mediaControl('wibs-mute'),'mic'),deafen=button('Deafen Wibs',()=>bridge.mediaControl('wibs-deafen'),'headphones'),leave=button('Leave Wibs call',()=>bridge.mediaControl('wibs-leave'),'leave');
- dock.replaceChildren(collection,ai,wibs,mic,deafen,leave,divider,rp,play,next,mute,volume,leaveRoom,profile);
+ dock.replaceChildren(home,ai,wibs,mic,deafen,leave,divider,rp,play,next,mute,volume,leaveRoom,profile);
  let lastControls;
  function render(s){
   const hidden=s.account?.status!=='online'||s.requiredUpdate?.locked===true||!s.portalReady;
@@ -36,7 +36,7 @@
     v.active,v.canMute,v.canDeafen,v.muted,v.deafened];
   if(lastControls && controls.every((value,i)=>lastControls[i]===value))return;
   lastControls=controls;
-  collection.disabled=profile.disabled=gameBusy;
+  home.disabled=profile.disabled=gameBusy;
   unread.hidden=!count;
   unread.textContent=count>99?'99+':String(count||'');
   label(wibs,count?'Wibs · '+count+' unread':'Open Wibs');
