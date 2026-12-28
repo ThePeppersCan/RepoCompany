@@ -2,8 +2,8 @@
 // Preserve the reviewed 0.1.42 and Studio assets for open sessions. This
 // release also handles the phone entry and authenticated Craftydd playtime.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
-const [portalDir,playerDir,previous,destination,refresh,scenic,quality,ambient] = process.argv.slice(2).map(p=>path.resolve(p));
-if (!destination || [portalDir,playerDir,previous,refresh,scenic,quality,ambient].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release] [quality release] [ambient release]');
+const [portalDir,playerDir,previous,destination,refresh,scenic,quality,ambient,clean] = process.argv.slice(2).map(p=>path.resolve(p));
+if (!destination || [portalDir,playerDir,previous,refresh,scenic,quality,ambient,clean].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release] [quality release] [ambient release] [clean release]');
 const roomSrc=path.resolve(__dirname,'../../reparty/tools');
 const read=file=>fs.readFileSync(file,'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -48,6 +48,7 @@ if(refresh){
 if(scenic)retain('player/room-worker.mjs','lowPowerAssets','a05109bd5cd8c386a1d030bdf15540fabf9ce15f1f8b3cd9305c49af355afe33',scripts,scenic);
 if(quality)retain('player/room-worker.mjs','lowPowerAssets','a191b0417ce2f4561582f02bfb23d38e6e21f67dfc179c290cbb1f2351a00cbf',scripts,quality);
 if(ambient)retain('player/room-worker.mjs','lowPowerAssets','ded4b7f446d7e64827925328ceac273055986bd23ad64e4be2da121160cc5f20',scripts,ambient);
+if(clean)retain('player/room-worker.mjs','lowPowerAssets','492bde3b7f50976609a14ff6008f7cc00bf669ee89dca0d12592b2dc6f063e37',scripts,clean);
 const report={portal:{},reparty:{}};
 function asset(side,file,contents) {
  const digest=hash(contents);

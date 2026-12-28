@@ -11,6 +11,9 @@
  const icons={
   back:'M20 12H4m7-7-7 7 7 7',close:'M5 5l14 14M5 19 19 5', chat:'M21 11a9 8.6 0 0 1-12.3 8L3 21l1.7-5A9 8.5 0 1 1 21 11Z M8 11h.2m3.4 0h.2m3.4 0h.2',
   playlist:'M3 5h18M3 11h10M3 17h8M16 12v9l6-4.5z', next:'m9 5 7 7-7 7',
+  send:'M12 20V4m-7 7 7-7 7 7',
+  link:'M10 13.5a4.5 4.5 0 0 0 6.5 0l3.3-3.3a4.5 4.5 0 0 0-6.4-6.4l-1.9 1.9m2.5 4.8a4.5 4.5 0 0 0-6.5 0l-3.3 3.3a4.5 4.5 0 0 0 6.4 6.4l1.9-1.9',
+  check:'m4 12 5 5L20 6',
   less:'M3 9a9 9 0 1 1 .7 8M3 4v5h5',plus:'M21 9a9 9 0 1 0-.7 8M21 4v5h-5',
   share:'M12 3v12m-5-7 5-5 5 5M4 13v7h16v-7',sync:'M20 11a8 8 0 0 0-14-4L3 10m0-5v5h5M4 13a8 8 0 0 0 14 4l3-3m0 5v-5h-5',
   people:'M3 20v-2a6 6 0 0 1 12 0v2M9 4a3 3 0 1 0 0 6 3 3 0 1 0 0-6M16 5a3 3 0 0 1 0 5m1 3q4 1 4 6'
@@ -66,6 +69,24 @@
  $('chatTab').insertAdjacentHTML('afterbegin',icon('chat')+'<span>Chat</span>');
  $('chatTab').setAttribute('aria-label','Room chat');
  $('closeChat').innerHTML=icon('close');
+ const playlistLabel=$('playlistHeading');
+ playlistLabel.setAttribute('aria-label',playlistLabel.textContent);
+ playlistLabel.innerHTML=icon('playlist')+'Playlist';
+ $('chatHeading').insertAdjacentHTML('afterbegin',icon('chat'));
+ const send=$('sendMessage');
+ send.setAttribute('aria-label','Send message');send.title='Send message (Enter)';
+ send.innerHTML=icon('send');
+
+ // Keep the latest message above the phone keyboard without pulling readers
+ // away from older messages when the viewport or composer changes height.
+ const messages=$('messages');
+ let atEnd=true;
+ on(messages,'scroll',()=>{
+  if(!chat.hidden)atEnd=messages.scrollHeight-messages.scrollTop-messages.clientHeight<24;
+ });
+ new ResizeObserver(()=>{
+  if(atEnd&&!chat.hidden)messages.scrollTop=messages.scrollHeight;
+ }).observe(messages);
  const open=button('studioPlaylist','playlist','Room playlist (P)',()=>showQueue(playlist.hidden));
  open.insertAdjacentHTML('beforeend','<span>Playlist</span>');open.setAttribute('aria-controls','playlistPanel');
  $('theatreToggle').before(open);
@@ -78,8 +99,18 @@
  const foot=document.createElement('div');foot.id='studioFoot';
  $('resync').insertAdjacentHTML('afterbegin',icon('sync'));
  $('resync').setAttribute('aria-label','Catch up with the room');
- foot.append($('focusAdd'),$('resync'),$('shuffleMode'),$('repeatMode'));
- playlist.append(foot);
+ const add=$('focusAdd'),url=$('videoUrl'),linkForm=$('addVideo');
+ add.innerHTML=icon('link')+'Add link';
+ url.placeholder='Paste a link';
+ url.inputMode='url';url.spellcheck=false;url.autocapitalize='off';
+ url.setAttribute('aria-label','YouTube, Suno or VDO.Ninja link');
+ for(const [id,name,label] of [['addButton','check','Add to playlist'],['cancelAdd','close','Cancel']]){
+  const control=$(id);
+  control.innerHTML=icon(name);control.title=label;control.setAttribute('aria-label',label);
+ }
+ linkForm.prepend($('cancelAdd'));
+ foot.append(add,$('resync'),$('shuffleMode'),$('repeatMode'));
+ playlist.append(foot,linkForm);
  const shade=document.createElement('div');shade.id='studioShade';bar.after(shade);
  shade.onclick=()=>playlist.hidden?$('closeChat').click():showQueue(false,true);
  function panels(){
@@ -194,6 +225,10 @@
   if(signature===marker)return;
   signature=marker;
   media=pb?.video_id||'';
+  // The desktop drawer sits beside the player. Give its glass the colours
+  // of the current cover without copying frames or blurring the picture.
+  const scene=posterURL(media);
+  for(const panel of [playlist,chat])panel.style.setProperty('--scene',scene===fallbackImage?'none':'url("'+scene+'")');
   const externalPlayer=media.startsWith('vdo:')||media.startsWith('suno:');
   root.classList.toggle('studio-provider',externalPlayer);
   feature.hidden=!current||externalPlayer;

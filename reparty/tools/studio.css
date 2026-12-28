@@ -3,7 +3,7 @@ html.studio{
  --ink:#f9f5e9!important;--muted:#bbbfbd!important;--panel:#161c1e!important;--bg:#090d0f!important;
  --raised:#2c3335!important;--line:#ffffff24!important;--accent:#f3d49b!important;--on-accent:#161b1a!important;
  --studio-pad:clamp(18px,5.4vw,104px);--studio-edge:clamp(22px,5.15vh,62px);
- --studio-slide:230ms cubic-bezier(.25,.75,.28,1);--studio-list:clamp(302px,23vw,350px);--studio-chat:clamp(320px,24vw,364px);--studio-side:0px;--studio-size:clamp(42px,4vw,54px);
+ --drawer-in:260ms cubic-bezier(.2,.72,.22,1);--studio-slide:var(--drawer-in);--studio-list:clamp(302px,23vw,350px);--studio-chat:clamp(320px,24vw,364px);--studio-side:0px;--studio-size:clamp(42px,4vw,54px);
  font:16px/1.35 "Segoe UI Variable","Segoe UI",sans-serif;color-scheme:dark!important;
 }
 .studio .app{position:relative;display:block;background:#080b0d}
@@ -93,58 +93,121 @@ html.studio{
 .studio.studio-idle:not(.studio-provider,.provider-fullscreen) .screen-shield{cursor:none}
 .studio #studioPlaylist,.studio #theatreToggle,.studio #fullscreen{order:1}
 .studio.studio-idle:not(.studio-provider,.provider-fullscreen) #television:before{opacity:0}
-.studio #studioShade{position:absolute;inset:0;z-index:8;background:#03040570}
+.studio #studioShade{position:absolute;inset:0;z-index:8;background:#03040525}
+html.studio[data-studio-panel=""]{--studio-slide:190ms cubic-bezier(.32,0,.2,1)}
 /* Playlist and chat share one right-hand column. No iframe is moved on toggle. */
 .studio :is(#playlistPanel,#chatPanel){
- position:absolute;z-index:9;inset:0 0 0 auto;width:min(93vw,var(--studio-chat));height:auto;min-height:0;display:flex;flex-direction:column;
- background:linear-gradient(150deg,#1b2224,#101416 72%);box-shadow:0 0 40px #0003;color:var(--ink);border:0;border-left:1px solid var(--line);border-radius:0;
- padding:max(25px,env(safe-area-inset-top)) 22px max(22px,env(safe-area-inset-bottom));
- transition:transform var(--studio-slide),opacity var(--studio-slide),display var(--studio-slide) allow-discrete;
+ --ink:#fff!important;--accent:#f6faff!important;--muted:#e8eff6c9!important;--on-accent:#fff!important;
+ position:absolute;z-index:9;inset:0 0 0 auto;width:min(91vw,var(--studio-chat));height:auto;min-height:0;display:flex;flex-direction:column;
+ isolation:isolate;overflow:hidden;border:0;border-radius:0;color:var(--ink);background:#9eb8d413;
+ box-shadow:-10px 0 32px #0002;text-shadow:0 1px 3px #00122645;
+ padding:max(17px,env(safe-area-inset-top)) 20px max(18px,env(safe-area-inset-bottom));
+ transition:transform var(--drawer-in),opacity 185ms ease-out,display 260ms allow-discrete;
 }
-.studio :is(#playlistPanel,#chatPanel)[hidden]{transform:translateX(100%);opacity:0;pointer-events:none}
+/* On wide screens only the area under the drawer picks up the cover.
+   Compact sheets sample the scene behind them with a live backdrop. */
+.studio :is(#playlistPanel,#chatPanel):after{
+ content:"";position:absolute;z-index:-1;pointer-events:none;inset:0;border-radius:inherit;
+ background:linear-gradient(150deg,#c9e3ff1a,transparent 32%,#0d1e320b 76%,#bdcfff0f),linear-gradient(#1019298f,#10182680 45%,#0b111d91);
+ box-shadow:inset 1px 0 #ffffff24
+}
+@media(min-width:915px){
+ .studio :is(#playlistPanel,#chatPanel):before{
+  content:"";position:absolute;pointer-events:none;z-index:-2;inset:0;
+  background:var(--scene,none) center/cover no-repeat,linear-gradient(140deg,#849da9,#394760 50%,#515674);
+  filter:blur(14px) saturate(120%)
+ }
+}
+@media(max-width:914px){
+ .studio :is(#playlistPanel,#chatPanel){backdrop-filter:blur(14px) saturate(118%)}
+}
+/* Let CSS reverse an in-flight transition on a second tap. Retain the
+   outgoing surface only while fading, with no interactive controls. */
+.studio :is(#playlistPanel,#chatPanel)[hidden]{
+ transform:translateX(18px);opacity:0;pointer-events:none;z-index:8;
+ transition:transform 165ms cubic-bezier(.4,0,.78,.4),opacity 145ms ease-in,display 165ms allow-discrete;
+}
+.studio[data-studio-panel=chat] #playlistPanel[hidden],.studio[data-studio-panel=playlist] #chatPanel[hidden]{
+ transform:none;transition:opacity 105ms linear,display 105ms allow-discrete
+}
 .studio #studioShade{transition:opacity var(--studio-slide),display var(--studio-slide) allow-discrete}
 .studio #studioShade[hidden]{opacity:0;pointer-events:none}
 @starting-style{
- .studio :is(#playlistPanel,#chatPanel):not([hidden]){transform:translateX(100%);opacity:0}
+ .studio :is(#playlistPanel,#chatPanel):not([hidden]){transform:translateX(28px);opacity:0}
  .studio #studioShade:not([hidden]){opacity:0}
 }
-.studio #playlistPanel{width:var(--studio-list);padding-inline:18px}
-.studio #playlistHeading{font-size:23px}
-.studio #playlistPanel>header,.studio #chatPanel>header{display:flex;align-items:center;gap:8px;padding:0 0 20px;height:auto;min-height:56px;flex:none}
+.studio #playlistPanel{width:var(--studio-list)}
+.studio :is(#playlistPanel,#chatPanel)>header{display:flex;align-items:center;gap:4px;min-height:0;flex:none;height:auto;padding:0 0 14px;margin-bottom:8px;border-bottom:1px solid #ffffff20}
 .studio .playlist-mark,.studio #searchToggle span{display:none}
-.studio :is(#playlistHeading,#chatHeading){font-size:clamp(22px,1.83vw,30px);font-weight:590;letter-spacing:-.037em;margin:0 auto 0 0}
-.studio #queueCount{position:absolute;left:18px;top:calc(max(25px,env(safe-area-inset-top)) + 41px);padding:0;margin:0;border:0;color:var(--muted);font-size:13px}
-.studio #playlistPanel>header{padding-bottom:34px}
-.studio #playlistPanel header button,.studio #chatPanel header button{display:grid;place-items:center;width:36px;min-width:36px;height:36px;padding:0;border-radius:50%;color:var(--ink);border:1px solid var(--line)}
-.studio #playlistPanel header button svg,.studio #chatPanel header button svg{height:18px;width:18px}
-.studio #playlistPanel :is(.link-bar,.queue-search){position:static;align-items:center;padding:7px;flex:none;box-shadow:none;margin:0 0 10px;background:#ffffff06}
-.studio #playlistPanel :is(.link-bar,.queue-search) input{border:none;padding:8px;background:transparent}
-.studio #playlistPanel #queue{grid-template-columns:minmax(0,1fr);min-height:0;gap:5px;margin:0 -12px;padding:5px 2px 12px;scrollbar-width:thin;overscroll-behavior:contain}
-.studio #queue .queue-item{grid-template-columns:clamp(85px,6.65vw,98px) minmax(0,1fr) 32px;gap:10px;padding:9px 3px 9px 9px;min-height:0;border-radius:11px;border:1px solid transparent;background:none}
-.studio #queue .queue-item:is(:hover,:focus-within){background:#ffffff09}
-.studio #queue .is-playing{background:#f3d49b0e;border-color:#f3d49b38;box-shadow:none}
-.studio .track-cover{height:auto;aspect-ratio:16/9;border-radius:7px}
+.studio :is(#playlistHeading,#chatHeading){display:flex;align-items:center;gap:10px;margin:0;line-height:1.25;font-size:21px;font-weight:620;letter-spacing:-.035em}
+.studio :is(#playlistHeading,#chatHeading) svg{width:21px;height:21px;fill:none;stroke:var(--accent);stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6}
+.studio #queueCount{flex:1;position:static;padding:0;margin:3px auto 0 5px;border:0;color:var(--muted);font-size:12px;white-space:nowrap}
+.studio #chatHeading{margin-right:auto}
+.studio :is(#playlistPanel,#chatPanel)>header button,.studio #studioFoot button{
+ display:grid;place-items:center;width:36px;min-width:36px;height:36px;padding:0;border-radius:50%;color:#ffffffe0;border:none;background:transparent;
+ transition:background .16s,color .16s
+}
+.studio :is(#playlistPanel,#chatPanel)>header button svg,.studio #studioFoot button svg{height:18px;width:18px}
+.studio :is(#playlistPanel,#chatPanel)>header button:is(:hover,:focus-visible),.studio #studioFoot button:hover{background:#ffffff12;color:var(--ink)}
+.studio #playlistPanel header #searchToggle[aria-expanded=true],.studio #studioFoot button[aria-pressed=true]{background:#ffffff1f;color:white;box-shadow:inset 0 0 0 1px #fff2}
+.studio #playlistPanel :is(.link-bar,.queue-search),.studio #chatPanel #chatForm{
+ display:flex;position:static;align-items:center;gap:5px;padding:6px;flex:none;margin:5px 0 8px;
+ background:#ffffff0b;border:1px solid #ffffff21;border-radius:14px;box-shadow:inset 0 1px #ffffff04;transition:border-color .2s,background .2s
+}
+.studio #playlistPanel :is(.link-bar,.queue-search):focus-within,.studio #chatPanel #chatForm:focus-within{border-color:#ffffff42;background:#ffffff14}
+.studio #playlistPanel :is(.link-bar,.queue-search) input,.studio #chatPanel #message{min-width:0;flex:1;border:0;outline:0;box-shadow:none;background:none;color:var(--ink);padding:6px 8px;font-size:14px;line-height:1.45}
+.studio #playlistPanel :is(.link-bar,.queue-search) button{font-size:12px;white-space:nowrap;padding:8px;border-radius:9px;border:0;background:transparent;color:white}
+.studio #playlistPanel :is(.link-bar,.queue-search) button:enabled:hover{background:#ffffff20;color:#fff}
+.studio #studioFoot:has(+#addVideo:not([hidden])){display:none}
+.studio #playlistPanel #addVideo{gap:2px;padding:5px;margin:11px 0 0;border-radius:18px;background:#0a152122;border-color:#ffffff36}
+.studio #playlistPanel #videoUrl{font:400 14px/1.4 "Segoe UI",sans-serif;padding-inline:4px}
+.studio #playlistPanel input::placeholder,.studio #chatPanel #message::placeholder{color:#eef6ffc9}
+.studio #playlistPanel #addVideo button{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:50%;padding:0;color:#fff}
+.studio #addVideo button svg{height:18px;width:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.studio #playlistPanel #addVideo #addButton{background:#ffffff1c}
+.studio #playlistPanel #addVideo #addButton:enabled:hover{background:#ffffff30}
+.studio #addVideo:has(:placeholder-shown) #addButton{opacity:.5}
+.studio #playlistPanel #queue,.studio #chatPanel #messages{
+ flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent;
+ mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 12px),transparent)
+}
+.studio #playlistPanel #queue{grid-template-columns:minmax(0,1fr);gap:2px;margin:0 -10px;padding:10px 0 14px}
+.studio #queue .queue-item{
+ grid-template-columns:clamp(85px,6.65vw,98px) minmax(0,1fr) 30px;gap:10px;padding:10px 4px 10px 10px;min-height:0;
+ border-radius:12px;border:0;background:none;transition:background-color .18s
+}
+.studio #queue .queue-item:is(:hover,:focus-within){background-color:#ffffff0c}
+.studio #queue .is-playing{background-image:linear-gradient(108deg,#fff2,#ffffff0d);box-shadow:inset 0 1px #fff2}
+.studio .track-cover{height:auto;aspect-ratio:16/9;border-radius:7px;box-shadow:0 2px 8px #0003}
+.studio .track-meter{background:#0d1013d9;color:var(--accent)}
 .studio .studioDuration{position:absolute;right:4px;bottom:4px;font:550 11px/1.4 "Segoe UI",sans-serif;background:#06090cd9;color:white;border-radius:4px;padding:1px 5px;font-variant-numeric:tabular-nums}
-.studio .track-copy{gap:5px}
+.studio #queue .track-copy{gap:5px}
 .studio .track-meta{font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}
 .studio .is-playing .track-meta{color:var(--accent)}
-.studio .queue-title{font-size:15px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;font-weight:570;letter-spacing:-.01em;line-height:1.24}
-.studio .track-contributor{font-size:12px}.studio .track-options-button{width:32px;height:38px}
+.studio .queue-title{font-size:14px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;font-weight:600;letter-spacing:-.01em;line-height:1.3}
+.studio .track-contributor{font-size:12px}
+.studio .track-options-button{width:30px;height:36px;color:#ffffffbd}
 .studio #queue .track-position,.studio #queue .track-status:before,.studio #queue .track-contributor:is(.is-playing *,.studio-next *){display:none}
 .studio #queue .track-contributor:before{content:"Added by "}
 .studio #queue .queue-item:has(.track-contributor):not(.is-playing,.studio-next,.is-unavailable) .track-meta{display:none}
-.studio #queue .track-copy{gap:4px}
-.studio #studioFoot{display:flex;align-items:center;gap:8px;flex:none;padding-top:16px;border-top:1px solid var(--line)}
-.studio #studioFoot button{display:flex;align-items:center;justify-content:center;width:33px;height:40px;padding:0;gap:8px;border-radius:30px;border:0;font-size:14px;color:var(--muted)}
-.studio #studioFoot #focusAdd{width:auto;padding:0 16px;margin-right:auto;background:#ffffff05;color:var(--ink);border:1px solid #fff3}
-.studio #studioFoot #focusAdd svg{width:16px}
-.studio #studioFoot button:is(:hover,[aria-pressed=true]){color:var(--accent)}
+.studio #studioFoot{display:flex;align-items:center;gap:5px;flex:none;margin-top:6px;padding-top:14px;border-top:1px solid #ffffff16}
+.studio #studioFoot #focusAdd{display:flex;align-items:center;justify-content:center;gap:8px;width:auto;height:38px;padding:0 12px;margin:0 auto 0 -8px;background:transparent;border-radius:22px;color:white;font-size:14px;font-weight:500}
+.studio #studioFoot #focusAdd:hover,.studio #chatPanel #sendMessage:enabled:hover{background:#ffffff26}
+.studio #studioFoot #focusAdd svg{width:18px}
 .studio #resync :is(i,span){display:none}
-.studio #chatPanel #messages{min-height:0;flex:1;overflow:auto;scrollbar-width:thin}
-.studio #chatPanel strong{color:var(--accent)}
-.studio #chatPanel textarea{padding:5px;font-size:15px}
-.studio #chatPanel #sendMessage{padding:6px}
-.studio #chatPanel #chatForm{display:flex;align-items:center;background:#ffffff07}
+.studio #chatPanel #messages{margin:0 -9px;padding:6px 9px}
+.studio #chatPanel .chat-message{padding:11px 0;gap:11px}
+.studio #chatPanel .chat-message .avatar{height:32px;width:32px;flex-shrink:0}
+.studio #chatPanel .chat-message header{gap:8px;align-items:baseline}
+.studio #chatPanel .chat-message strong{color:var(--accent);font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.studio #chatPanel .chat-message time{font-size:11px;color:#eef5ffb3;font-variant-numeric:tabular-nums}
+.studio #chatPanel .chat-message p{font-size:14px;line-height:1.45;color:#f4f7fced;margin:3px 0 0}
+.studio #chatPanel #chatForm{margin:10px 0 0;padding:7px;border-radius:18px}
+.studio #chatPanel #message{field-sizing:content;min-height:36px;max-height:min(25dvh,128px);padding:8px;font-size:15px;line-height:20px}
+.studio #chatPanel #sendMessage{display:grid;place-items:center;align-self:end;flex:0 0 36px;height:36px;padding:0;border-radius:50%;color:white;background:#ffffff21;transition:background .16s,color .16s}
+.studio #chatPanel #sendMessage svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.studio #chatPanel #chatForm:has(:placeholder-shown) #sendMessage:not(:hover){color:#ffffffad;background:transparent}
+.studio #trackOptions{background:#1d2636a8;backdrop-filter:blur(22px);border-color:#ffffff28}
 .studio .toast{z-index:14}
 /* External players own their own interactive surfaces. Reserve room for them. */
 .studio:is(.studio-provider,.provider-fullscreen) #television:before,
@@ -219,7 +282,6 @@ html.studio{
  .studio #roomRoster{order:0;flex-basis:33px}.studio #studioWatchers{min-width:30px}
  .studio #workspaceInvite,.studio #chatTab,.studio #exitGuest{min-width:36px;min-height:37px;padding-inline:8px}
  .studio #playlistPanel,.studio #chatPanel{padding-inline:16px}
- .studio #queueCount{left:16px}
  .studio #playlistPanel>header{gap:5px}
  .studio #queue .queue-item{grid-template-columns:85px minmax(0,1fr) 32px;gap:9px}
  .studio #playlistPanel header button{width:33px;min-width:33px;height:35px}
@@ -232,6 +294,7 @@ html.studio{
  .studio #television .playback-controls{gap:1px}
  .studio #television #videoTime{font-size:10px}
  .studio #playlistHeading{font-size:19px}
+ .studio #playlistHeading svg{display:none}
  .studio #queue .queue-item{grid-template-columns:75px minmax(0,1fr) 29px}
 }
 @media(max-height:510px){
@@ -239,8 +302,13 @@ html.studio{
  .studio #studioFeature{bottom:99px}.studio #studioFeature h1{font-size:34px;margin-bottom:5px;-webkit-line-clamp:1}
  .studio #studioHeading p,.studio #studioPeek,.studio .empty-screen img{display:none}
  .studio #playlistPanel,.studio #chatPanel{padding-block:9px}
- .studio #queueCount{top:48px}.studio #studioFoot{padding-top:8px}
+ .studio :is(#playlistPanel,#chatPanel)>header{padding-bottom:6px;margin-bottom:2px}
+ .studio #studioFoot{padding-top:8px}
  .studio #emptyScreen h1{font-size:25px}
+}
+@media(prefers-reduced-transparency:reduce){
+ .studio :is(#playlistPanel,#chatPanel,#trackOptions){background:#101416;backdrop-filter:none}
+ .studio :is(#playlistPanel,#chatPanel):before{display:none}
 }
 @media(prefers-reduced-motion:reduce){
  .studio *,.studio *:before,.studio *:after{transition:none!important;animation:none!important}

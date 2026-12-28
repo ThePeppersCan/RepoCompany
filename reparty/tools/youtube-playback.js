@@ -15,8 +15,7 @@ function roomPosition(pb) {
   return Math.max(0, Number(pb.position) || 0) + (performance.now() - clockStart) / 1000;
 }
 
-// Only an explicit trip to Settings changes the player configuration. Retire
-// the old event handlers before destroy(), which may itself dispatch events.
+// Retire old event handlers before destroy(), which may itself dispatch events.
 let playerEpoch = 0, nativeControls = false;
 function retirePlayer() {
   ++playerEpoch;
@@ -47,11 +46,43 @@ retryVideo.title = 'Reconnect to YouTube at the current room position';
 $('seek').after(retryVideo);
 retryVideo.onclick = () => {
   if (retryVideo.hidden || !room?.playback?.video_id) return;
-  retirePlayer();
-  run(() => applyPlayback(true));
+  reconnectVideo();
 };
+
+// One local reconnect per failure. Arm it again only after the replacement
+// has genuinely played. A seek, a stalled clock or repeated errors on startup
+// must never turn into a loop of iframe loads.
+let recovery;
+function reconnectVideo() {
+  const pb = room.playback;
+  recovery = {generation, item:pb.item_id, video:pb.video_id, elapsed:0};
+  retirePlayer();
+  // applyPlayback reads the latest room clock when the new player is ready.
+  // The failed player often reports 0 here, even halfway through a video.
+  run(() => applyPlayback(true));
+}
+function sameRecovery(pb) {
+  return recovery && recovery.generation === generation &&
+    recovery.item === pb.item_id && recovery.video === pb.video_id;
+}
+function observeRecovery(pb, now, current, state) {
+  if (!recovery) return;
+  if (!sameRecovery(pb)) { recovery = null; return; }
+  if (state !== 1 || !pb.playing || localPaused) { recovery.time = undefined; return; }
+  const step = current - recovery.time;
+  const wall = (now - recovery.at) / 1000;
+  recovery.time = current;
+  recovery.at = now;
+  if (step > 0 && step <= wall + .5 && wall < 3) recovery.elapsed += Math.min(wall, step);
+  if (recovery.elapsed >= 20) recovery = null;
+}
 function decoderStopped() {
-  if (!playerVideo || playerVideo !== room?.playback?.video_id) return;
+  const pb = room?.playback;
+  if (!playerVideo || playerVideo !== pb?.video_id || !retryVideo.hidden) return;
+  if (connectionReady && pb.playing && !localPaused && !blocked && !sameRecovery(pb)) {
+    reconnectVideo();
+    return;
+  }
   retryVideo.hidden = false;
   document.documentElement.classList.remove('studio-idle');
   $('television').classList.remove('controls-asleep');
@@ -118,6 +149,7 @@ function onPlayerState(event) {
 
 function correctPlayback(now, current, duration, state) {
   const pb = room.playback;
+  observeRecovery(pb, now, current, state);
   if (!pb.playing || localPaused || blocked || pendingPlayback || !connectionReady ||
       now < suppressUntil || now - lastCorrection <= 5000 || ![1,2].includes(state)) return;
   const target = roomPosition(pb);

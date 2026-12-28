@@ -95,6 +95,7 @@ async function test(browser) {
     if (url.pathname === '/vendor/supabase.js') return route.fulfill({contentType:'text/javascript',
       body:'(' + fixture.toString() + ')();(' + provider.toString() + ')();'});
     if (url.pathname === '/api/reparty-profiles') return route.fulfill({json:{profiles:[]}});
+    if (url.pathname === '/api/reparty-video') return route.fulfill({json:{title:'Another video'}});
     const file = url.pathname === '/reparty/' ? '/reparty/index.html' : url.pathname;
     for (const dir of [path.join(build, 'optimized'), live]) {
       const source = path.join(dir, file);
@@ -233,6 +234,36 @@ async function test(browser) {
     await menu.locator('button').click();
     await checkMode(false);
   }
+  const retained = await player.elementHandle();
+  for (const width of [320,1280]) {
+    await page.setViewportSize({width,height:700});
+    await room.locator('#studioPlaylist').click();
+    const add = room.locator('#focusAdd'), url = room.locator('#videoUrl');
+    const firstRow = room.locator('#queue .queue-item').first();
+    await add.hover();
+    const position = await firstRow.boundingBox();
+    await add.click();
+    assert(await url.evaluate(el => document.activeElement === el));
+    assert(await add.isHidden());
+    assert.deepEqual(await firstRow.boundingBox(), position, 'Link entry moved the playlist');
+    await url.fill('https://youtu.be/abcdefghijk');
+    await page.keyboard.press('Escape');
+    assert(await url.isHidden());
+    assert(await add.evaluate(el => el === document.activeElement));
+    await add.click();
+    assert.equal(await url.inputValue(),'https://youtu.be/abcdefghijk');
+    if (width===320) await room.locator('#addButton').click();
+    else await url.press('Enter');
+    await add.waitFor({state:'visible'});
+    assert.equal(await url.inputValue(),'');
+    assert(await room.locator('#playlistPanel').evaluate(p => p.scrollWidth <= p.clientWidth));
+    await room.locator('#studioClose').click();
+    await room.locator('#chatTab').click();
+    assert(await room.locator('#chatPanel').evaluate(p => p.scrollWidth <= p.clientWidth));
+    await room.locator('#closeChat').click();
+    assert(await retained.evaluate(el => el.isConnected), 'Opening a drawer replaced the video');
+  }
+  assert.equal(await room.evaluate(() => testRoom.actions.filter(a=>a==='add').length),2);
   await room.evaluate(() => testRoom.update(s => s.room.playback.video_id = 'vdo:fixture'));
   await cc.waitFor({state:'hidden'});
   assert(await quality.isHidden());

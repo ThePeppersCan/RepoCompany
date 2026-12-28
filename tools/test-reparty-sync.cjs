@@ -165,19 +165,39 @@ const cases = [
     assert.equal(s.loads.length,1);
     assert.ok(s.seeks.length<=1);
   }],
-  ['decoder failure stays local and manual retry rejoins at room time',{},async({room,tick,read})=>{
+  ['separate error 5 events rejoin automatically at room time',{},async({room,tick,read})=>{
+    for (let i=1; i<=2; ++i) {
+      await tick(28000);
+      const before = await read();
+      await room.evaluate(()=>{
+        const old = provider;
+        old.set(0,2);
+        old.events.onError({target:old,data:5});
+        old.emit(2);
+        old.emit(0);
+        old.events.onError({target:old,data:5});
+      });
+      await tick(1500);
+      const after = await read();
+      assert.equal(after.loads.length,i+1);
+      assert.ok(after.playing && after.loads.at(-1).seconds>=before.time-.1);
+      assert.deepEqual(after.actions,[]);
+      assert.deepEqual(after.seeks,[]);
+      assert.ok(await room.evaluate(()=>document.getElementById('studioRetry').hidden));
+    }
+  }],
+  ['an immediate repeat failure stops, even after a seek, and allows manual retry',{},async({room,tick,read})=>{
     await tick(8100);
-    await room.evaluate(()=>{
-      provider.events.onError({target:provider,data:5});
-      provider.set(0,2);
-      provider.emit(2);
-      provider.emit(0);
-    });
+    await room.evaluate(()=>provider.events.onError({target:provider,data:5}));
+    await tick(1100);
+    await room.evaluate(()=>provider.set(90,1));
+    await tick(1100);
+    await room.evaluate(()=>provider.events.onError({target:provider,data:5}));
     await tick(12500);
     const stopped = await read();
     assert.deepEqual(stopped.actions,[]);
     assert.deepEqual(stopped.seeks,[]);
-    assert.equal(stopped.loads.length,1);
+    assert.equal(stopped.loads.length,2);
     await room.evaluate(()=>{
       const retry=document.getElementById('studioRetry');
       if (retry.hidden) throw Error('Retry missing');
@@ -185,9 +205,17 @@ const cases = [
     });
     await tick(2000);
     const resumed = await read();
-    assert.equal(resumed.loads.length,2);
+    assert.equal(resumed.loads.length,3);
     assert.ok(resumed.playing && resumed.time>21,JSON.stringify(resumed));
     assert.deepEqual(resumed.actions,[]);
+  }],
+  ['a paused room stays paused after error 5',{paused:true},async({room,tick,read})=>{
+    await room.evaluate(()=>provider.events.onError({target:provider,data:5}));
+    await tick(4000);
+    const s = await read();
+    assert.equal(s.loads.length,1);
+    assert.ok(!s.playing && !s.shared);
+    assert.deepEqual(s.actions,[]);
   }],
   ['drift alone cannot rewind a viewer running ahead',{},async({room,tick,read})=>{
     await room.evaluate(()=>provider.set(12,1));
