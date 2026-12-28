@@ -1,0 +1,2908 @@
+diff --git a/avatar-frames.js b/avatar-frames.js
+index 4ab3bd6..70aeaa6 100644
+--- a/avatar-frames.js
++++ b/avatar-frames.js
+@@ -5,14 +5,34 @@
+  function markup(id){const f=get(id);return f?`<span class="repo-avatar-frame" data-avatar-frame="${f.id}" aria-hidden="true"><img src="account-assets/frames/${f.id}.webp" alt="" width="512" height="512" loading="lazy" decoding="async"><canvas width="320" height="320"></canvas></span>`:'';}
+  function portrait(id,avatar,label='Your avatar',photoVersion=null,username=''){return `<span class="frame-portrait">${window.repoAvatar?.markup(avatar,label)||`<span class="frame-monogram">${esc(label.slice(0,1).toUpperCase()||'R')}</span>`}${markup(id)}${window.repoProfilePhotos?.markup(username,photoVersion)||''}</span>`;}
+  const nodes=new Map(),motion=matchMedia('(prefers-reduced-motion: reduce)');let clock=0,last=0;
++ // Small channel and room icons keep the frame image, without separate
++ // animation buffers. Larger portraits get effects when they enter view.
+  const observer=new IntersectionObserver(entries=>{for(const e of entries){const item=nodes.get(e.target);if(item)item.visible=e.isIntersecting;}schedule();},{threshold:0.02});
++ const sizes=new ResizeObserver(entries=>{
++  for(const e of entries){
++   const item=nodes.get(e.target);
++   if(!item)continue;
++   item.large=e.contentRect.width>=80;
++   if(!item.large&&item.ctx)release(item);
++  }
++  schedule();
++ });
++ function release(item){
++  item.canvas.width=item.canvas.height=1;
++  item.ctx=item.sc=item.surface=null;
++ }
++ function forget(node){
++  observer.unobserve(node);sizes.unobserve(node);nodes.delete(node);
++ }
+  function hydrate(root=document){
+-  for(const [node] of nodes)if(!node.isConnected){observer.unobserve(node);nodes.delete(node);}
++  for(const [node] of nodes)if(!node.isConnected)forget(node);
+   root.querySelectorAll('[data-avatar-frame]').forEach(node=>{
+    if(nodes.has(node))return;const f=get(node.dataset.avatarFrame);if(!f)return;
+    node.parentElement.classList.add('has-avatar-frame');
+-   const canvas=node.querySelector('canvas'),image=node.querySelector('img'),ctx=canvas.getContext('2d'),surface=document.createElement('canvas');surface.width=surface.height=320;
+-   nodes.set(node,{f,canvas,ctx,image,surface,sc:surface.getContext('2d'),visible:false});observer.observe(node);
++   const canvas=node.querySelector('canvas'),image=node.querySelector('img');
++   if(!canvas||!image)return;
++   canvas.width=canvas.height=1;
++   nodes.set(node,{f,canvas,image,visible:false,large:false});observer.observe(node);sizes.observe(node);
+   });schedule();
+  }
+  const point=(a,r=134)=>[160+Math.cos(a)*r,160+Math.sin(a)*r];
+@@ -83,6 +103,15 @@
+  function ornamentFX(c,f,t){const animate=frameChoreography[f.id];if(!animate)throw Error('Missing frame choreography: '+f.id);c.save();c.globalCompositeOperation='source-over';animate(frameTools(c,f,t));c.restore();}
+ 
+  function render(item,t){
++  if(!item.ctx){
++   item.canvas.width=item.canvas.height=320;
++   item.ctx=item.canvas.getContext('2d');
++   if(!item.f.effect){
++    item.surface=document.createElement('canvas');
++    item.surface.width=item.surface.height=320;
++    item.sc=item.surface.getContext('2d');
++   }
++  }
+   const {ctx:c,sc:s,canvas,f,image}=item;c.clearRect(0,0,320,320);if(!image.complete||!image.naturalWidth)return;
+   const index=catalog.indexOf(f),phase=t+index*.71,color=f.color;
+   // Lighting is masked by the original alpha: it follows the metal, leaves and
+@@ -124,9 +153,24 @@
+   }
+   c.restore();c.globalAlpha=1;c.globalCompositeOperation='source-over';
+  }
+- function active(item){return item.visible&&item.canvas.isConnected&&!item.canvas.closest('dialog:not([open])')&&document.documentElement.dataset.repoPortalVisible!=='false';}
+- function tick(now){clock=0;if(document.hidden||motion.matches)return;if(now-last>32){last=now;for(const [node,item]of nodes){if(!node.isConnected){observer.unobserve(node);nodes.delete(node);}else if(active(item))render(item,now/1000);}}if([...nodes.values()].some(active))clock=requestAnimationFrame(tick);}
+- function schedule(){if(clock)cancelAnimationFrame(clock);clock=0;if(motion.matches){for(const item of nodes.values())item.ctx.clearRect(0,0,320,320);return;}if(!document.hidden&&[...nodes.values()].some(active))clock=requestAnimationFrame(tick);}
++ function active(item){return item.large&&item.visible&&item.canvas.isConnected&&!item.canvas.closest('dialog:not([open])')&&document.documentElement.dataset.repoPortalVisible!=='false';}
++ function tick(now){
++  clock=0;
++  if(document.hidden||motion.matches)return;
++  let more=false;
++  const draw=now-last>=50;
++  for(const [node,item]of nodes){
++   if(!node.isConnected)forget(node);
++   else if(active(item)){more=true;if(draw)render(item,now/1000);}
++  }
++  if(draw)last=now;
++  if(more)clock=requestAnimationFrame(tick);
++ }
++ function schedule(){
++  if(clock)cancelAnimationFrame(clock);clock=0;
++  if(motion.matches){for(const item of nodes.values())if(item.ctx)release(item);return;}
++  if(!document.hidden&&[...nodes.values()].some(active))clock=requestAnimationFrame(tick);
++ }
+  motion.addEventListener('change',schedule);document.addEventListener('visibilitychange',schedule);
+  new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['data-repo-portal-visible']});
+  window.repoFrames=Object.freeze({catalog,get,markup,portrait,hydrate});
+diff --git a/dashboard-audio.js b/dashboard-audio.js
+index e276afa..4a44fe1 100644
+--- a/dashboard-audio.js
++++ b/dashboard-audio.js
+@@ -14,8 +14,9 @@
+   const mix={music:1,effects:1,disc:1};
+   try{const saved=JSON.parse(localStorage.getItem('repo-dashboard-mix')||'{}');for(const key of Object.keys(mix))if(Number.isFinite(saved[key]))mix[key]=Math.max(0,Math.min(1,saved[key]));}catch(_){}
+   const tracks = Object.fromEntries(Object.entries(files).map(([name, path]) => {
+-    const audio = new Audio(path);
+-    audio.preload = name === 'music' || name === 'spin' ? 'metadata' : 'auto';
++    const audio = new Audio();
++    audio.preload = 'none';
++    audio.src = path;
+     audio.loop = name === 'music' || name === 'spin';
+     audio.volume = 0;
+     audio.dataset.sound = name;
+@@ -33,7 +34,7 @@
+   function fade(audio, target, duration = 300, pauseAtEnd = false) {
+     cancelAnimationFrame(fades.get(audio));
+     const from = audio.volume, start = performance.now();
+-    if (duration === 0) {
++    if (duration === 0 || from === target) {
+       audio.volume = target;
+       if (pauseAtEnd) audio.pause();
+       fades.delete(audio);
+@@ -130,7 +131,14 @@
+       sync();
+     }
+   });
+-  addEventListener('repo-media-state',sync);
++  // Playback clocks and voice updates don't affect the collection mix.
++  let roomActive = !!window.repoMedia?.getState().reparty.active;
++  addEventListener('repo-media-state', event => {
++    const next = !!event.detail?.reparty?.active;
++    if (next === roomActive) return;
++    roomActive = next;
++    sync();
++  });
+   addEventListener('repo-launcher-portal-visibility',sync);
+   document.addEventListener('visibilitychange', sync);
+   addEventListener('repo-messaging-state', event => {
+diff --git a/desktop/lib/account.cjs b/desktop/lib/account.cjs
+index 1c48932..f496f3f 100644
+--- a/desktop/lib/account.cjs
++++ b/desktop/lib/account.cjs
+@@ -20,16 +20,35 @@ class Account extends EventEmitter {
+     if (this.pending) await this.pending;
+     return this.refresh();
+   }
++  // Portal state changes include social updates and reward notifications. Only
++  // the local session matters here. Timers and protected actions always refresh.
++  async refreshIfSessionChanged() {
++    if (this.pending) await this.pending;
++    if (this.state.status === 'online') {
++      try {
++        const session = await this.getSession();
++        if (session?.user?.id === this.identity && session.access_token === this.token) return;
++      } catch { /* Let the normal verifier handle an unavailable portal. */ }
++    }
++    await this.refresh();
++  }
+   async _refresh() {
++    const controller = new AbortController();
+     try {
+       const session = await this.getSession();
+       if (!session?.access_token) {
+         this.set({ status: 'signed-out', username: '', displayName: '', error: '' }); return this.snapshot();
+       }
+       if (typeof session.access_token !== 'string' || session.access_token.length > 16384) throw new Error('Invalid account session.');
++      // Both services authenticate the same token independently. Never publish
++      // either result before verifying the identity, profile and latest session.
++      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
++      const profileRequest = this.fetch(this.config.portalOrigin + '/api/dashboard/state', {
++        headers: { Authorization: 'Bearer ' + session.access_token }, signal
++      }).then(response => response.ok ? response.json() : null).catch(() => null);
+       const response = await this.fetch(this.config.authOrigin + '/auth/v1/user', {
+         headers: { apikey: this.config.authKey, Authorization: 'Bearer ' + session.access_token },
+-        signal: AbortSignal.timeout(10000)
++        signal
+       });
+       if (response.status === 401 || response.status === 403) {
+         this.set({ status: 'signed-out', username: '', displayName: '', error: 'Sign in again to connect your account.' }); return this.snapshot();
+@@ -37,11 +56,8 @@ class Account extends EventEmitter {
+       if (!response.ok) throw new Error('Your account service is temporarily unavailable.');
+       const user = await response.json();
+       if (!user?.id || user.id !== session.user?.id) throw new Error('Your account could not be verified.');
+-      const profileResponse = await this.fetch(this.config.portalOrigin + '/api/dashboard/state', {
+-        headers: { Authorization: 'Bearer ' + session.access_token }, signal: AbortSignal.timeout(10000)
+-      });
+-      if (!profileResponse.ok) throw new Error('Your profile could not be loaded. Please retry.');
+-      const profile = await profileResponse.json();
++      const profile = await profileRequest;
++      if (!profile) throw new Error('Your profile could not be loaded. Please retry.');
+       if (typeof profile.username !== 'string' || !/^[a-zA-Z0-9_-]{3,16}$/.test(profile.username)) throw new Error('Your player profile is unavailable.');
+       const latest = await this.getSession();
+       if (latest?.user?.id !== user.id || latest.access_token !== session.access_token) throw new Error('Your account changed while connecting.');
+@@ -49,7 +65,7 @@ class Account extends EventEmitter {
+       this.set({ status: 'online', username: profile.username, displayName: profile.profile?.display_name || profile.username, error: '' }, user.id, session.access_token);
+     } catch (error) {
+       this.set({ ...this.state, status: 'offline', error: error.message === 'Portal unavailable' ? 'Connect to Repo Company to sign in.' : 'Your account connection is unavailable. Reconnect to play.' });
+-    }
++    } finally { controller.abort(); }
+     return this.snapshot();
+   }
+   async requireOnline(gameOrigin) {
+diff --git a/desktop/lib/media-controls.cjs b/desktop/lib/media-controls.cjs
+index eee0858..931ab02 100644
+--- a/desktop/lib/media-controls.cjs
++++ b/desktop/lib/media-controls.cjs
+@@ -4,4 +4,8 @@ const actions=new Set(['reparty-pause','reparty-next','reparty-mute','reparty-vo
+ function control(value){if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['action','value'].includes(k))||!actions.has(value.action))throw TypeError('Invalid audio control.');if(value.action==='reparty-volume'){if(!Number.isFinite(value.value)||value.value<0||value.value>100)throw TypeError('Invalid Reparty volume.');return {action:value.action,value:value.value};}if(value.value!==undefined)throw TypeError('Unexpected audio value.');return {action:value.action};}
+ function empty(){return {reparty:{open:false,active:false,playing:false,paused:false,muted:false,canControl:false,canVolume:true,connected:false,volume:70,room:'',title:''},voice:{active:false,muted:false,deafened:false,canMute:false,canDeafen:false,name:'Wibs'}};}
+ function status(value){if(!value||typeof value!=='object'||!value.reparty||!value.voice)throw TypeError('Invalid audio status.');const out=empty();for(const group of ['reparty','voice'])for(const key of Object.keys(out[group])){const v=value[group][key];if(typeof out[group][key]==='boolean')out[group][key]=v===true;else if(typeof out[group][key]==='string')out[group][key]=typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,160):'';}out.reparty.suno=syncState(value.reparty.suno);out.reparty.volume=Number.isFinite(value.reparty.volume)?Math.max(0,Math.min(100,value.reparty.volume)):70;return out;}
+-module.exports={control,status,empty};
++function sameControls(previous, next) {
++  return ['reparty', 'voice'].every(group =>
++    Object.keys(next[group]).every(key => key === 'suno' || previous[group][key] === next[group][key]));
++}
++module.exports={control,status,empty,sameControls};
+diff --git a/desktop/lib/suno-playback.cjs b/desktop/lib/suno-playback.cjs
+index 047db2b..c7828c9 100644
+--- a/desktop/lib/suno-playback.cjs
++++ b/desktop/lib/suno-playback.cjs
+@@ -43,14 +43,22 @@ class SunoPlayback {
+   constructor(contents, portalOrigin) {
+     this.contents = contents; this.origin = portalOrigin; this.state = null; this.pending = new Set();
+     contents.on('did-frame-finish-load', () => this.apply());
+-    // Main-process timing keeps working when the portal/game/window is hidden.
+-    this.timer = setInterval(() => this.apply(), 500); this.timer.unref();
+-    contents.once('destroyed', () => clearInterval(this.timer));
++    this.timer = null;
++    contents.once('destroyed', () => { clearInterval(this.timer); this.timer = null; this.state = null; });
+   }
+   update(value) {
+     const sync = value.active === true && syncState(value.suno);
+     this.state = sync ? { ...sync, volume: value.muted === true ? 0 : Math.max(0, Math.min(100, Number.isFinite(value.volume) ? value.volume : 70)) / 100,
+       position: sync.position + (sync.playing ? Math.max(0, Math.min(5, (Date.now() - sync.sampledAt) / 1000)) : 0) } : null;
++    if (!this.state) {
++      if (this.timer) clearInterval(this.timer);
++      this.timer = null;
++      return;
++    }
++    // Keep background synchronization only for the lifetime of a Suno track.
++    if (!this.timer && !this.contents.isDestroyed()) {
++      this.timer = setInterval(() => this.apply(), 500); this.timer.unref();
++    }
+     this.at = performance.now(); this.apply();
+   }
+   apply() {
+diff --git a/desktop/main.cjs b/desktop/main.cjs
+index 5e554dc..d895cf7 100644
+--- a/desktop/main.cjs
++++ b/desktop/main.cjs
+@@ -264,6 +264,9 @@ function canUseGamePointer(contents, details = {}, origin) {
+   } catch { return false; }
+ }
+ function refreshAccount() { if (!quitting) void account?.refresh().catch(() => {}); }
++async function reconcilePortalSession() {
++  if (!quitting && portalReady && !signingIn) await account.refreshIfSessionChanged();
++}
+ function checkAndApplyUpdates({ reschedule = false } = {}) {
+   if (quitting || updateLocked() || !library) return Promise.resolve();
+   if (updateSweep) { if (reschedule) updateSweepRequested = true; return updateSweep; }
+@@ -488,11 +491,17 @@ async function reconcileEmbeddedDemo() {
+   if (!visible && record === embeddedDemo) closeEmbeddedDemo(record);
+ }
+ function accountChanged() {
+-  void externalActivity?.tick();
+   if (previousConnectionStatus === 'offline' && ['online', 'signed-out'].includes(account.state.status)) scheduleLauncherReconnect();
++  if (account.state.status === 'online' && ['signed-out', 'offline'].includes(previousConnectionStatus)) void checkAndApplyUpdates();
+   previousConnectionStatus = account.state.status;
+   const identity = account.state.status === 'online' ? account.identity : null;
+-  if (identity !== mediaAccountId) { mediaPermissions?.reset(); mediaAccountId = identity; socialState = emptySocialState(); companionState = mediaControls.empty(); }
++  if (identity !== mediaAccountId) {
++    mediaPermissions?.reset(); mediaAccountId = identity; socialState = emptySocialState(); companionState = mediaControls.empty();
++    sunoPlayback?.update(companionState.reparty);
++    // ExternalActivity has its own 15-second timer. A successful account
++    // heartbeat mustn't spawn a second Windows process scan.
++    void externalActivity?.tick();
++  }
+   if (embeddedDemo && (account.state.status !== 'online' || account.identity !== embeddedDemo.identity)) closeEmbeddedDemo();
+   else void reconcileEmbeddedDemo();
+   for (const record of games.values()) {
+@@ -695,7 +704,7 @@ async function play(id, fromSettings = false) {
+     webPreferences: { session: sharedSession, ...localBridge, contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, backgroundThrottling: false }
+   });
+   gameView.setBackgroundColor('#121713');
+-  const introLoops = ['morogue', 'moratales', 'manager'].includes(id) ? 2 : 0;
++  const introLoops = ['morogue', 'moratales', 'manager'].includes(id) ? 1 : 0;
+   const record = { view: gameView, webContents: gameView.webContents, __accountId: identity, __gameId: id, closed: false, loading: true, introLoops, introId: introLoops ? require('node:crypto').randomUUID() : null, introComplete: !introLoops, documentReady: false };
+   if (introLoops) record.webContents.setAudioMuted(true);
+   games.set(id, record); mainWindow.contentView.addChildView(gameView); focusGame(record);
+@@ -751,7 +760,7 @@ async function portalCommand(event, action, value) {
+   if (!contents || event.sender !== contents || !event.senderFrame || event.senderFrame !== contents.mainFrame || !isPortalUrl(event.senderFrame.url)) throw new Error('This action belongs to the Repo Company website.');
+   // The isolated portal preload has no public bridge. It accepts real clicks
+   // on the website's own controls and exposes no paths, tokens or execution API.
+-  if (!['state', 'install', 'update', 'uninstall', 'cancel', 'play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
++  if (!['state', 'install', 'update', 'uninstall', 'cancel', 'play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'account-changed', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
+   return executeCommand(action, value);
+ }
+ async function executeCommand(action, value) {
+@@ -784,16 +793,31 @@ async function executeCommand(action, value) {
+     case 'reparty': await openReparty(); return state();
+     case 'wibsworth': await openWibsworth(); return state();
+     case 'media-control': {const message=mediaControls.control(value);activePortal()?.send('launcher:media-control',message);return state();}
+-    case 'media-state': {const next=mediaControls.status(value),closed=companionState.reparty.open&&!next.reparty.open;companionState=next;sunoPlayback?.update(next.reparty);if(closed&&messageOverlay&&!portalNavigation&&currentGame()&&!socialState.open)focusGame(currentGame());bounds();broadcast();return;}
++    case 'media-state': {
++      const previous = companionState, next = mediaControls.status(value);
++      companionState = next;
++      sunoPlayback?.update(next.reparty);
++      // Playback clock samples belong to the player. Only control changes need
++      // a complete state broadcast, and only opening/closing affects layout.
++      if (mediaControls.sameControls(previous, next)) return;
++      if (previous.reparty.open !== next.reparty.open) {
++        if (!next.reparty.open && messageOverlay && !portalNavigation && currentGame() && !socialState.open) return focusGame(currentGame());
++        bounds();
++      }
++      broadcast(); return;
++    }
+     case 'resume-game': if (currentGame()) focusGame(currentGame()); else { messageOverlay = false; broadcast(); } return state();
+     case 'social-state':
+       if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !['unread', 'callActive', 'incomingCall', 'open'].includes(key)) || !Object.hasOwn(value, 'unread') || !Object.hasOwn(value, 'callActive') || !Number.isInteger(value.unread) || value.unread < 0 || value.unread > 999 || typeof value.callActive !== 'boolean' || ['incomingCall', 'open'].some(key => Object.hasOwn(value, key) && typeof value[key] !== 'boolean')) throw TypeError('Invalid message status.');
+       { const closed = socialState.open && value.open === false;
+-      socialState = { unread: value.unread, callActive: value.callActive, incomingCall: value.incomingCall === true, open: value.open === true };
++      const next = { unread: value.unread, callActive: value.callActive, incomingCall: value.incomingCall === true, open: value.open === true };
++      if (Object.keys(next).every(key => next[key] === socialState[key])) return;
++      socialState = next;
+       if (closed && messageOverlay && !portalNavigation && currentGame() && !companionState.reparty.open) focusGame(currentGame());
+       broadcast(); return; }
+     case 'request-account': await shell.openExternal(new URL('/account-access/?mode=request', config.portalOrigin).href); return;
+     case 'website': await shell.openExternal(config.portalOrigin); return;
++    case 'account-changed': return reconcilePortalSession();
+     case 'refresh': if (!portalReady) await loadPortal(); if (quitting) return; await Promise.allSettled([account.refresh(), checkAndApplyUpdates()]); return state();
+     case 'launcher-update': if (requiredUpdate.state.phase === 'save-error') await requiredUpdate.install(); else await checkLauncherUpdates(); return state();
+     case 'launcher-reconnect': scheduleLauncherReconnect(); return;
+@@ -899,7 +923,7 @@ async function launch() {
+   portalContents.on('destroyed', () => { mediaPermissions?.reset(); if (embeddedDemo) discordPresence?.gameStopped(embeddedDemo.id); embeddedDemo = null; portalReady = false; portalViewVisible = false; lastPortalVisibility = null; portalLoading = false; portalLoadRevision++; portalContentsId = null; portalContents = null; });
+   portalContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) { mediaPermissions?.reset(); closeEmbeddedDemo(); portalReady = false; account?.set({status:'checking',username:'',displayName:'',error:''}); setPortalVisible(false); broadcast(); } });
+   portalContents.on('dom-ready', () => { if (!activePortal()) return; portalReady = true; portalError = ''; setPortalVisible(true); notifyPortalVisibility(true); refreshAccount(); broadcast(); });
+-  portalContents.on('did-finish-load', refreshAccount);
++  portalContents.on('did-finish-load', () => { void reconcilePortalSession().catch(() => {}); });
+   portalContents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
+     if (!activePortal() || !isMainFrame || code === -3) return;
+     portalReady = false; portalError = 'Repo Company could not connect. Check your connection and try again.';
+diff --git a/desktop/portal-preload.cjs b/desktop/portal-preload.cjs
+index 56339a5..047a72c 100644
+--- a/desktop/portal-preload.cjs
++++ b/desktop/portal-preload.cjs
+@@ -34,7 +34,7 @@ function initialize() {
+   const actions = new WeakMap();
+   let state = {catalog:{games:[]},library:{},running:[],account:{status:'checking'},connectivity:{online:true},launcherUpdate:{}};
+   let libraryActive = false, libraryRequested = false, queued = false, mountedDialog = null;
+-  let lastLibrarySignature = '', refreshTimer = null, refreshPending = false, messageTimer = null;
++  let lastLibrarySignature = '', refreshTimer = null, messageTimer = null;
+   let embeddedDemo = null;
+   let portalVisible = false;
+   function publishPortalVisibility(value) {
+@@ -180,17 +180,21 @@ function initialize() {
+     libraryActive=Boolean(active);
+     const dialog=document.getElementById('account-menu'),tab=document.getElementById('launcher-library-tab'),panel=document.getElementById('launcher-library-panel');
+     if(!dialog||!tab||!panel)return;
+-    if(active){dialog.dataset.launcherLibrary='true';panel.hidden=false;if(document.title!=='Repo Company — Account / Library')document.title='Repo Company — Account / Library';}
+-    else {delete dialog.dataset.launcherLibrary;panel.hidden=true;}
++    if(panel.hidden===active)panel.hidden=!active;
++    if(active){if(dialog.dataset.launcherLibrary!=='true')dialog.dataset.launcherLibrary='true';if(document.title!=='Repo Company — Account / Library')document.title='Repo Company — Account / Library';}
++    else {delete dialog.dataset.launcherLibrary;}
+     if(tab.getAttribute('aria-selected')!==String(active))tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
+     if(active)dialog.querySelectorAll('.account-tabs [data-tab][role="tab"]').forEach(button=>{if(button.getAttribute('aria-selected')!=='false')button.setAttribute('aria-selected','false');if(button.tabIndex!==-1)button.tabIndex=-1;});
+     else {const current=dialog.dataset.accountTab||'profile';dialog.querySelectorAll('.account-tabs [data-tab][role="tab"]').forEach(button=>{const on=button.dataset.tab===current;if(button.getAttribute('aria-selected')!==String(on))button.setAttribute('aria-selected',String(on));button.tabIndex=on?0:-1;});}
++    if(active&&focus)renderLibrary();
+     if(focus){tab.focus({preventScroll:true});tab.scrollIntoView({block:'nearest',inline:'nearest'});}
+   }
+   function attachActions(panel) {
+     panel.querySelectorAll('[data-launcher-action]').forEach(button=>actions.set(button,{action:button.dataset.launcherAction,id:button.dataset.gameId||undefined}));
+   }
+   function renderLibrary() {
++    // Creating a hidden image still starts a download. Wait until Library opens.
++    if(!libraryActive||!document.getElementById('account-menu')?.open)return;
+     const panel=document.getElementById('launcher-library-panel');if(!panel)return;
+     const signature=JSON.stringify([state.library,state.running,state.account?.status,state.connectivity,state.catalog,state.launcherUpdate,state.version,[...pending]]);
+     if(signature===lastLibrarySignature)return;lastLibrarySignature=signature;
+@@ -243,7 +247,8 @@ function initialize() {
+     const updating=['checking','downloading','verifying','applying','installing'].includes(update.status),checking=pending.has('launcher-update:undefined');
+     const check=section.querySelector('#launcher-client-check'),restart=section.querySelector('#launcher-client-restart');
+     check.disabled=updating||checking;actions.set(check,{action:'launcher-update'});
+-    restart.hidden=update.status!=='ready';restart.disabled=!update.canRestart||pending.has('launcher-restart:undefined');actions.set(restart,{action:'launcher-restart'});
++    if(restart.hidden!==(update.status!=='ready'))restart.hidden=update.status!=='ready';
++    restart.disabled=!update.canRestart||pending.has('launcher-restart:undefined');actions.set(restart,{action:'launcher-restart'});
+     renderCraftydd(section.querySelector('#launcher-client-controls'));
+     const clientStatus=section.querySelector('#launcher-client-status');
+     let clientText=update.message||'Launcher updates are checked automatically.';
+@@ -279,12 +284,13 @@ function initialize() {
+       const {button,game}=candidate;if(!game)continue;
+       const action=candidate.demo?demoAction(game):actionFor(game);
+       if(candidate.demo&&button.dataset.launcherDemo!==game.id)button.dataset.launcherDemo=game.id;
+-      button.dataset.launcherCta=game.id;
++      if(button.dataset.launcherCta!==game.id)button.dataset.launcherCta=game.id;
+       if(button.dataset.launcherLong!==String(action.label.length>8))button.dataset.launcherLong=String(action.label.length>8);
+       let label=button.querySelector('[data-launcher-label]')||button.querySelector('#demo-launch-label');
+       if(!label){label=document.createElement('span');label.dataset.launcherLabel='true';for(const child of [...button.childNodes])if(child.nodeType===Node.TEXT_NODE)child.remove();button.append(label);}
+       if(label.textContent!==action.label)label.textContent=action.label;
+-      button.setAttribute('aria-label',`${game.name}: ${action.label}`);
++      const title=`${game.name}: ${action.label}`;
++      if(button.getAttribute('aria-label')!==title)button.setAttribute('aria-label',title);
+       // Leave the original element interactive so capture can also block its old handler.
+       if(button.getAttribute('aria-disabled')!==String(Boolean(action.disabled)))button.setAttribute('aria-disabled',String(Boolean(action.disabled)));
+     }
+@@ -393,7 +399,8 @@ function initialize() {
+   addEventListener('hashchange',()=>{if(!location.hash.startsWith('#account')){libraryRequested=false;setLibrary(false);}schedule();});
+   addEventListener('popstate',()=>{if(!location.hash.startsWith('#account')){libraryRequested=false;setLibrary(false);}schedule();});
+   addEventListener('repo-account-state',()=>{
+-    clearTimeout(refreshTimer);refreshTimer=setTimeout(async()=>{if(refreshPending)return;refreshPending=true;try{const next=await invoke('refresh');if(next?.catalog)receive(next);}catch{/* Periodic main refresh also retries connection. */}finally{refreshPending=false;}},150);
++    clearTimeout(refreshTimer);
++    refreshTimer=setTimeout(()=>{void invoke('account-changed').catch(()=>{});},150);
+     schedule();
+   });
+   addEventListener('repo-activity-refresh',()=>{void request('activity-refresh');});
+@@ -415,6 +422,16 @@ function initialize() {
+   ipcRenderer.on('launcher:state',(_event,next)=>receive(next));
+   ipcRenderer.on('launcher:portal-visibility',(_event,visible)=>{if(typeof visible==='boolean')publishPortalVisibility(visible);});
+   ipcRenderer.on('launcher:portal-library',()=>{libraryRequested=true;schedule();});
+-  const ready=()=>{document.documentElement.dataset.repoLauncher='true';publishPortalVisibility(portalVisible);mount();new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','aria-hidden','class','data-game-url','href','src','data-open-game','data-selected-game','data-selected-demo','aria-selected']});invoke('state').then(receive).catch(()=>{});};
++  const ready=()=>{
++    document.documentElement.dataset.repoLauncher='true';
++    publishPortalVisibility(portalVisible);
++    mount();
++    // Wibs and Reparty update their own timers, messages and transport controls.
++    // None of those subtrees contains native library, game or settings controls.
++    new MutationObserver(records=>{
++      if(records.some(record=>!record.target.closest?.('#repo-reparty,#repo-reparty-companion,#repo-media-settings,#repo-messages,.repo-playback-launch')))schedule();
++    }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','aria-hidden','class','data-game-url','href','src','data-open-game','data-selected-game','data-selected-demo','aria-selected']});
++    invoke('state').then(receive).catch(()=>{});
++  };
+   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
+ }
+diff --git a/desktop/renderer/brand-motion.js b/desktop/renderer/brand-motion.js
+index 4febcee..4ec88ca 100644
+--- a/desktop/renderer/brand-motion.js
++++ b/desktop/renderer/brand-motion.js
+@@ -85,11 +85,11 @@
+     if (intro) {
+       if (intro.last !== null) intro.elapsed += Math.max(0, time - intro.last);
+       intro.last = time; elapsed = intro.elapsed;
+-      if (elapsed >= intro.loops * (variants[variant]?.duration || 4200)) {
++      if (reduce.matches || elapsed >= intro.loops * (variants[variant]?.duration || 4200)) {
+         frame = 0; intro.done = true; reset(); intro.complete(); return;
+       }
+     }
+-    if (reduce.matches) reset(); else if (variants[variant]) variants[variant].draw(elapsed); else draw(elapsed);
++    if (variants[variant]) variants[variant].draw(elapsed); else draw(elapsed);
+     frame = requestAnimationFrame(tick);
+   }
+   function sync() {
+@@ -97,7 +97,7 @@
+     if (!frame) { epoch = performance.now(); frame = requestAnimationFrame(tick); }
+   }
+   window.repoBrandMotion = Object.freeze({
+-    setActive(value) { wanted = !!value; sync(); },
++    setActive(value) { if (!value && !wanted) return; wanted = !!value; sync(); },
+     setVariant(value) { const next = Object.hasOwn(variants, value) && variants[value] ? value : 'default'; if (next === variant) return; variant = next; reset(); epoch = performance.now(); },
+     setIntro(key, loops = 2, complete = () => {}) {
+       if (!key) { intro = null; return; }
+diff --git a/desktop/renderer/styles.css b/desktop/renderer/styles.css
+index 54ff23e..b1cba19 100644
+--- a/desktop/renderer/styles.css
++++ b/desktop/renderer/styles.css
+@@ -8,6 +8,8 @@
+ /* Restrained ambient light surrounds the original Repo Company mark. */
+ .website-fallback{background:#101713}
+ .entry-atmosphere{position:absolute;inset:0;overflow:hidden;pointer-events:none}
++.website-fallback:is([data-phase="sign-in"],[data-phase="error"]) .entry-atmosphere::before,
++.website-fallback:is([data-phase="sign-in"],[data-phase="error"]) .entry-atmosphere::after{animation:none}
+ .entry-atmosphere::before{content:"";position:absolute;inset:-18%;background:radial-gradient(ellipse at 19% 22%,#a8b4970d,transparent 44%),radial-gradient(ellipse at 84% 77%,#ac985f0c,transparent 45%),radial-gradient(ellipse at 48% 100%,#6f949708,transparent 58%);animation:repo-atmosphere 32s ease-in-out infinite alternate}
+ .entry-atmosphere::after{content:"";position:absolute;inset:-40px;background:radial-gradient(circle at 16% 28%,#e5e7d74d 0 1px,transparent 2.5px),radial-gradient(circle at 79% 19%,#e5e7d726 0 1px,transparent 2px),radial-gradient(circle at 28% 73%,#e5e7d738 0 1px,transparent 3px),radial-gradient(circle at 87% 61%,#e5e7d733 0 1px,transparent 2px),radial-gradient(circle at 63% 87%,#e5e7d726 0 1px,transparent 2.5px),radial-gradient(circle at 9% 90%,#e5e7d71a 0 1px,transparent 2px);opacity:.5;animation:repo-dust 24s ease-in-out infinite alternate}
+ .connection-card{position:relative;width:min(370px,100%);padding-bottom:24px}
+diff --git a/desktop/tests/account.test.cjs b/desktop/tests/account.test.cjs
+index 03715a4..b75a7e3 100644
+--- a/desktop/tests/account.test.cjs
++++ b/desktop/tests/account.test.cjs
+@@ -55,3 +55,60 @@ test('sign-in verifies once and waits for any older session check before verifyi
+   assert.equal(requests, 4);
+   assert.equal(account.identity, session.user.id);
+ });
++
++test('identity and profile checks overlap without trusting a partial result', async () => {
++  for (const first of ['profile', 'identity']) {
++    const checks = { profile: Promise.withResolvers(), identity: Promise.withResolvers() };
++    const started = new Set();
++    const account = setup(async url => {
++      const key = url.includes('/auth/') ? 'identity' : 'profile';
++      started.add(key);
++      await checks[key].promise;
++      return good(url);
++    });
++    const pending = account.refresh();
++    await new Promise(setImmediate);
++    assert.deepEqual(started, new Set(['identity', 'profile']));
++    checks[first].resolve();
++    await new Promise(setImmediate);
++    assert.equal(account.identity, null);
++    assert.equal(account.snapshot().status, 'checking');
++    checks[first === 'profile' ? 'identity' : 'profile'].resolve();
++    await pending;
++    assert.equal(account.snapshot().status, 'online');
++  }
++});
++
++test('invalid credentials promptly cancel an outstanding profile read', async () => {
++  let cancelled = false;
++  const account = setup(async (url, { signal }) => {
++    if (url.includes('/auth/')) return new Response('{}', {status: 401});
++    return new Promise((_, reject) => signal.addEventListener('abort', () => {
++      cancelled = true;
++      reject(signal.reason);
++    }));
++  });
++  await account.refresh();
++  assert.equal(cancelled, true);
++  assert.equal(account.snapshot().status, 'signed-out');
++  assert.equal(account.token, null);
++});
++
++test('social and reward notifications avoid duplicate checks but rotations, actions and sign-out are honored', async () => {
++  let current = session, calls = 0;
++  const account = setup(url => { calls++; return good(url); }, async () => current);
++  await account.refresh();
++  for (let i = 0; i < 10; i++) await account.refreshIfSessionChanged();
++  assert.equal(calls, 2);
++  await account.requireOnline();
++  assert.equal(calls, 4);
++  current = { ...session, access_token: 'refreshed-token' };
++  await account.refreshIfSessionChanged();
++  assert.equal(calls, 6);
++  assert.equal(account.token, current.access_token);
++  current = null;
++  await account.refreshIfSessionChanged();
++  assert.equal(account.snapshot().status, 'signed-out');
++  assert.equal(account.identity, null);
++  assert.equal(account.token, null);
++});
+diff --git a/desktop/tests/compare-overhead.cjs b/desktop/tests/compare-overhead.cjs
+new file mode 100644
+index 0000000..b1b0748
+--- /dev/null
++++ b/desktop/tests/compare-overhead.cjs
+@@ -0,0 +1,91 @@
++'use strict';
++const { _electron } = require('playwright');
++const assert = require('node:assert/strict'), fs = require('node:fs/promises'), path = require('node:path');
++const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
++const baseline=process.argv[2]&&path.resolve(process.argv[2]);
++const output=path.resolve(process.argv[3]||path.join(__dirname,'../qa/launcher-overhead.json'));
++if(!baseline)throw Error('Supply the desktop directory of a clean 0.1.41 checkout.');
++async function bench(root) {
++  const profile = await fs.mkdtemp(path.join(require('node:os').tmpdir(),'repo-perf-'));
++  const env = { ...process.env, REPO_LAUNCHER_FIXTURES:'1', REPO_LAUNCHER_HIDDEN_TEST:'1', REPO_LAUNCHER_TEST_PROFILE:profile };
++  delete env.ELECTRON_RUN_AS_NODE;
++  const app=await _electron.launch({executablePath:require('electron'),args:[root, '--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'],env});
++  try{
++    const shell=await app.firstWindow();await shell.waitForFunction(()=>window.repoLauncher, null, {timeout:5000});
++    await shell.waitForFunction(async()=> (await repoLauncher.getState()).portalReady);
++    let portal;
++    for(let i=0;i<100&&!portal;i++) {portal=app.context().pages().find(p=>p.url().startsWith('https://repocompany.uk/'));await wait(50);}
++    assert.ok(portal, JSON.stringify(app.context().pages().map(p=>p.url())));
++    await portal.locator('#sign-in').evaluate(n=>n.click());
++    await shell.evaluate(()=>repoLauncher.refresh());
++    await portal.evaluate(()=>{
++      const dialog=document.createElement('dialog');
++      dialog.id='account-menu';
++      dialog.innerHTML='<nav class="account-tabs"><button data-tab="profile" role="tab">Profile</button></nav><footer class="account-footer"></footer>';
++      document.body.append(dialog);
++      window.__media={reparty:{open:false,active:true,playing:true,canControl:true,connected:true,volume:44,title:'Fixture room'},voice:{active:false}};
++      window.tick=position=>{
++        __media.reparty.suno={id:'c72dcf81-5611-4c75-9a62-07a9c9e51fa8',position,sampledAt:Date.now(),playing:true};
++        dispatchEvent(new CustomEvent('repo-media-state',{detail:__media}));
++      };
++      tick(0);
++    });
++    await portal.waitForFunction(()=>document.getElementById('launcher-library-panel'));
++    await wait(700);
++    const qa = {hidden:await portal.locator('#launcher-library-panel img').count()};
++    const requests=()=>app.evaluate(()=>globalThis.__repoLauncherTestServices.stats.requests);
++    const art=async()=>[...new Set((await requests()).filter(url=>url.includes('/account-assets/')||url.includes('/original-case-assets/')))];
++    qa.hiddenArtworkRequests=(await art()).length;
++    await shell.evaluate(()=>{window.__samples=0;window.__unsub=repoLauncher.onState(()=>__samples++);});
++    const cpu=()=>app.evaluate(({app,webContents})=>{
++      const ids = new Set(webContents.getAllWebContents().filter(w=>w.getURL().startsWith('repo-launcher://app/index.html')||w.getURL().startsWith('https://repocompany.uk/')).map(w=>w.getOSProcessId()));
++      return Object.fromEntries(app.getAppMetrics().filter(r=>r.type==='Browser'||ids.has(r.pid)).map(r=>[r.pid,r.cpu.cumulativeCPUUsage]));
++    });
++    const start=await cpu(), started=performance.now();
++    for (let i=1;i<=20;i++){await portal.evaluate(i=>tick(i),i);await wait(125);}
++    await wait(320);
++    const end=await cpu();
++    assert.equal(Object.keys(start).length,3);
++    assert.deepEqual(Object.keys(start),Object.keys(end));
++    assert.ok(Object.keys(start).every(pid=>end[pid]>=start[pid]),JSON.stringify({start,end}));
++    qa.sampleCpuMs=Math.round(1000*Object.keys(start).reduce((sum,pid)=>sum+end[pid]-start[pid],0));
++    qa.wallMs=Math.round(performance.now()-started);
++    qa.stateBroadcasts=await shell.evaluate(()=>__samples);
++    qa.lastPosition=await shell.evaluate(async()=>(await repoLauncher.getState()).media.reparty.suno.position);
++    const req=(await requests()).length;
++    for(let i=0;i<5;i++) {
++      await portal.evaluate(()=>dispatchEvent(new Event('repo-account-state')));
++      await wait(320);
++    }
++    qa.accountChecks=(await requests()).slice(req).filter(url=>url.endsWith('/api/dashboard/state')||url.endsWith('/auth/v1/user')).length;
++    await portal.evaluate(()=>{document.querySelector('#account-menu').showModal();document.querySelector('#launcher-library-tab').click();});
++    await portal.waitForFunction(()=>document.querySelectorAll('#launcher-library-panel img').length===6);
++    qa.open=await portal.locator('#launcher-library-panel img').count();
++    await wait(500);
++    qa.openArtworkRequests=(await art()).length;
++    assert.equal(qa.open,6);
++    await portal.evaluate(()=>{document.getElementById('sign-out').click();dispatchEvent(new Event('repo-account-state'));});
++    await shell.waitForFunction(async()=> (await repoLauncher.getState()).account.status==='signed-out',null,{timeout:4000});
++    qa.signedOut=true;
++    return qa;
++  } finally {
++    await app.close();
++    await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});
++  }
++}
++(async()=>{
++  await fs.mkdir(path.dirname(output),{recursive:true});
++  const report=[];
++  for(let i=0; i<3; i++){
++    const results={};
++    for(const name of (i%2?['after','before']:['before','after'])){
++      results[name]=await bench(name==='before'?baseline:path.resolve(__dirname,'..'));
++      console.log(i,name,results[name]);
++    }
++    report.push(results);
++    assert.equal(results.after.accountChecks,0);
++    assert.equal(results.after.hiddenArtworkRequests,0);
++    assert.equal(results.after.lastPosition,20);
++    await fs.writeFile(output,JSON.stringify(report,null,2));
++  }
++})().catch(err=>{console.error(err);process.exitCode=1;});
+diff --git a/desktop/tests/launch-presentation-desktop.cjs b/desktop/tests/launch-presentation-desktop.cjs
+index 6fd2fba..26bcc40 100644
+--- a/desktop/tests/launch-presentation-desktop.cjs
++++ b/desktop/tests/launch-presentation-desktop.cjs
+@@ -63,10 +63,10 @@ async function compositor(page) {
+       await poll(() => shell.evaluate(() => repoLauncher.getState()), s => s.activeGame?.id === id && !s.activeGame.loading);
+       const timing=await poll(()=>shell.evaluate(id=>__introTimes[id],id),time=>time?.finish);
+       const elapsed = Date.now() - started, logoElapsed = timing.finish - timing.start;
+-      // Renderer tests prove the exact 5.6s intro. This integration also waits
++      // Renderer tests prove the exact 2.8s intro. This integration also waits
+       // for the real game document, which can take longer on a busy test host.
+-      assert.ok(elapsed >= 7400 && elapsed < 45000, 'Disc and two loops must precede the ready game.');
+-      assert.ok(logoElapsed >= 5300 && logoElapsed < 30000, `${id} reveal took ${logoElapsed}ms (${elapsed}ms including the disc).`);
++      assert.ok(elapsed >= 4600 && elapsed < 45000, 'Disc and one loop must precede the ready game.');
++      assert.ok(logoElapsed >= 2500 && logoElapsed < 30000, `${id} reveal took ${logoElapsed}ms (${elapsed}ms including the disc).`);
+       await game.waitForFunction(id => id === 'morogue' ? !!window.__moratalesSurvivor : id === 'moratales' ? !!window.__moratalesMenu?.active : !!window.REPO_MANAGER_CAREER && !window.REPO_MANAGER_LAUNCHER.paused, id);
+       const timeline = await portal.evaluate(() => __launchTimeline.slice(-2));
+       assert.equal(timeline[1].curtain, '1'); assert.ok(timeline[1].at - timeline[0].at >= 1850);
+diff --git a/desktop/tests/lifecycle.test.cjs b/desktop/tests/lifecycle.test.cjs
+index 78f0736..bb6849d 100644
+--- a/desktop/tests/lifecycle.test.cjs
++++ b/desktop/tests/lifecycle.test.cjs
+@@ -871,6 +871,7 @@ test('All three games require both their own completed intro and a ready game do
+   for (const gameId of ['morogue','moratales','manager']) for (const first of ['document','intro']) {
+     const h=nativePresenceHarness({pendingLoad:true,completeManagerIntro:false});h.run('portalSession=async()=>({user:{id:"original-account"}});');
+     const opening=h.run('play('+JSON.stringify(gameId)+')');await new Promise(r=>setImmediate(r));const view=h.windows[0];
++    assert.equal(h.run('state().activeGame.introLoops'),1);
+     assert.equal(view.visible,false);assert.equal(view.muted,true);assert.equal(h.run('state().gameVisible'),false);
+     await h.run('executeCommand("game-intro-complete","stale")');assert.equal(view.visible,false);
+     await assert.rejects(h.run('openMessages()'),/Wait for your game/);
+@@ -942,6 +943,51 @@ test('shell controls cannot be invoked by the remote portal and social status ac
+   await h.invoke(event, 'social-state', value); assert.deepEqual({ ...h.run('state()').social }, value);
+ });
+ 
++test('portal account notifications leave game update checks and external scans to login, refresh and timers', async () => {
++  const h = nativePresenceHarness(), sender = { sender: h.contents, senderFrame: h.frame };
++  let sessions = 0, scans = 0;
++  h.context.fixture.account.refreshIfSessionChanged = async () => { sessions++; };
++  h.context.activity = { tick() { scans++; }, snapshot() { return {}; } };
++  h.run('externalActivity=activity; previousConnectionStatus="signed-out"; accountChanged()');
++  await h.run('updateSweep');
++  assert.equal(h.checks(), 1);
++  assert.equal(scans, 1);
++  h.run('accountChanged()');
++  for (let i = 0; i < 4; i++) await h.invoke(sender, 'account-changed');
++  assert.equal(sessions, 4);
++  assert.equal(h.checks(), 1);
++  assert.equal(scans, 1);
++  await h.invoke(sender, 'refresh');
++  assert.equal(h.checks(), 2);
++  h.run('account.state.status="signed-out";accountChanged()');
++  assert.equal(scans, 2);
++  assert.equal(h.portal.visible, false);
++});
++
++test('Reparty clock and duplicate inbox samples keep playback synchronized without window layout or broadcasts', async () => {
++  const h = nativePresenceHarness(), sender = { sender: h.contents, senderFrame: h.frame };
++  let broadcasts = 0, layouts = 0, position = 0;
++  h.context.fixture.mainWindow.getContentSize = () => { layouts++; return [1480, 940]; };
++  h.context.broadcastState = () => { broadcasts++; };
++  h.context.playback = { update(room) { position = room.suno.position; } };
++  h.run('broadcast=broadcastState; sunoPlayback=playback');
++  const media = { reparty: { active: true, open: true, suno: { id: 'c72dcf81-5611-4c75-9a62-07a9c9e51fa8', position: 0, sampledAt: 1, playing: true } }, voice: {} };
++  await h.invoke(sender, 'media-state', media);
++  for (let i = 1; i <= 20; i++) {
++    media.reparty.suno.position = i;
++    await h.invoke(sender, 'media-state', media);
++    await h.invoke(sender, 'social-state', { unread: 0, callActive: false });
++  }
++  assert.equal(position, 20);
++  assert.equal(layouts, 1);
++  assert.equal(broadcasts, 1);
++  media.voice.active = true;
++  await h.invoke(sender, 'media-state', media);
++  await h.invoke(sender, 'social-state', { unread: 1, callActive: false });
++  assert.equal(broadcasts, 3);
++  assert.equal(layouts, 1);
++});
++
+ test('portal visibility distinguishes the foreground inbox from a running hidden website', async () => {
+   const h = nativePresenceHarness(), notifications = [], host = h.context.fixture.mainWindow;
+   h.contents.send = (channel, value) => { if (channel === 'launcher:portal-visibility') notifications.push(value); };
+diff --git a/desktop/tests/login-desktop.cjs b/desktop/tests/login-desktop.cjs
+index 372dcc5..3896904 100644
+--- a/desktop/tests/login-desktop.cjs
++++ b/desktop/tests/login-desktop.cjs
+@@ -22,6 +22,7 @@ async function run(){
+   const hiddenPortal=()=>app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].contentView.children[0].getVisible()===false);
+   try{
+     let shell=await start();await shell.locator('#sign-in-form').waitFor({state:'visible'});
++    assert.deepEqual(await shell.locator('.entry-atmosphere').evaluate(e=>['::before','::after'].map(p=>getComputedStyle(e,p).animationName)),['none','none']);
+     assert.equal(await hiddenPortal(),true);await shell.keyboard.press('Escape');assert.equal(await hiddenPortal(),true);
+     assert.match(await shell.evaluate(async()=>{try{await repoLauncher.navigate('home');return 'bypassed';}catch(e){return e.message;}}),/Sign in/);
+     await shell.waitForTimeout(400);await shell.screenshot({path:path.join(output,'sign-in.png'),timeout:10000});
+diff --git a/desktop/tests/morogue-brand-motion.cjs b/desktop/tests/morogue-brand-motion.cjs
+index 0418cda..bae3a26 100644
+--- a/desktop/tests/morogue-brand-motion.cjs
++++ b/desktop/tests/morogue-brand-motion.cjs
+@@ -15,7 +15,8 @@ const selector=selectors[gameId];
+    Object.defineProperty(performance,'now',{value:()=>window.motionTime});
+    window.stepMotion=t=>{window.motionTime=t;const pending=[...callbacks.values()];callbacks.clear();for(const cb of pending)cb(t);};
+    window.fixture={entryVisible:true,portalReady:true,account:{status:'online'},activeGame:{id:gameId,name:gameId,loading:true},library:{}};
+-   window.repoLauncher={getState:async()=>fixture,onState:fn=>{window.receiveFixture=fn;return()=>{};}};
++   const listeners=new Set();window.receiveFixture=state=>listeners.forEach(fn=>fn(state));
++   window.repoLauncher={getState:async()=>fixture,onState:fn=>{listeners.add(fn);return()=>listeners.delete(fn);}};
+   },gameId);
+   await page.goto(pathToFileURL(path.join(__dirname,'../renderer/index.html')).href);
+   await page.waitForFunction(()=>window.repoBrandMotion&&window.receiveFixture);
+@@ -34,9 +35,13 @@ const selector=selectors[gameId];
+   await page.evaluate(()=>stepMotion(21599));assert.equal(await page.evaluate(()=>completions),0);
+   await page.evaluate(()=>stepMotion(21600));assert.equal(await page.evaluate(()=>completions),1);
+   await page.evaluate(()=>{repoBrandMotion.setIntro('two-loops',2,()=>completions++);repoBrandMotion.setActive(true);stepMotion(30000);});assert.equal(await page.evaluate(()=>completions),1,'Repeated state updates must not restart a completed intro.');
++  await page.evaluate(()=>{repoBrandMotion.setIntro('one-loop',1,()=>completions++);repoBrandMotion.setActive(true);stepMotion(31000);stepMotion(33799);});
++  assert.equal(await page.evaluate(()=>completions),1);
++  await page.evaluate(()=>stepMotion(33800));assert.equal(await page.evaluate(()=>completions),2);
+   await page.emulateMedia({reducedMotion:'reduce'});
+-  await page.evaluate(()=>{repoBrandMotion.setIntro('reduced',2,()=>completions++);repoBrandMotion.setActive(true);stepMotion(40000);stepMotion(45600);});assert.equal(await page.evaluate(()=>completions),2);assert.equal(await page.locator('.motion-rest').getAttribute('opacity'),'1');
+-  await page.evaluate(()=>{repoBrandMotion.setIntro('cancelled',2,()=>completions++);repoBrandMotion.setActive(true);stepMotion(60000);repoBrandMotion.setIntro(null);repoBrandMotion.setActive(false);stepMotion(80000);});assert.equal(await page.evaluate(()=>completions),2);
++  await page.evaluate(()=>{repoBrandMotion.setIntro('reduced',1,()=>completions++);repoBrandMotion.setActive(true);stepMotion(40000);});assert.equal(await page.evaluate(()=>completions),3);assert.equal(await page.locator('.motion-rest').getAttribute('opacity'),'1');
++  await page.emulateMedia({reducedMotion:'no-preference'});
++  await page.evaluate(()=>{repoBrandMotion.setIntro('cancelled',1,()=>completions++);repoBrandMotion.setActive(true);stepMotion(60000);repoBrandMotion.setIntro(null);repoBrandMotion.setActive(false);stepMotion(80000);});assert.equal(await page.evaluate(()=>completions),3);
+   assert.deepEqual(errors,[]);console.log('PASS '+gameId+': 140 rendered frames, exact loop seam, two-loop completion once, reduced-motion timing, cancellation, game selection and generic update animation. Preview: '+output);
+  }finally{await browser.close();}
+ })().catch(e=>{console.error(e);process.exitCode=1;});
+diff --git a/desktop/tests/suno-playback.test.cjs b/desktop/tests/suno-playback.test.cjs
+index 6cccde7..1a1c88c 100644
+--- a/desktop/tests/suno-playback.test.cjs
++++ b/desktop/tests/suno-playback.test.cjs
+@@ -1,5 +1,5 @@
+ const test=require('node:test'),assert=require('node:assert/strict');
+-const {isSunoFrame,syncState}=require('../lib/suno-playback.cjs');
++const {isSunoFrame,syncState,SunoPlayback}=require('../lib/suno-playback.cjs');
+ const id='c72dcf81-5611-4c75-9a62-07a9c9e51fa8',origin='https://repocompany.uk';
+ function frame(url='https://suno.com/embed/'+id){const top={url:origin+'/'},parent={url:origin+'/reparty/',parent:top};return {url,parent,top};}
+ test('Suno controls are limited to the current track inside the portal Reparty frame',()=>{
+@@ -15,3 +15,20 @@ test('sync state carries only bounded playback data, never source URLs or code',
+  assert.deepEqual(safe,{id,position:86400,sampledAt:1,playing:true});
+  for(const input of [null,{}, {id:'bad',position:2,sampledAt:1},{id,position:NaN,sampledAt:1},{id,position:2,sampledAt:Infinity}])assert.equal(syncState(input),null);
+ });
++
++test('the background clock runs only for an active Suno room and stops on disposal', () => {
++ const contents = Object.assign(new (require('node:events').EventEmitter)(), { isDestroyed: () => false, mainFrame: { framesInSubtree: [] } });
++ const playback = new SunoPlayback(contents, origin);
++ assert.equal(playback.timer, null);
++ const room = { active: true, suno: { id, position: 0, sampledAt: Date.now(), playing: true } };
++ playback.update(room);
++ const clock = playback.timer;
++ assert.ok(clock);
++ playback.update(room);
++ assert.equal(playback.timer, clock);
++ playback.update({active:true, suno:null});
++ assert.equal(playback.timer, null);
++ playback.update(room);
++ contents.emit('destroyed');
++ assert.equal(playback.timer, null);
++});
+diff --git a/reparty/tools/LOW-POWER.md b/reparty/tools/LOW-POWER.md
+new file mode 100644
+index 0000000..ed91584
+--- /dev/null
++++ b/reparty/tools/LOW-POWER.md
+@@ -0,0 +1,30 @@
++# Reparty performance overlay
++
++The embedded player at /reparty/ has newer guest access, VDO.Ninja and queue code than this release branch. Build the overlay against the verified deployed version so those features stay in place. The script reads public static assets only. It makes no API calls and performs no deployment.
++
++## Reproduce
++
++From the repository root with Node and Playwright installed, use a fresh scratch path outside the repository.
++
++```powershell
++node reparty/tools/build-low-power.cjs ../reparty-test --capture
++node tools/test-reparty-low-power.cjs ../reparty-test
++node tools/test-reparty-low-power.cjs ../reparty-test --plain
++```
++
++Omit `--capture` to rebuild offline from the saved `live/` folder. The builder checks the exact SHA-256 of the HTML and all three changed sources before generating any output. Review any new live release and rebase the transform before updating these pins. Tests use Edge on Windows by default, or set `CHROME_BIN` to a Chromium executable. They mock accounts, networking and media providers. They never enter a real room.
++
++The comparison loads a local copy of the deployed UI and then the patched UI in fresh pages. Four mock participants have decorated frames by default. The `--plain` run tests the same room without frames. Each test lets the page settle, then collects Chromium's renderer main thread CPU time, task time, style recalculations, avatar canvas clears and DOM mutations for five seconds. Change `REPARTY_SAMPLE_MS` to lengthen the sample. Monitor refresh rate, CPU load and GPU acceleration can affect results. The numbers describe UI overhead, excluding video decoding, network latency, real streams, other renderer processes and the rest of the machine.
++
++## Changes and checks
++
++- The room keeps static frame art on the small avatars. It avoids continuous particle overlays, redundant portrait rebuilds on profile refresh, and perpetual sparkle repaints on watch progress bars. Level-up celebrations still work. The track meter and Suno decorations animate briefly when playback starts.
++- Unchanged snapshots leave the controls alone. A timestamp alone cannot trigger another toolbar update. The playback position and real state changes continue to reach the parent. Leaving a room shuts down the three room-specific timers.
++- Hidden or covered UI skips timeline rendering. The playback correction loop, room subscription, snapshots, watch clock rules, messages and Suno queue advancement continue on their existing schedules.
++- The test verifies that the queue, control state, chat, room settings, visibility changes, hidden playback, mock Suno advancement, VDO iframe, mute, pause, resume and leave still work. Real multi-user sessions, protected media, provider decoding and packaged launcher playback require a staging check.
++
++## Release scope
++
++The four files under `optimized/reparty/` are a small overlay for the existing /reparty/ deployment. Preserve the existing origin, headers and all unchanged assets at their current URLs. Serve the three new, content-named files alongside the existing files before switching only the embedded /reparty/ entry HTML. Keep its no-store policy, guest and room query strings, and current routing. The capitalized /Reparty portal belongs to a separate layer. Keep the original HTML for rollback. To revert, restore that HTML and keep both generations of referenced assets available for existing sessions.
++
++A full site release from this branch would roll back newer features. Do not replace the deployed player with the legacy reparty/ tree here. Once the deployed source is reconciled with this repository, port these changes into that source and retire this transform.
+diff --git a/reparty/tools/build-low-power.cjs b/reparty/tools/build-low-power.cjs
+new file mode 100644
+index 0000000..b5c6ef2
+--- /dev/null
++++ b/reparty/tools/build-low-power.cjs
+@@ -0,0 +1,189 @@
++'use strict';
++// This checkout predates guest and VDO support. Patch only verified deployed inputs.
++// See LOW-POWER.md. No publishing, configuration changes or authenticated traffic.
++const fs = require('node:fs');
++const path = require('node:path');
++const {createHash} = require('node:crypto');
++const assert = require('node:assert/strict');
++const hash = text => createHash('sha256').update(text).digest('hex');
++const pinned = {
++  'index.html':'7a7ca5b21cf48939f9894ee1206ee22ab9319f67deab7976e13de2b7d20ce54f',
++  'app.js':'5c61e11ce43ae33e2dbcd674530c489647c49d3baa9996704b1c7ae97e973c96',
++  'profiles.js':'47df9a8c8fdcc5875b31f01ce2fb73a0a9c0f6d51855e1caf78366c1fb8aa993',
++  'viewing.css':'b43c902cd2c6214b40964a02df92e3f25d1cf653cf708aaec9fb344cd091768d'
++};
++const once = (src,find,replace) => {
++  assert.equal(src.split(find).length,2,'Unexpected source for '+find);
++  return src.replace(find,()=>replace);
++};
++
++async function capture(root) {
++  const origin='https://repocompany.uk';
++  const visited=new Set();
++  async function read(url) {
++    const {pathname,origin:host}=url;
++    if (visited.has(pathname) || pathname==='/vendor/supabase.js') return;
++    assert.equal(host,origin);
++    assert.ok(pathname==='/reparty/' || /^\/(?:reparty\/|assets\/reparty\/)?[\w-]+\.(?:m?js|css|svg)$/.test(pathname));
++    visited.add(pathname);
++    const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000)});
++    if(!response.ok)throw Error(pathname+' HTTP '+response.status);
++    const text=await response.text();
++    const file=path.join(root,pathname,pathname.endsWith('/')?'index.html':'');
++    fs.mkdirSync(path.dirname(file),{recursive:true});
++    fs.writeFileSync(file,text);
++    const deps=text.matchAll(/(?:src=|href=|from |import |@import )["']([./\w-]+\.(?:js|mjs|css|svg)(?:\?v=[0-9a-f]{12})?)["']/g);
++    await Promise.all(Array.from(deps,m=>read(new URL(m[1],url))));
++  }
++  await read(new URL('/reparty/?embedded=1',origin));
++}
++
++function profiles(src) {
++  // Retain the full frame image. Tiny roster/chat avatars don't need two
++  // 320x320 canvases and a continuous overlay renderer per participant.
++  src=once(src,'window.repoAvatar?.hydrate(element); window.repoFrames?.hydrate(element);picture(element,profile);',
++    "const frame = element.querySelector('.repo-avatar-frame');\n    frame?.removeAttribute('data-avatar-frame');\n    frame?.querySelector('canvas')?.remove();\n    window.repoAvatar?.hydrate(element);picture(element,profile);");
++  src=once(src,'profiles = new Map((data.profiles', 'const old = profiles;\n        profiles = new Map((data.profiles');
++  return once(src,"        document.querySelectorAll('.avatar[data-user-id]').forEach(paint);",String.raw`        const changed = new Set();
++        for (const id of new Set([...old.keys(), ...profiles.keys()])) {
++          if (JSON.stringify(old.get(id)) !== JSON.stringify(profiles.get(id))) changed.add(id);
++        }
++        document.querySelectorAll('.avatar[data-user-id]').forEach(element => {
++          const id = element.dataset.userId;
++          if (changed.has(id)) paint(element);
++          else if (profiles.get(id)?.photo_version && !element.querySelector('.repo-profile-photo')) {
++            picture(element,profiles.get(id)); // Retry a failed download, even when the profile hasn't changed.
++          }
++        });`);
++}
++
++function styles(src) {
++  // Static flecks keep the same texture without repainting every visible rail on every display refresh.
++  src=once(src,' animation: level-motes 9s linear infinite;','');
++  src=once(src,'@keyframes level-motes { to { background-position: 39px 0,57px 0; } }\n','');
++  return src+String.raw`
++/* Use a short cue on track start. The meter remains visible throughout playback. */
++.queue[data-playing="true"] .track-meter i { animation-iteration-count: 1; }
++.music-art .music-light, .music-art .music-mark { animation-iteration-count: 1; }
++html[data-repo-portal-visible="false"] :is(.track-meter i, .music-light, .music-mark) { animation-play-state: paused; }
++`;
++}
++
++const presentation=String.raw`// An embedded room can stay connected while its dialog is closed or a game
++// covers the launcher. Keep media and sync running, skip invisible presentation.
++const panel = window.frameElement?.closest('#repo-reparty');
++const portal = window.frameElement?.ownerDocument.documentElement;
++let visible = true;
++function syncPresentation() {
++  visible = !document.hidden && (!panel || panel.open) && portal?.dataset.repoPortalVisible !== 'false';
++  document.documentElement.dataset.repoPortalVisible = String(visible);
++}
++const visibility = new MutationObserver(syncPresentation);
++function observePresentation() {
++  if (panel) visibility.observe(panel, {attributes:true, attributeFilter:['open']});
++  if (portal) visibility.observe(portal, {attributes:true, attributeFilter:['data-repo-portal-visible']});
++  syncPresentation();
++}
++observePresentation();
++document.addEventListener('visibilitychange', syncPresentation);
++addEventListener('pagehide', () => visibility.disconnect());
++addEventListener('pageshow', event => { if (event.persisted) observePresentation(); });
++
++function setLabel(id, value) {
++  const target = $(id);
++  if (target.textContent !== value) target.textContent = value;
++}
++function publishMedia() {
++  const next = mediaState();
++  setLabel('workspaceRoomName', next.room || 'Rooms');
++  setLabel('workspaceConnection', next.connected ? 'Connected' : next.active ? 'Reconnecting…' : 'Choose a room');
++  // A new wall-clock stamp on its own is not a playback change. Preserve
++  // position and all control fields in both the signature and the message.
++  const signature = JSON.stringify(next, (key,value) => key === 'sampledAt' ? undefined : value);
++  if (signature === lastMediaState) return;
++  lastMediaState = signature;
++  if (parent !== window) parent.postMessage({type:'repo-reparty-state',state:next},location.origin);
++}
++let mediaTimer, watchTimer, timelineTimer;
++function startRoomTimers() {
++  mediaTimer = setInterval(publishMedia, 2000);
++  watchTimer = setInterval(watchClock.sample, 1000);
++  timelineTimer = setInterval(updatePlayback, 500);
++}
++function stopRoomTimers() {
++  clearInterval(mediaTimer);
++  clearInterval(watchTimer);
++  clearInterval(timelineTimer);
++}
++`;
++
++function player(src) {
++  src=src.slice(0,src.indexOf('function publishMedia()'))+presentation+src.slice(src.indexOf('function saveAudio()'));
++  src=once(src,'setInterval(watchClock.sample, 1000);\ndocument.addEventListener', 'document.addEventListener');
++  src=once(src,'  watchClock.finish();','  stopRoomTimers();\n  watchClock.finish();');
++  src=once(src,"  applySnapshot(data);\n  $('lobby').close();","  applySnapshot(data);\n  startRoomTimers();\n  $('lobby').close();");
++  src=once(src,'  room = data.room;',String.raw`  const nameChanged = !room || room.name !== data.room.name;
++  const modeChanged = !room || JSON.stringify(room.settings) !== JSON.stringify(data.room.settings);
++  const countChanged = latestMembers.length !== data.members.length;
++  const oldQueue = queueSignature;
++  room = data.room;
++  if (nameChanged) {`);
++  src=once(src,'  latestMembers = data.members;\n  renderModes();','  }\n  latestMembers = data.members;\n  if (modeChanged) renderModes();');
++  src=once(src,'  setConnected(true,','  if (!connectionReady || playbackChanged || nameChanged || countChanged || oldQueue !== queueSignature) {\n  setConnected(true,');
++  src=once(src,"  $('togglePlay').setAttribute('aria-label', room.playback.playing ? 'Pause for everyone' : 'Play for everyone');\n",'');
++  src=once(src,'  profiles.refresh([','  }\n  profiles.refresh([');
++  src=once(src,'  mediaControls();\n  if (playbackChanged)','  if (playbackChanged)');
++  src=once(src,"  $('queue').dataset.playing = String(!!room.playback.playing);",String.raw`  const playing = String(!!room.playback.playing);
++  if ($('queue').dataset.playing !== playing) $('queue').dataset.playing = playing;`);
++  src=once(src,'    if (!person) continue;','    if (!person || previous === ms) continue;');
++  src=once(src,'setInterval(() => {\n  if (vdoActive()) {',String.raw`function updatePlayback() {
++  const show = visible && !$('television').classList.contains('controls-asleep');
++  if (vdoActive()) {`);
++  src=once(src,'}, 500);\n\nasync function run','}\n\nasync function run');
++  src=once(src,"    $('seek').max = duration; $('seek').value = Math.min(position, duration);",
++    "    if (show) updateSeek(duration, Math.min(position, duration));");
++  src=once(src,"  if (document.activeElement !== $('seek')) { $('seek').max = Math.max(duration, 1); $('seek').value = current; }",
++    "  if (show && document.activeElement !== $('seek')) updateSeek(Math.max(duration, 1), current);");
++  src=once(src,'function updatePlayback() {',String.raw`function updateSeek(max, value) {
++  const seek = $('seek');
++  if (seek.max !== String(max)) seek.max = max;
++  if (seek.value !== String(value)) seek.value = value;
++}
++function updatePlayback() {`);
++  const start=src.indexOf('function updatePlayback() {');
++  const end=src.indexOf('async function run',start);
++  const progress=src.slice(start,end).replaceAll(/\$\('videoTime'\)\.textContent = (.*);/g,"if (show) setLabel('videoTime', $1);");
++  assert.equal(progress.match(/if \(show\) setLabel/g).length,3);
++  return src.slice(0,start)+progress+src.slice(end);
++}
++
++function build(workspace) {
++  const folder=path.join(workspace,'live','reparty');
++  const src={};
++  for (const [name,expected] of Object.entries(pinned)) {
++    const text=fs.readFileSync(path.join(folder,name),'utf8');
++    assert.equal(hash(text),expected,name+' no longer matches the reviewed release. Check changes before building.');
++    src[name]=text;
++  }
++  const dest=path.join(workspace,'optimized','reparty');
++  const assets={};
++  function asset(name,text) {
++    const key='low-power-'+hash(text).slice(0,16)+'-'+name;
++    assets[key]=text;
++    return key;
++  }
++  const profile=asset('profiles.js',profiles(src['profiles.js']));
++  const app=asset('app.js',once(player(src['app.js']),'./profiles.js?v=8a3541de0c90','./'+profile));
++  const css=asset('viewing.css',styles(src['viewing.css']));
++  assets['index.html']=once(once(src['index.html'],'app.js?v=5c61e11ce43a',app),'viewing.css?v=b43c902cd2c6',css);
++  fs.mkdirSync(dest,{recursive:true});
++  for (const [name,text] of Object.entries(assets))fs.writeFileSync(path.join(dest,name),text);
++  console.log('Reparty overlay:',Object.keys(assets).join(', '));
++}
++async function main() {
++  const workspace=path.resolve(process.argv[2] || '../reparty-test');
++  if (process.argv.includes('--capture')) await capture(path.join(workspace,'live'));
++  build(workspace);
++}
++if(require.main===module)main().catch(error=>{console.error(error);process.exitCode=1;});
++module.exports={build};
+diff --git a/repo-header-mascots.js b/repo-header-mascots.js
+index eb4b167..b30ec42 100644
+--- a/repo-header-mascots.js
++++ b/repo-header-mascots.js
+@@ -45,7 +45,8 @@
+       if (reduced.matches || !visible()) { reset(); return; }
+       const dt = previous ? Math.min((now - previous) / 1000, .05) : 0;
+       previous = now; clock += dt;
+-      const active = hovered || focused;
++      // A parked pointer or keyboard focus should not animate a logo forever.
++      const active = (hovered || focused) && clock < 6.4;
+       activity += ((active ? 1 : 0) - activity) * (1 - Math.exp(-dt * 9));
+       draw(clock, activity, active);
+       if (!active && activity < .002) { reset(); return; }
+diff --git a/repo-reparty-hover.js b/repo-reparty-hover.js
+index fa4d133..808e664 100644
+--- a/repo-reparty-hover.js
++++ b/repo-reparty-hover.js
+@@ -7,18 +7,18 @@
+   const shadow=host.attachShadow({mode:'open'});
+   shadow.innerHTML='<style>:host{display:block}svg{display:block;width:100%;height:100%;overflow:visible}.motion-core,.motion-arcs,.motion-trails,.motion-sparks{opacity:0}</style>'+window.repoBrandArt.markup;
+   const svg=shadow.querySelector('svg');svg.setAttribute('viewBox','0 0 512 512');svg.setAttribute('aria-hidden','true');
+-  const motion=window.repoRepartyIntro.createMotion(svg,window.repoBrandArt.outline),duration=window.repoRepartyIntro.duration,rest=duration*.45,cycle=duration+900;
+-  const trigger=host.closest('button')||host;let hovered=false,focused=false,frame=0,start=null;
++  const motion=window.repoRepartyIntro.createMotion(svg,window.repoBrandArt.outline),duration=window.repoRepartyIntro.duration,rest=duration*.45;
++  const trigger=host.closest('button')||host;let frame=0,start=null;
+   const reset=()=>{cancelAnimationFrame(frame);frame=0;start=null;motion.draw(rest);host.dataset.animating='false';};
+-  function tick(now){frame=0;if(document.hidden||reduced.matches||!host.isConnected){reset();return;}if(start===null)start=now;const elapsed=now-start,phase=elapsed%cycle;
+-   if(!(hovered||focused)&&phase>=duration){reset();return;}
+-   motion.draw((rest+Math.min(phase,duration))%duration);
++  function tick(now){frame=0;if(document.hidden||reduced.matches||!host.isConnected||document.documentElement.dataset.repoPortalVisible==='false'||host.closest('dialog:not([open])')){reset();return;}if(start===null)start=now;const elapsed=now-start;
++   if(elapsed>=duration){reset();return;}
++   motion.draw((rest+elapsed)%duration);
+    frame=requestAnimationFrame(tick);
+   }
+   function wake(){if(!frame&&!reduced.matches&&!document.hidden){host.dataset.animating='true';frame=requestAnimationFrame(tick);}}
+-  trigger.addEventListener('pointerenter',()=>{hovered=true;wake();});trigger.addEventListener('pointerleave',()=>{hovered=false;});
+-  trigger.addEventListener('focus',()=>{focused=trigger.matches(':focus-visible');if(focused)wake();});trigger.addEventListener('blur',()=>{focused=false;});
+-  const stop=()=>{hovered=false;focused=false;reset();};controllers.push(stop);reset();
++  trigger.addEventListener('pointerenter',wake);
++  trigger.addEventListener('focus',()=>{if(trigger.matches(':focus-visible'))wake();});
++  controllers.push(reset);reset();
+  }
+  window.repoRepartyHover={mount};
+  document.querySelectorAll('[data-reparty-mascot]').forEach(mount);
+diff --git a/repo-reparty-intro.js b/repo-reparty-intro.js
+index c3cb073..55acb7f 100644
+--- a/repo-reparty-intro.js
++++ b/repo-reparty-intro.js
+@@ -6,7 +6,7 @@
+   const ease=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
+   const shape=p=>'M'+p.map(v=>v.map(n=>n.toFixed(2)).join(' ')).join('L')+'Z';
+   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+-  let active=null;
++  let active=null, introduced=false;
+   function createMotion(svg,outline) {
+     function el(tag,attrs,parent=svg){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent.append(n);return n;}
+     function sample(d,scale=1){const path=el('path',{d,visibility:'hidden'}),length=path.getTotalLength();const points=Array.from({length:200},(_,i)=>{const p=path.getPointAtLength(length*i/200);return[p.x*scale,p.y*scale];});path.remove();return points;}
+@@ -38,7 +38,8 @@
+   }
+   function play(drawer){
+     active?.finish(false);
+-    if(!drawer.open||reduce.matches||!window.repoBrandArt)return;
++    if(!drawer.open||reduce.matches||!window.repoBrandArt||introduced)return;
++    introduced=true;
+     const host=document.createElement('div');host.className='repo-reparty-opening';host.tabIndex=-1;
+     host.setAttribute('role','status');host.setAttribute('aria-label','Opening Reparty');
+     const shadow=host.attachShadow({mode:'open'});
+@@ -54,7 +55,17 @@
+       if(restore&&focused&&drawer.open)(previous?.isConnected&&drawer.contains(previous)?previous:drawer.querySelector('iframe,button'))?.focus({preventScroll:true});
+     }
+     const visible=()=>!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false';
+-    function tick(now){frame=0;if(finished)return;if(!drawer.open){finish(false);return;}if(!visible()){last=null;return;}if(last!==null)elapsed+=Math.max(0,now-last);last=now;if(elapsed>=duration){motion.draw(duration);finish();return;}motion.draw(elapsed);frame=requestAnimationFrame(tick);}
++    function tick(now){
++      frame=0;
++      if(finished)return;
++      if(!drawer.open){finish(false);return;}
++      if(!visible()){last=null;return;}
++      if(last!==null)elapsed+=Math.max(0,now-last);
++      last=now;
++      if(elapsed>=900){finish();return;}
++      motion.draw(elapsed*duration/900);
++      frame=requestAnimationFrame(tick);
++    }
+     function sync(){cancelAnimationFrame(frame);frame=0;last=null;if(!finished&&visible())frame=requestAnimationFrame(tick);}
+     function closed(){if(!drawer.open)finish(false);}
+     function preference(){if(reduce.matches)finish();}
+diff --git a/repo-wibs-intro.js b/repo-wibs-intro.js
+index 7b75f09..371a2a9 100644
+--- a/repo-wibs-intro.js
++++ b/repo-wibs-intro.js
+@@ -155,14 +155,15 @@
+   'use strict';
+   const {outline,markup} = window.repoBrandArt;
+   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+-  const openingDuration = 4000;
++  const openingDuration = 1200;
++  let introduced = false;
+   let active = null;
+   window.repoWibsIntro = Object.freeze({
+     attachHover(host,trigger,drawer){
+       let motion=null,frame=0,start=0;
+       function stop(){cancelAnimationFrame(frame);frame=0;host.classList.remove('is-animating');}
+       const visible=()=>drawer.open&&!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false'&&host.getClientRects().length;
+-      function tick(now){frame=0;if(reduce.matches||!visible()){stop();return;}motion.draw(1200+(now-start)%2400);frame=requestAnimationFrame(tick);}
++      function tick(now){frame=0;if(reduce.matches||!visible()||now-start>=2400){stop();return;}motion.draw(1200+now-start);frame=requestAnimationFrame(tick);}
+       function play(){
+         if(frame||reduce.matches||!visible())return;
+         if(!motion){const shadow=host.attachShadow({mode:'open'});shadow.innerHTML=`<style>:host{position:relative}svg{display:block;width:100%;height:100%;overflow:visible;opacity:0;fill:#f4ecd6;stroke:none}:host(.is-animating) svg{opacity:1}.motion-core,.motion-arcs,.motion-trails,.motion-sparks{opacity:0}</style>${markup}`;const svg=shadow.querySelector('svg');svg.setAttribute('viewBox','10 100 492 338');svg.setAttribute('aria-hidden','true');motion=window.createWibsBrandMotion(svg,outline);}
+@@ -175,7 +176,8 @@
+     },
+     play(drawer) {
+       active?.finish(false);
+-      if (!drawer.open || reduce.matches) return;
++      if (!drawer.open || reduce.matches || introduced) return;
++      introduced = true;
+       const host = document.createElement('div');
+       host.className = 'repo-wibs-opening';
+       host.tabIndex = -1;
+@@ -227,7 +229,7 @@
+         if (last !== null) elapsed += Math.max(0, now - last);
+         last = now;
+         if (elapsed >= openingDuration) { finish(); return; }
+-        // Play the entire approved 4.8-second choreography in four seconds.
++        // Play once per page lifetime. Reopening returns directly to the workspace.
+         motion.draw(elapsed * motion.duration / openingDuration);
+         frame = requestAnimationFrame(tick);
+       }
+diff --git a/repo-wibsworth-logo.js b/repo-wibsworth-logo.js
+index fc293df..aa86538 100644
+--- a/repo-wibsworth-logo.js
++++ b/repo-wibsworth-logo.js
+@@ -201,7 +201,7 @@
+     }
+     function active(){return searching||hovered||focused||activity>0||searchMix>0;}
+     function tick(now){
+-      raf=0;if(destroyed||!visible||!inViewport||document.hidden)return;
++      raf=0;if(destroyed||!visible||!inViewport||document.hidden||document.documentElement.dataset.repoPortalVisible==='false')return;
+       if(reduced.matches){updateState();draw();return;}
+       const dt=last?Math.min((now-last)/1000,.045):0;last=now;
+       const blend=1-Math.exp(-dt*3.8),pointerBlend=1-Math.exp(-dt*5.5);
+@@ -216,7 +216,7 @@
+     function start(){
+       if(destroyed)return;
+       if(raf)cancelAnimationFrame(raf);raf=0;last=0;
+-      if(!visible||!inViewport||document.hidden)return;
++      if(!visible||!inViewport||document.hidden||document.documentElement.dataset.repoPortalVisible==='false')return;
+       if(!attempted){attempted=true;try{init();canvas.hidden=false;fallback.hidden=true;host.dataset.renderer='webgl';resize();}catch{useFallback();}}
+       updateState();draw();
+       if(ready&&active()&&!reduced.matches)raf=requestAnimationFrame(tick);
+@@ -237,6 +237,7 @@
+     listen(host,'focus',()=>{focused=host.matches(':focus-visible');start();});
+     listen(host,'blur',()=>{focused=false;start();});
+     listen(document,'visibilitychange',start);
++    listen(window,'repo-launcher-portal-visibility',start);
+     listen(reduced,'change',()=>{if(reduced.matches){activity=searchMix=clock=px=py=0;}updateState();start();});
+     listen(canvas,'webglcontextlost',event=>{event.preventDefault();cancelAnimationFrame(raf);raf=0;useFallback();});
+     listen(canvas,'webglcontextrestored',()=>{if(destroyed)return;try{init();canvas.hidden=false;fallback.hidden=true;host.dataset.renderer='webgl';resize();start();}catch{useFallback();}});
+diff --git a/repo-workspace.js b/repo-workspace.js
+index f090d38..738e806 100644
+--- a/repo-workspace.js
++++ b/repo-workspace.js
+@@ -39,7 +39,11 @@
+   const roomList=el('nav','ws-room-list');roomList.setAttribute('aria-label','Open rooms');roomList.append(button('Browse rooms',()=>control('rooms')));
+   rpScroll.append(roomsHeading,roomList);rpSide.append(rpScroll);rpBody.append(rpSide);reparty.append(rpBody);
+   window.repoPaneResize?.mount({host:rpBody,edge:'left',key:'repo-reparty-left-v1',label:'Resize rooms sidebar',initial:()=>innerWidth>=1600?300:innerWidth<=1100?226:260,min:210,max:480,available:()=>rpBody.clientWidth-520,apply:n=>rpBody.style.setProperty('--rp-left',n+'px')});
+-  function media(){const state=window.repoMedia?.getState();wibs.dataset.callActive=String(!!state?.voice?.active);reparty.dataset.callActive=wibs.dataset.callActive;}
++  function media(){
++    const active=String(!!window.repoMedia?.getState().voice?.active);
++    if(wibs.dataset.callActive!==active)wibs.dataset.callActive=active;
++    if(reparty.dataset.callActive!==active)reparty.dataset.callActive=active;
++  }
+   function syncTheme(){const style=getComputedStyle(document.documentElement),vars={};for(const name of ['bg','surface','raised','ink','muted','accent','line','selected','hover','on-accent'])vars[name]=style.getPropertyValue('--wibs-'+name).trim();reparty.dataset.lightTheme=wibs.dataset.lightTheme||'false';reparty.style.colorScheme=wibs.style.colorScheme;reparty.querySelector('iframe')?.contentWindow?.postMessage({type:'repo-workspace-theme',vars,light:wibs.dataset.lightTheme==='true'},location.origin);}
+   function select(nextView){
+     const changed=view!==nextView;view=nextView;wibs.dataset.workspaceView=view;reparty.dataset.workspaceView=view;
+@@ -63,11 +67,16 @@
+   function openAI(){if(transition('wibsworth',openAI))return;window.repoMessaging.open('',{intro:false,workspace:'wibsworth'});if(!wibs.open)return;select('wibsworth');window.repoRoutes?.enter('wibsworth');window.accountMenu?.close({route:false});input.focus({preventScroll:true});}
+   // The dock's original editor lives in Wibs; Reparty uses the existing shared settings dialog.
+   bottom.addEventListener('click',event=>{if(view!=='reparty')return;if(event.target.closest('.rc-account-settings')){event.stopImmediatePropagation();window.repoMedia.openSettings();}else if(event.target.closest('.rc-self-profile')){event.stopImmediatePropagation();window.repoReparty.close();window.accountMenu?.open({tab:'profile'});}},true);
++  let roomsKey='';
+   addEventListener('message',event=>{
+     if(event.origin!==location.origin||event.source!==reparty.querySelector('iframe')?.contentWindow)return;
+-    if(event.data?.type==='repo-reparty-state'){syncTheme();return;}
++    // The frame's load event, view changes and theme events already sync the palette.
+     if(event.data?.type!=='repo-reparty-rooms'||!Array.isArray(event.data.rooms))return;
+-    roomList.replaceChildren();const current=window.repoReparty?.getState().roomId;
++    const current=window.repoReparty?.getState().roomId;
++    const key=JSON.stringify([current,event.data.rooms.slice(0,60).map(r=>[r.id,r.name,r.people])]);
++    if(key===roomsKey&&roomList.childElementCount)return;
++    roomsKey=key;
++    roomList.replaceChildren();
+     for(const r of event.data.rooms.slice(0,60)){if(!/^[a-f0-9]{12}$/.test(r.id)||typeof r.name!=='string')continue;const b=button('',()=>control('join',r.id));b.classList.toggle('is-current',r.id===current);b.append(el('span','','◖  '+r.name.slice(0,80)),el('small','',Number.isSafeInteger(r.people)&&r.people>0?r.people+' listening':'Open room'));roomList.append(b);}
+     if(!roomList.children.length)roomList.append(button('Browse rooms',()=>control('rooms')));
+   });
+diff --git a/tools/messaging-test-server.cjs b/tools/messaging-test-server.cjs
+index 9909aaf..9416561 100644
+--- a/tools/messaging-test-server.cjs
++++ b/tools/messaging-test-server.cjs
+@@ -28,7 +28,9 @@ async function createFixture(fixtureOptions={}){
+  const pictureSource=fs.readFileSync(path.join(root,'functions/api/profile-picture.js'),'utf8').replace("import config from '../../dashboard-config.json';",'const config='+JSON.stringify(config)+';').replaceAll("'../../lib/profile-photos.mjs'",JSON.stringify(require('node:url').pathToFileURL(path.join(root,'lib/profile-photos.mjs')).href)).replaceAll("'../../lib/chat-images.mjs'",JSON.stringify(imageImport));
+  const onPictureRequest=(await import('data:text/javascript;base64,'+Buffer.from(pictureSource).toString('base64'))).onRequest;
+  const dashboardSource=fs.readFileSync(path.join(root,'functions/api/dashboard/[[path]].js'),'utf8').replace("import config from '../../../dashboard-config.json';",'const config='+JSON.stringify(config)+';').replace("import frameCatalog from '../../../avatar-frame-catalog.json';",'const frameCatalog='+fs.readFileSync(path.join(root,'avatar-frame-catalog.json'),'utf8')+';').replace("import avatarCatalog from '../../../account-assets/avatar-v2/catalog.json';",'const avatarCatalog='+fs.readFileSync(path.join(root,'account-assets/avatar-v2/catalog.json'),'utf8')+';');
+- const onDashboardRequest=(await import('data:text/javascript;base64,'+Buffer.from(dashboardSource).toString('base64'))).onRequest;
++ // Data URLs have no directory for resolving the play activity module.
++ const dashboardModule=dashboardSource.replace("'../../../lib/play-activity.mjs'",JSON.stringify(require('node:url').pathToFileURL(path.join(root,'lib/play-activity.mjs')).href));
++ const onDashboardRequest=(await import('data:text/javascript;base64,'+Buffer.from(dashboardModule).toString('base64'))).onRequest;
+  const onRepartyProfiles=(await import('data:text/javascript;base64,'+Buffer.from(profileSource).toString('base64'))).onRequestGet;
+  for(const [username,id]of Object.entries(people))sql.prepare('INSERT INTO dashboard_players(username,user_id,display_name) VALUES(?,?,?)').run(username,id,username[0].toUpperCase()+username.slice(1));
+  sql.prepare("INSERT INTO dashboard_friendships VALUES('alice','bob','alice','accepted',?)").run(Date.now());
+diff --git a/tools/test-community-intro.cjs b/tools/test-community-intro.cjs
+index f270557..ae5ab1a 100644
+--- a/tools/test-community-intro.cjs
++++ b/tools/test-community-intro.cjs
+@@ -3,69 +3,119 @@ const assert = require('node:assert/strict');
+ const path = require('node:path'), fs = require('node:fs');
+ const {chromium} = require('playwright');
+ const {createFixture} = require('./messaging-test-server.cjs');
++
+ (async () => {
+   const fixture = await createFixture(), browser = await chromium.launch({channel: 'msedge', headless: true});
+   try {
+     const context = await fixture.browserContext(browser, 'alice'), page = await context.newPage(), errors = [];
+     page.on('pageerror', error => errors.push(error.message));
+-    await page.emulateMedia({reducedMotion: 'no-preference'});
++    page.setDefaultTimeout(6500);
++    const out = path.resolve(__dirname, '../../intro-qa');
++    fs.mkdirSync(out, {recursive: true});
++    await page.clock.install();
+     await page.addInitScript(() => {
+       window.__micRequests = 0;
+       navigator.mediaDevices.getUserMedia = async () => { window.__micRequests++; throw Error('Opening chat must not request a microphone'); };
+     });
+-    await page.goto(fixture.base);
+-    await page.waitForFunction(() => window.repoCommunity && window.repoAccount.state.user);
++    const intro = page.locator('.repo-wibs-opening'), drawer = page.locator('#repo-messages');
++    const body = intro.locator('.wibs-body'), layout = page.locator('.rc-layout');
++    async function load(reducedMotion = 'no-preference') {
++      await page.emulateMedia({reducedMotion});
++      await page.goto(fixture.base);
++      await page.waitForFunction(() => window.repoCommunity && window.repoAccount.state.user && document.documentElement.dataset.repoAuth === 'ready');
++    }
++    async function firstOpen() {
++      await load();
++      await page.evaluate(() => repoMessaging.open());
++      await intro.waitFor();
++    }
++    const setVisible = visible => page.evaluate(visible => {
++      document.documentElement.dataset.repoPortalVisible = String(visible);
++      dispatchEvent(new CustomEvent('repo-launcher-portal-visibility', {detail: {visible}}));
++    }, visible);
++    await load();
++    // Advance animation frames explicitly so slow CI and screenshots cannot miss the short intro.
++    await page.clock.pauseAt(new Date(Date.now() + 1000));
+     await page.locator('.repo-message-launch').click();
+-    const intro = page.locator('.repo-wibs-opening');
+     await intro.waitFor();
+     assert.equal(await intro.locator('button, p').count(), 0, 'The opening has no visible text or Skip button');
+-    await page.evaluate(() => { window.__introStarted = performance.now(); window.__firstIntro = document.querySelector('.repo-wibs-opening'); });
+-    assert.equal(await page.locator('.rc-layout').evaluate(node => node.inert), true);
+-    const body = intro.locator('.wibs-body'), before = await body.getAttribute('d');
+-    await page.waitForTimeout(600);
++    assert.equal(await intro.evaluate(node => document.activeElement === node), true);
++    assert.equal(await layout.evaluate(node => node.inert), true);
++    const before = await body.getAttribute('d');
++    await page.clock.runFor(480);
+     assert.notEqual(await body.getAttribute('d'), before, 'The approved mascot must animate');
+-    await page.evaluate(() => repoMessaging.open());
+-    assert.equal(await page.evaluate(() => window.__firstIntro === document.querySelector('.repo-wibs-opening')), true, 'Already-open chat must not restart the intro');
+-    await page.waitForTimeout(1500);
+-    const out = path.resolve(__dirname, '../../../outputs'); fs.mkdirSync(out, {recursive: true});
++    assert(await page.evaluate(() => {
++      const first = document.querySelector('.repo-wibs-opening');
++      repoMessaging.open();
++      return first === document.querySelector('.repo-wibs-opening');
++    }), 'Already-open chat must not restart the intro');
+     await page.screenshot({path: path.join(out, 'wibs-community-opening.png')});
+-    await intro.waitFor({state: 'detached', timeout: 5000});
+-    const elapsed = await page.evaluate(() => performance.now() - window.__introStarted);
+-    assert(elapsed >= 3700 && elapsed < 4800, `Expected about four seconds, got ${elapsed}ms`);
+-    assert.equal(await page.locator('.rc-layout').evaluate(node => node.inert), false);
++    await page.clock.runFor(700);
++    assert.equal(await intro.count(), 1, 'Intro still active at 1180 ms');
++    await page.clock.runFor(60);
++    assert.equal(await intro.count(), 0, 'Intro should finish after 1200 ms plus frame scheduling');
++    assert.equal(await layout.evaluate(node => node.inert), false);
++    assert(await drawer.evaluate(node => node.contains(document.activeElement)), 'Focus returns inside the Wibs workspace');
+     assert.equal(await page.evaluate(() => window.__micRequests), 0);
+-    const brand=page.locator('.rc-community-identity'),mascot=brand.locator('.rc-wibs-brand');
+-    assert.equal(await brand.innerText(),'');assert.equal(await brand.getAttribute('aria-label'),'Wibs');assert.equal(await brand.locator('.publisher-mark').count(),0);const brandBox=await brand.boundingBox(),mascotBox=await mascot.boundingBox();assert(mascotBox.width>=90);assert(Math.abs(mascotBox.x+mascotBox.width/2-(brandBox.x+brandBox.width/2))<1);
+-    await brand.hover();await page.waitForFunction(()=>document.querySelector('.rc-wibs-brand').classList.contains('is-animating'));
+-    const paw=mascot.locator('.wibs-rightPaw'),still=await paw.getAttribute('transform');await page.waitForTimeout(1600);assert.notEqual(await paw.getAttribute('transform'),still);
+-    await page.screenshot({path:path.join(out,'wibs-sidebar-hover-preview.png')});
+-    await page.mouse.move(1200,600);await page.waitForFunction(()=>!document.querySelector('.rc-wibs-brand').classList.contains('is-animating'));
+-    await page.emulateMedia({reducedMotion:'reduce'});await brand.hover();assert.equal(await mascot.evaluate(n=>n.classList.contains('is-animating')),false);await page.emulateMedia({reducedMotion:'no-preference'});await page.mouse.move(1200,600);
+-    // Existing desktop IPC opens the same page; hide/show must pause the motion.
+-    await page.evaluate(() => { repoMessaging.close(); document.documentElement.dataset.repoLauncher = 'true'; });
+-    await page.evaluate(() => repoMessaging.open()); await intro.waitFor();
+-    await page.waitForTimeout(500);
+-    await page.evaluate(() => { document.documentElement.dataset.repoPortalVisible = 'false'; dispatchEvent(new CustomEvent('repo-launcher-portal-visibility', {detail: {visible: false}})); });
+-    const paused = await body.getAttribute('d'); await page.waitForTimeout(500);
++    const brand = page.locator('.rc-community-identity'), mascot = brand.locator('.rc-wibs-brand');
++    assert.equal(await brand.innerText(), '');
++    assert.equal(await brand.getAttribute('aria-label'), 'Wibs');
++    assert.equal(await brand.locator('.publisher-mark').count(), 0);
++    const brandBox = await brand.boundingBox(), mascotBox = await mascot.boundingBox();
++    assert(mascotBox.width >= 90);
++    assert(Math.abs(mascotBox.x + mascotBox.width / 2 - (brandBox.x + brandBox.width / 2)) < 1);
++    await brand.hover();
++    const animating = () => mascot.evaluate(node => node.classList.contains('is-animating'));
++    assert(await animating());
++    const paw = mascot.locator('.wibs-rightPaw'), still = await paw.getAttribute('transform');
++    await page.clock.runFor(1600);
++    assert.notEqual(await paw.getAttribute('transform'), still);
++    await page.screenshot({path: path.join(out, 'wibs-sidebar-hover-preview.png')});
++    await page.clock.runFor(850);
++    assert.equal(await animating(), false, 'Sidebar animation should stop even when the pointer stays over it');
++    await page.mouse.move(1200, 600);
++    await page.emulateMedia({reducedMotion: 'reduce'});
++    await brand.hover();
++    assert.equal(await animating(), false);
++    await page.emulateMedia({reducedMotion: 'no-preference'});
++    await page.mouse.move(1200, 600);
++    await page.evaluate(() => { repoMessaging.close(); repoMessaging.open(); });
++    assert.equal(await intro.count(), 0, 'Reopening Wibs on the same page should skip the intro');
++    assert(await drawer.evaluate(node => node.open));
++    assert.equal(await layout.evaluate(node => node.inert), false);
++
++    // Each remaining scenario needs the first opening of a fresh document.
++    await load();
++    await page.evaluate(() => { document.documentElement.dataset.repoLauncher = 'true'; repoMessaging.open(); });
++    await intro.waitFor();
++    await page.clock.runFor(120);
++    await setVisible(false);
++    const paused = await body.getAttribute('d');
++    await page.clock.runFor(1500);
+     assert.equal(await body.getAttribute('d'), paused);
+-    await page.evaluate(() => { document.documentElement.dataset.repoPortalVisible = 'true'; dispatchEvent(new CustomEvent('repo-launcher-portal-visibility', {detail: {visible: true}})); });
+-    await page.waitForTimeout(300); assert.notEqual(await body.getAttribute('d'), paused);
++    await setVisible(true);
++    await page.clock.runFor(250);
++    assert.notEqual(await body.getAttribute('d'), paused);
+     await page.evaluate(() => repoMessaging.close());
+     await intro.waitFor({state: 'detached'});
+-    await page.evaluate(() => { repoMessaging.close(); repoMessaging.open(); }); await intro.waitFor();
+-    await page.keyboard.press('Escape'); await intro.waitFor({state: 'detached'});
+-    assert.equal(await page.locator('#repo-messages').evaluate(node => node.open), false);
+-    await page.emulateMedia({reducedMotion: 'reduce'}); await page.evaluate(() => repoMessaging.open());
+-    assert.equal(await intro.count(), 0); assert.equal(await page.locator('.rc-layout').evaluate(node => node.inert), false);
+-    await page.emulateMedia({reducedMotion: 'no-preference'});
+-    await page.evaluate(() => { repoMessaging.close(); repoMessaging.open(); }); await intro.waitFor();
+-    await page.emulateMedia({reducedMotion: 'reduce'}); await intro.waitFor({state: 'detached'});
+-    await page.emulateMedia({reducedMotion: 'no-preference'});
+-    await page.evaluate(() => { repoMessaging.close(); repoMessaging.open(); }); await intro.waitFor();
++
++    await firstOpen();
++    await page.keyboard.press('Escape');
++    await intro.waitFor({state: 'detached'});
++    assert.equal(await drawer.evaluate(node => node.open), false);
++    await load('reduce');
++    await page.evaluate(() => repoMessaging.open());
++    assert.equal(await intro.count(), 0);
++    assert.equal(await layout.evaluate(node => node.inert), false);
++    await firstOpen();
++    await page.emulateMedia({reducedMotion: 'reduce'});
++    await intro.waitFor({state: 'detached'});
++    assert.equal(await layout.evaluate(node => node.inert), false);
++    await firstOpen();
+     await page.evaluate(() => { repoAccount.state.user = null; dispatchEvent(new Event('repo-account-state')); });
+     await intro.waitFor({state: 'detached'});
+-    assert.equal(await page.locator('#repo-messages').evaluate(node => node.open), false, 'Signing out cancels the opening');
++    assert.equal(await drawer.evaluate(node => node.open), false, 'Signing out cancels the opening');
+     assert.deepEqual(errors, []);
+-    console.log('PASS: four-second Wibs-only opening, no text or Skip button, no replay while open, no microphone capture, desktop visibility pause, close/logout/Escape cleanup and reduced-motion bypass.');
++    console.log('PASS Wibs 1.2 s once per page, focus, finite hover, no microphone, visibility pause, close, logout, Escape and reduced motion.');
+   } finally { await browser.close(); await fixture.close(); }
+ })().catch(error => { console.error(error); process.exitCode = 1; });
+diff --git a/tools/test-portal-performance.cjs b/tools/test-portal-performance.cjs
+new file mode 100644
+index 0000000..4af0d89
+--- /dev/null
++++ b/tools/test-portal-performance.cjs
+@@ -0,0 +1,228 @@
++'use strict';
++// A real portal, simulated verified profiles, no requests to outside services.
++// node tools/test-portal-performance.cjs base.mjs optimized.mjs asset-cache [seconds] [samples]
++const assert=require('node:assert/strict');
++const path=require('node:path'), fs=require('node:fs');
++const {pathToFileURL}=require('node:url');
++const {chromium}=require('playwright');
++const {createFixture}=require('./messaging-test-server.cjs');
++const root=path.resolve(__dirname,'..');
++const [base,optimized,cache,seconds='5',runs='1']=process.argv.slice(2);
++const read=file=>fs.readFileSync(file,'utf8');
++const docs=file=>JSON.parse(read(file).split('\n').find(line=>line.startsWith('const documents=')).trim().slice(16,-1));
++const origin='https://repocompany.uk';
++const pathFor=(dir,name)=>{const p=path.resolve(dir,'.'+name);return p.startsWith(path.resolve(dir)+path.sep)&&fs.existsSync(p)&&fs.statSync(p).isFile()?p:null;};
++async function run(){
++  const fixture=await createFixture();
++  const browser=await chromium.launch({channel:'msedge',headless:true,args:['--disable-background-networking','--mute-audio']}).catch(async e=>{await fixture.close();throw e;});
++  const errors=[],results=[];
++  async function open(file,signedIn=true,reduce=false){
++    const worker=(await import(pathToFileURL(path.resolve(file)).href)).default;
++    const inputs=docs(file);
++    const context=await fixture.browserContext(browser,'alice',{signedIn});
++    const files=new Map(),missing=new Set(),rpc=[];
++    await context.route(fixture.base+'/**',async route=>{
++      const req=route.request(),u=new URL(req.url()),name=u.pathname;
++      if(name.startsWith('/api/'))return route.fallback();
++      if(name==='/reparty/')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture player</title><script>window.sample=state=>parent.postMessage({type:"repo-reparty-state",state},location.origin)</script>'});
++      if(name==='/'||name.startsWith('/rc041-')){
++        const res=await worker.fetch(new Request(origin+name+u.search),{
++          HOME:{fetch:async()=>new Response(inputs[0].before,{headers:{'content-type':'text/html'}})},
++          SHELF:{fetch:async request=>new Response(fs.readFileSync(pathFor(path.join(path.dirname(file),'shelf'),new URL(request.url).pathname)),{headers:{'content-type':'image/webp'}})}
++        });
++        const data=Buffer.from(await res.arrayBuffer());
++        files.set(name,data.length);
++        return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:data});
++      }
++      const source=pathFor(cache,name)||pathFor(root,name);
++      if(source){files.set(name,fs.statSync(source).size);return route.fulfill({path:source});}
++      missing.add(name);return route.fulfill({status:404,body:''});
++    });
++    await context.route('https://morogue.repocompany.uk/**',async r=>{
++      await new Promise(done=>setTimeout(done,300));
++      await r.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture game</title>'});
++    });
++    const page=await context.newPage();page.setDefaultTimeout(14000);
++    await page.emulateMedia({reducedMotion:reduce?'reduce':'no-preference'});
++    page.on('pageerror',e=>{console.error(e.message,e.stack?.slice(0,340));errors.push(e.message);});
++    page.on('request',r=>{const p=new URL(r.url()).pathname;if(p.startsWith('/api/')||p.includes('/rpc/'))rpc.push(p);});
++    await page.addInitScript(()=>{
++      const metrics=window.probe={frames:0,clears:0,gradients:0,mutations:0};
++      for(const [impl,key,stat] of [[window,'requestAnimationFrame','frames'],[CanvasRenderingContext2D.prototype,'clearRect','clears'],[CanvasRenderingContext2D.prototype,'createRadialGradient','gradients']]){
++        const old=impl[key];impl[key]=function(...args){if(stat==='frames'||this.canvas.id==='atmosphere')metrics[stat]++;return old.apply(this,args);};
++      }
++      new MutationObserver(changes=>metrics.mutations+=changes.length).observe(document,{childList:true,attributes:true,subtree:true,characterData:true});
++    });
++    await page.goto(fixture.base+'/');
++    if(signedIn)await page.waitForSelector('.case-select');else await page.waitForSelector('#reparty-guest');
++    return {context,page,files,missing,rpc};
++  }
++  async function measure(file,label,i){
++    const {context,page:p,files,missing,rpc}=await open(file);
++    try{
++      const client=await context.newCDPSession(p);
++      await client.send('Performance.enable');
++      const metrics=async()=>Object.fromEntries((await client.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
++      async function sample(ms){
++        await p.evaluate(()=>{for(const k in probe)probe[k]=0;});
++        const a=await metrics();await p.waitForTimeout(ms);const b=await metrics();
++        const dt=b.Timestamp-a.Timestamp;
++        const rate=key=>+((b[key]-a[key])*1000/dt).toFixed(2);
++        const visible=await p.evaluate(()=>({...probe,running:document.getAnimations().filter(a=>a.playState==='running').map(a=>a.animationName)}));
++        return {duration:+dt.toFixed(2),threadMsPerSec:rate('ThreadTime'),taskMsPerSec:rate('TaskDuration'),scriptsMsPerSec:rate('ScriptDuration'),styleCount:b.RecalcStyleCount-a.RecalcStyleCount,heapMiB:+(b.JSHeapUsedSize/1048576).toFixed(1),...visible};
++      }
++      assert.equal(await p.locator('.case-select').count(),8);
++      await p.waitForTimeout(1500);
++      assert.deepEqual([...missing],[]);
++      assert.deepEqual(await p.locator('#case-stack img').evaluateAll(imgs=>imgs.filter(img=>!img.naturalWidth).map(img=>img.src)),[]);
++      if(process.env.PORTAL_SCREENSHOTS)await p.screenshot({path:path.join(process.env.PORTAL_SCREENSHOTS,label+'-shelf.png')});
++      const entry={label,i,requests:[...files.keys()].filter(n=>/\.(js|css)$/.test(n)).length,
++        imageBytes:[...files].filter(([n])=>/\.(png|jpg|webp|svg)$/.test(n)).reduce((n,[,size])=>n+size,0),
++        audioFiles:[...files.keys()].filter(n=>/\.(mp3|wav)$/.test(n)).length,missing:[...missing],
++        frameRequests:rpc.filter(p=>p.endsWith('frame-rewards')).length};
++      entry.idle=await sample(Number(seconds)*1000);
++      console.log(JSON.stringify({...entry,phase:'idle'}));
++      if(label==='after'){assert.equal(entry.idle.clears,0);assert.equal(entry.idle.running.length,0);assert.ok(!files.has('/original-case-assets/open-case-stage-v3.png'));}
++      if(label==='after')assert.ok(entry.imageBytes<7000000);
++      if(i>0){results.push(entry);return;}
++      await p.evaluate(()=>window.repoReparty.open());
++      await p.waitForSelector('#repo-reparty[open] iframe');
++      await p.waitForSelector('.repo-reparty-opening',{state:'detached'});
++      await p.waitForTimeout(400);
++      await p.evaluate(()=>{
++        const child=document.querySelector('#repo-reparty iframe').contentWindow;
++        window.sendSample=position=>child.sample({position,active:true,title:'Fixture',room:'Test',playing:true,connected:true,canControl:true,volume:63,roomId:'0123456789ab',duration:100});
++        window.sendSample(0);
++      });
++      await p.waitForFunction(()=>repoMedia.getState().reparty.active);
++      await p.waitForTimeout(600);
++      await p.evaluate(()=>{let i=0;const timer=setInterval(()=>{sendSample(++i);if(i===20)clearInterval(timer);},65);});
++      entry.samples=await sample(1800);
++      assert.equal(await p.evaluate(()=>repoMedia.getState().reparty.position),20);
++      await p.evaluate(()=>window.repoMedia.openSettings());
++      assert.equal(await p.locator('.repo-media-volume input').inputValue(),'63');
++      await p.evaluate(()=>{document.querySelector('#repo-media-settings').close();repoReparty.close();});
++      await p.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='false';dispatchEvent(new CustomEvent('repo-launcher-portal-visibility',{detail:{visible:false}}));});
++      await p.waitForTimeout(600);
++      entry.covered=await sample(1400);
++      if(label==='after'){assert.equal(entry.covered.clears,0);assert.equal(entry.covered.running.length,0);}
++      await p.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='true';dispatchEvent(new CustomEvent('repo-launcher-portal-visibility',{detail:{visible:true}}));});
++      await p.getByRole('button',{name:'Select Morogue',exact:true}).focus();
++      await p.locator('#open-selected').click();
++      await p.waitForFunction(()=>!document.querySelector('#dashboard').classList.contains('home-mode'));
++      await p.waitForTimeout(650);
++      assert.ok(files.has('/original-case-assets/open-case-stage-v3.png'));
++      await p.locator('#case-preview').hover();
++      await p.waitForFunction(()=>Number(document.querySelector('#disc-spin').dataset.speed)>10);
++      if(label==='before')await p.mouse.move(1,1);
++      await p.waitForFunction(()=>Number(document.querySelector('#disc-spin').dataset.speed)===0);
++      await p.mouse.move(1,1);
++      if(label==='after'){
++        await p.locator('[data-shot]').first().click();
++        await p.waitForSelector('#gallery[open]');
++        await p.keyboard.press('Escape');
++        await p.waitForSelector('#gallery',{state:'hidden'});
++      }
++      entry.playToFrameMs=await p.evaluate(()=>new Promise(resolve=>{
++        const start=performance.now();
++        const observer=new MutationObserver(()=>{if(document.querySelector('#repo-web-game iframe')){observer.disconnect();resolve(Math.round(performance.now()-start));}});
++        observer.observe(document.getElementById('repo-web-game'),{childList:true});
++        document.querySelector('[data-note="Play"]').click();
++      }));
++      if(label==='after')assert.ok(entry.playToFrameMs<1500);
++      await p.waitForSelector('#repo-web-game .game-intro',{state:'detached'});
++      await p.getByRole('button',{name:'Exit game'}).click();
++      await p.waitForSelector('#repo-web-game',{state:'hidden'});
++      if(label==='after'){
++        assert.equal(await p.locator('#dashboard').evaluate(d=>d.inert),false);
++        await p.evaluate(()=>repoCollection.open());
++        await p.evaluate(()=>repoMessaging.open());
++        await p.waitForSelector('#repo-messages[open]');
++        await p.waitForSelector('.repo-wibs-opening',{state:'detached'});
++        await p.evaluate(()=>repoMessaging.close());
++        await p.evaluate(()=>repoReparty.open());
++        assert.equal(await p.locator('.repo-reparty-opening').count(),0);
++      }
++      results.push(entry);
++      console.log(JSON.stringify({label,phase:'interaction',samples:entry.samples,covered:entry.covered,playToFrameMs:entry.playToFrameMs}));
++    }finally{await context.close();}
++  }
++  async function combined(dir){
++    const {context,page}=await open(optimized);
++    const {fixture:room}=require('./test-reparty-low-power.cjs');
++    try{
++      await page.route(fixture.base+'/**',async route=>{
++        const req=route.request(),u=new URL(req.url());
++        if(req.frame()===page.mainFrame())return route.fallback();
++        const name=u.pathname==='/reparty/'?'/reparty/index.html':u.pathname;
++        if(name==='/vendor/supabase.js')return route.fulfill({contentType:'text/javascript',body:'('+room.toString()+')()'});
++        if(name==='/api/reparty-profiles'){
++          const profiles=u.searchParams.get('ids').split(',').map(user_id=>({user_id,frame_id:'ember-crown'}));
++          return route.fulfill({json:{profiles}});
++        }
++        for(const sub of ['optimized','live']){
++          const src=pathFor(path.join(dir,sub),name);
++          if(src)return route.fulfill({path:src});
++        }
++        return route.fallback();
++      });
++      await page.evaluate(()=>repoReparty.open());
++      const f=await page.locator('#repo-reparty iframe').elementHandle();
++      const player=await f.contentFrame();
++      await player.waitForFunction(()=>window.repoRepartyPlayer?.getState().listening&&document.querySelectorAll('.person .repo-avatar-frame img').length===4);
++      await page.waitForFunction(()=>repoReparty.getState().active);
++      await page.waitForSelector('.repo-reparty-opening',{state:'detached'});
++      if(process.env.PORTAL_SCREENSHOTS)await page.screenshot({path:path.join(process.env.PORTAL_SCREENSHOTS,'room.png')});
++      await page.evaluate(()=>repoReparty.close());
++      await player.waitForFunction(()=>document.documentElement.dataset.repoPortalVisible==='false');
++      assert.equal(await player.evaluate(()=>repoRepartyPlayer.getState().listening),true);
++      await page.evaluate(()=>repoReparty.open());
++      await player.waitForFunction(()=>document.documentElement.dataset.repoPortalVisible==='true');
++      await page.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='false';});
++      await player.waitForFunction(()=>document.documentElement.dataset.repoPortalVisible==='false');
++      await page.evaluate(()=>repoReparty.command('mute'));
++      await page.waitForFunction(()=>repoReparty.getState().muted);
++      await page.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='true';repoReparty.command('leave');});
++      await page.waitForFunction(()=>!repoReparty.getState().active);
++      await page.evaluate(()=>repoReparty.close());
++      await page.evaluate(()=>{
++        const box=document.createElement('div');
++        box.id='frame-preview-test';
++        box.style.cssText='position:fixed;left:100px;top:100px;width:38px;height:38px';
++        box.innerHTML=repoFrames.markup('ember-crown');
++        document.body.append(box);repoFrames.hydrate(box);
++      });
++      await page.waitForFunction(()=>document.querySelector('#frame-preview-test img').naturalWidth>0);
++      const preview=page.locator('#frame-preview-test canvas');
++      assert.equal(await preview.evaluate(c=>c.width),1);
++      await page.locator('#frame-preview-test').evaluate(el=>{el.style.width=el.style.height='150px';});
++      await page.waitForFunction(()=>document.querySelector('#frame-preview-test canvas').width===320);
++      const first=await preview.evaluate(c=>c.toDataURL());
++      await page.waitForTimeout(250);
++      assert.notEqual(await preview.evaluate(c=>c.toDataURL()),first);
++      await page.locator('#frame-preview-test').evaluate(el=>el.remove());
++      console.log('PASS integrated player, four frames, close, resume, launcher visibility, mute and leave');
++    } finally {await context.close();}
++  }
++  try{
++    if(process.env.PORTAL_REPARTY)await combined(process.env.PORTAL_REPARTY);
++    for(let i=0;i<Number(runs);i++){
++      const cases=[[base,'before'],[optimized,'after']];
++      for(const [file,label] of i%2?cases.reverse():cases)await measure(file,label,i);
++    }
++    const guest=await open(optimized,false);
++    assert.equal(await guest.page.locator('.case-select').count(),0);
++    assert.equal(await guest.page.locator('#reparty-guest').getAttribute('href'),'/reparty/?guest=1');
++    await guest.context.close();
++    const reduced=await open(optimized,true,true);
++    await reduced.page.setViewportSize({width:390,height:844});
++    await reduced.page.locator('#open-selected').click();
++    await reduced.page.waitForSelector('#dashboard:not(.home-mode)');
++    assert.equal(await reduced.page.locator('#dashboard').getAttribute('data-open-game'),'craftydd');
++    await reduced.context.close();
++    assert.deepEqual(errors,[]);
++    if(process.env.PORTAL_REPORT&&results.length)fs.writeFileSync(process.env.PORTAL_REPORT,JSON.stringify(results,null,2));
++    if(results.length)console.log('PASS idle, playback state, covered portal, disc, gallery, game launch and exit, guest login, mobile and reduced motion');
++  }finally{await browser.close();await fixture.close();}
++}
++run().catch(e=>{console.error(String(e.stack||e).slice(0,1600));process.exitCode=1;});
+diff --git a/tools/test-portal-worker.cjs b/tools/test-portal-worker.cjs
+new file mode 100644
+index 0000000..e233274
+--- /dev/null
++++ b/tools/test-portal-worker.cjs
+@@ -0,0 +1,73 @@
++'use strict';
++const assert=require('node:assert/strict');
++const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
++const {createHash}=require('node:crypto');
++const [base,dir]=process.argv.slice(2);
++const read=file=>fs.readFileSync(file,'utf8');
++const sha=b=>createHash('sha256').update(b).digest('hex');
++const data=(text,name)=>JSON.parse(text.split('\n').find(line=>line.startsWith('const '+name+'=')).trim().slice(7+name.length,-1));
++async function check(){
++  const prior=read(base),code=read(path.join(dir,'site.mjs'));
++  const report=JSON.parse(read(path.join(dir,'build.json'))),config=JSON.parse(read(path.join(dir,'wrangler.json')));
++  assert.equal(sha(prior),report.base);assert.equal(sha(code),report.output);
++  assert.deepEqual(config.services,[{binding:'HOME',service:'repocompany-comp-run'}]);
++  assert.equal(config.assets.binding,'SHELF');
++  assert.equal(config.routes.some(r=>r.pattern==='https://repocompany.uk/reparty/*'),false);
++  const original=data(prior,'documents'),updated=data(code,'documents'),assets=data(prior,'assets');
++  const built=data(code,'assets');
++  assert.deepEqual(updated.map(d=>d.before),original.map(d=>d.before));
++  const host='https://repocompany.uk';
++  const originHeaders={'content-type':'text/html; charset=utf-8','content-security-policy':"frame-ancestors 'self'",'x-frame-options':'SAMEORIGIN','cache-control':'private','etag':'origin'};
++  let input, calls=[];
++  const fallback=async()=>{calls.push('origin');return new Response(input,{headers:originHeaders});};
++  const scope=vm.createContext({fetch:fallback,Headers,Request,Response,URL,Uint8Array,atob});
++  vm.runInContext(code.replace('export default {','globalThis.portal = {'),scope);
++  const env={
++    HOME:{fetch:async()=>{calls.push('home');return new Response(input,{headers:originHeaders});}},
++    SHELF:{fetch:async req=>{
++      const img=path.basename(new URL(req.url).pathname);
++      return new Response(req.method==='HEAD'?null:fs.readFileSync(path.join(dir,'shelf',img)),{headers:{'content-type':'image/webp'}});
++    }}
++  };
++  const request=(route,method='GET')=>scope.portal.fetch(new Request(host+route,{method}),env);
++  let pages=0;
++  for(const route of config.routes.map(r=>r.pattern.slice(host.length)).filter(r=>!r.startsWith('/rc041-'))){
++    for(const [i,doc]of original.entries()){
++      input=doc.before;calls=[];
++      const res=await request(route.replace('*','Settings')+'?test=1');
++      assert.deepEqual(calls,[route==='/'?'home':'origin']);
++      const body=await res.text();
++      assert.equal(body,updated[i].after);
++      assert.equal(res.headers.get('content-security-policy'),originHeaders['content-security-policy']);
++      assert.equal(res.headers.get('x-frame-options'),'SAMEORIGIN');assert.equal(res.headers.get('etag'),null);
++      assert.match(res.headers.get('cache-control'),/no-cache/);
++      for(const name of ['repo-web-game.js','repo-login.js','dashboard-service.js','game-scenes.js']){
++        const ref=[...doc.after.matchAll(/<script src="([^"]+)"/g)].find(m=>m[1].includes(name))?.[1];
++        if(name==='game-scenes.js'){
++          const bundle=Object.keys(report.fresh).find(url=>url.endsWith('-collection.js'));
++          assert.ok(body.includes(bundle)&&built[bundle].includes(assets[ref.split('?')[0]]),'Preserve game catalogue in collection bundle');
++        }else assert.ok(ref&&body.includes(ref),'Preserve '+name);
++      }
++      pages++;
++    }
++  }
++  input='future upstream document';
++  assert.equal(await (await request('/')).text(),input);
++  assert.equal(await (await request('/Reparty','POST')).text(),input);
++  const paths=new Map([...Object.entries(assets).map(([route,body])=>[route,sha(body)]),...Object.entries(report.fresh)]);
++  for(const {name} of Object.values(report.inventory))paths.set(name,null);
++  calls=[];
++  for(const [route,digest]of paths){
++    const res=await request(route);
++    assert.equal(res.status,200);
++    assert.match(res.headers.get('cache-control'),/immutable/);
++    const body=Buffer.from(await res.arrayBuffer());
++    if(digest)assert.equal(sha(body),digest);
++    else {assert.ok(route.includes(sha(body).slice(0,16)));assert.equal(body.subarray(8,12).toString(),'WEBP');}
++    const head=await request(route,'HEAD');
++    assert.equal(head.status,200);assert.equal((await head.arrayBuffer()).byteLength,0);
++  }
++  assert.equal(calls.length,0);
++  console.log('PASS',pages,'dashboard route checks, fallback, unchanged access and game scripts, headers and',paths.size,'old and new asset pairs.');
++}
++check().catch(e=>{console.error(String(e.stack).slice(0,950));process.exitCode=1;});
+diff --git a/tools/test-reparty-intro.cjs b/tools/test-reparty-intro.cjs
+index 1305c00..31a9cbb 100644
+--- a/tools/test-reparty-intro.cjs
++++ b/tools/test-reparty-intro.cjs
+@@ -1,24 +1,83 @@
+ 'use strict';
+-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+-const {chromium}=require('playwright'),{createFixture}=require('./messaging-test-server.cjs');
+-(async()=>{const fixture=await createFixture(),browser=await chromium.launch({channel:'msedge',headless:true});try{
+- const context=await fixture.browserContext(browser,'alice'),page=await context.newPage(),errors=[];
+- page.on('pageerror',e=>errors.push(e.message));await page.emulateMedia({reducedMotion:'no-preference'});
+- await context.route('**/reparty/?*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Reparty room fixture</title><button>Player</button>'}));
+- await page.goto(fixture.base);await page.waitForFunction(()=>window.repoReparty&&window.repoAccount.state.user);
+- await page.getByRole('button',{name:'Reparty',exact:true}).first().click();
+- const intro=page.locator('.repo-reparty-opening'),piece=intro.locator('.reparty-morph>path').first();await intro.waitFor();
+- await page.evaluate(()=>{const rest=document.querySelector('.repo-reparty-opening').shadowRoot.querySelector('.motion-rest');window.__morphSeen=false;window.__returnSeen=false;new MutationObserver(()=>{if(rest.getAttribute('opacity')==='0')window.__morphSeen=true;if(__morphSeen&&rest.getAttribute('opacity')==='1')window.__returnSeen=true;}).observe(rest,{attributes:true,attributeFilter:['opacity']});});
+- const initial=await piece.getAttribute('d');assert.equal(await page.locator('#repo-reparty iframe').evaluate(n=>n.inert),true);
+- await page.waitForTimeout(700);assert.notEqual(await piece.getAttribute('d'),initial);await page.evaluate(()=>{window.__opening=document.querySelector('.repo-reparty-opening');repoReparty.open();});assert(await page.evaluate(()=>__opening===document.querySelector('.repo-reparty-opening')));
+- await page.waitForTimeout(350);const out=path.resolve(__dirname,'../../../outputs');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'reparty-logo-transition.png')});
+- await page.waitForFunction(()=>window.__returnSeen);assert.equal(await page.evaluate(()=>__morphSeen),true);
+- await intro.waitFor({state:'detached'});assert.equal(await page.locator('#repo-reparty iframe').evaluate(n=>n.inert),false);
+- await page.evaluate(()=>{repoReparty.close();repoReparty.open();});await intro.waitFor();await page.waitForTimeout(200);
+- await page.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='false';dispatchEvent(new Event('repo-launcher-portal-visibility'));});const paused=await piece.getAttribute('d');await page.waitForTimeout(300);assert.equal(await piece.getAttribute('d'),paused);
+- await page.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='true';dispatchEvent(new Event('repo-launcher-portal-visibility'));});await page.waitForTimeout(200);assert.notEqual(await piece.getAttribute('d'),paused);
+- await page.keyboard.press('Escape');await intro.waitFor({state:'detached'});assert.equal(await page.locator('#repo-reparty').evaluate(n=>n.open),false);
+- await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>repoReparty.open());assert.equal(await intro.count(),0);assert.equal(await page.locator('#repo-reparty iframe').evaluate(n=>n.inert),false);
+- await page.emulateMedia({reducedMotion:'no-preference'});await page.evaluate(()=>{repoReparty.close();repoReparty.open();});await intro.waitFor();await page.emulateMedia({reducedMotion:'reduce'});await intro.waitFor({state:'detached'});
+- assert.deepEqual(errors,[]);console.log('PASS: logo morphs into TV and returns before reveal; repeated open does not restart; focus/inert restored; launcher hiding pauses animation; Escape cancels; reduced motion skips and cleans up.');
+-}finally{await browser.close();await fixture.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
++const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
++const {chromium} = require('playwright'), {createFixture} = require('./messaging-test-server.cjs');
++
++(async () => {
++  const fixture = await createFixture(), browser = await chromium.launch({channel: 'msedge', headless: true});
++  try {
++    const context = await fixture.browserContext(browser, 'alice'), page = await context.newPage(), errors = [];
++    page.on('pageerror', error => errors.push(error.message));
++    page.setDefaultTimeout(6500);
++    await context.route('**/reparty/?*', route => route.fulfill({contentType: 'text/html', body: '<!doctype html><title>Reparty room fixture</title><button>Player</button>'}));
++    const out = path.resolve(__dirname, '../../intro-qa');
++    fs.mkdirSync(out, {recursive: true});
++    await page.clock.install();
++    const intro = page.locator('.repo-reparty-opening'), piece = intro.locator('.reparty-morph>path').first();
++    const rest = intro.locator('.motion-rest'), frame = page.locator('#repo-reparty iframe');
++    const blocked = () => frame.evaluate(node => Boolean(node.closest('[inert]')));
++    async function load(reducedMotion = 'no-preference') {
++      await page.emulateMedia({reducedMotion});
++      await page.goto(fixture.base);
++      await page.waitForFunction(() => window.repoReparty && window.repoAccount.state.user && document.documentElement.dataset.repoAuth === 'ready');
++    }
++    const setVisible = visible => page.evaluate(visible => {
++      document.documentElement.dataset.repoPortalVisible = String(visible);
++      dispatchEvent(new CustomEvent('repo-launcher-portal-visibility', {detail: {visible}}));
++    }, visible);
++    await load();
++    // Use the browser clock to test the last few frames of the 900 ms animation reliably.
++    await page.clock.pauseAt(new Date(Date.now() + 1000));
++    await page.getByRole('button', {name: 'Reparty', exact: true}).first().click();
++    await intro.waitFor();
++    assert(await intro.evaluate(node => document.activeElement === node));
++    const initial = await piece.getAttribute('d');
++    assert.equal(await blocked(), true);
++    await page.clock.runFor(400);
++    assert.notEqual(await piece.getAttribute('d'), initial);
++    assert.equal(await rest.getAttribute('opacity'), '0', 'TV should replace the logo');
++    assert(await page.evaluate(() => {
++      const first = document.querySelector('.repo-reparty-opening');
++      repoReparty.open();
++      return first === document.querySelector('.repo-reparty-opening');
++    }), 'An open workspace should not restart the intro');
++    await page.screenshot({path: path.join(out, 'reparty-logo-transition.png')});
++    await page.clock.runFor(495);
++    assert.equal(await rest.getAttribute('opacity'), '1', 'Logo should return just before reveal');
++    await page.clock.runFor(45);
++    assert.equal(await intro.count(), 0, 'Intro should finish after 900 ms plus frame scheduling');
++    assert.equal(await blocked(), false);
++    assert(await frame.evaluate(node => node === document.activeElement), 'Player focus should be restored');
++    await page.evaluate(() => { repoReparty.close(); repoReparty.open(); });
++    assert.equal(await intro.count(), 0, 'Reopening Reparty on the same page should skip the intro');
++    assert(await page.locator('#repo-reparty').evaluate(node => node.open));
++    assert.equal(await blocked(), false);
++
++    await load();
++    await page.evaluate(() => repoReparty.open());
++    await intro.waitFor();
++    await page.clock.runFor(160);
++    await setVisible(false);
++    const paused = await piece.getAttribute('d');
++    await page.clock.runFor(1200);
++    assert.equal(await piece.getAttribute('d'), paused);
++    await setVisible(true);
++    await page.clock.runFor(240);
++    assert.notEqual(await piece.getAttribute('d'), paused);
++    await page.keyboard.press('Escape');
++    await intro.waitFor({state: 'detached'});
++    assert.equal(await page.locator('#repo-reparty').evaluate(node => node.open), false);
++
++    await load('reduce');
++    await page.evaluate(() => repoReparty.open());
++    assert.equal(await intro.count(), 0);
++    assert.equal(await blocked(), false);
++    await load();
++    await page.evaluate(() => repoReparty.open());
++    await intro.waitFor();
++    await page.emulateMedia({reducedMotion: 'reduce'});
++    await intro.waitFor({state: 'detached'});
++    assert.equal(await blocked(), false);
++    assert.deepEqual(errors, []);
++    console.log('PASS Reparty 0.9 s once per page, logo-to-TV and return, focus, visibility pause, Escape and reduced motion.');
++  } finally { await browser.close(); await fixture.close(); }
++})().catch(error => { console.error(error); process.exitCode = 1; });
+diff --git a/tools/test-reparty-low-power.cjs b/tools/test-reparty-low-power.cjs
+new file mode 100644
+index 0000000..737c730
+--- /dev/null
++++ b/tools/test-reparty-low-power.cjs
+@@ -0,0 +1,195 @@
++'use strict';
++// Chromium exercises the shipped player. Every request, including media, is local or mocked.
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const {chromium} = require('playwright');
++const workspace = path.resolve(process.argv[2] || '../reparty-test');
++const origin = 'https://reparty.test';
++const frames = !process.argv.includes('--plain');
++const sampleMs = Number(process.env.REPARTY_SAMPLE_MS || 5000);
++
++function fixture() {
++  const id = '123456789abc';
++  const user = {id:'viewer', user_metadata:{username:'Viewer'}};
++  const item = {id:'video',video_id:'abcdefghijk', title:'Test screening'};
++  const playback = {item_id:item.id,video_id:item.video_id,playing:true,position:0,updated_at:new Date().toISOString()};
++  const snapshot = {
++    room: {id,name:'Test room',revision:1,settings:{},playback,playlists:[{id:'p',items:[item]}]},
++    members: [user.id,'a','b','c'].map(user_id=>({user_id,name:user_id})), messages:[]
++  };
++  let refresh;
++  const channel = {
++    on(_,filter,fn) {refresh=fn;return this;}, subscribe(){return this;}
++  };
++  const counts = {samples:0,polls:0,plays:0,jumps:0,advances:0,mutations:0,frames:0};
++  window.testRoom = {
++    counts, snapshot,
++    update(fn) {fn(snapshot);snapshot.room.revision++;refresh();},
++    measure() {
++      const observer=new MutationObserver(rows=>counts.mutations+=rows.length);
++      observer.observe(document.body,{childList:true,subtree:true,attributes:true});
++      const clear=CanvasRenderingContext2D.prototype.clearRect;
++      CanvasRenderingContext2D.prototype.clearRect=function(...args){counts.frames++;return clear.apply(this,args)};
++    }
++  };
++  window.supabase={createClient(){return {
++    auth:{onAuthStateChange(){},async getSession(){return {data:{session:{user,access_token:'fixture'}}}}},
++    channel:()=>channel, async removeChannel(){},
++    rpc(name,params) {
++      if(name==='reparty_watch_tick') {
++        counts.samples++;
++        return {abortSignal:async()=>({data:[]})};
++      }
++      if(name==='reparty_lobby_action')return Promise.resolve({data:params.p_action==='default'?{id}:{rooms:[],has_more:false}});
++      switch(params.p_action) {
++        case 'snapshot':counts.polls++;break;
++        case 'suno_next':counts.advances++;break;
++        case 'playback':Object.assign(playback,params.p_data);snapshot.room.revision++;break;
++      }
++      return Promise.resolve({data:structuredClone(snapshot)});
++    }
++  }}};
++  window.YT={Player:class {
++    constructor(id,options){this.start=performance.now();this.id='';this.playing=false;setTimeout(options.events.onReady,0);}
++    loadVideoById(v){this.id=v.videoId;this.playing=true;counts.plays++;}
++    cueVideoById(v){this.id=v.videoId;this.playing=false;}
++    getVideoData(){return {video_id:this.id};}
++    getPlayerState(){return this.playing?1:2;}
++    getCurrentTime(){return this.playing?(performance.now()-this.start)/1000:0;}
++    getDuration(){return 600;}
++    setVolume(){} mute(){} unMute(){}
++    seekTo(){counts.jumps++;} playVideo(){this.playing=true;}
++    pauseVideo(){this.playing=false;} stopVideo(){this.playing=false;}
++  }};
++}
++
++async function run(browser,optimized) {
++  const page=await browser.newPage({viewport:{width:1440,height:860}});
++  const errors=[];
++  page.setDefaultTimeout(6500);
++  page.on('pageerror',err=>{console.error(err);errors.push(err.message);});
++  await page.route('**/*',async route=>{
++    const url=new URL(route.request().url());
++    if (url.origin===origin && url.pathname==='/') {
++      return route.fulfill({contentType:'text/html',body:
++        '<style>body{margin:0}dialog{padding:0;max-width:none;max-height:none}iframe{display:block;width:98vw;height:95vh;border:0}</style>'+
++        '<script>window.reports=[];addEventListener("message",e=>{if(e.data.type==="repo-reparty-state")reports.push(e.data.state)})</script>'+
++        '<dialog id="repo-reparty" open><iframe title="Room" allow="autoplay; fullscreen" src="/reparty/?embedded=1"></iframe></dialog>'});
++    }
++    if(url.origin===origin && url.pathname==='/vendor/supabase.js') return route.fulfill({contentType:'text/javascript',body:'('+fixture.toString()+')()'});
++    if(url.origin===origin && url.pathname==='/api/reparty-profiles') {
++      const profiles=url.searchParams.get('ids').split(',').map(user_id=>({user_id,frame_id:frames?'ember-crown':null}));
++      return route.fulfill({json:{profiles}});
++    }
++    if(url.origin===origin && !url.pathname.startsWith('/account-assets/')) {
++      const name=url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname;
++      for(const dir of optimized?['optimized','live']:['live']) {
++        const file=path.join(workspace,dir,name);
++        if(fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
++      }
++    }
++    if(route.request().resourceType()==='image')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><circle cx="48" cy="48" r="40" fill="none" stroke="gold"/></svg>'});
++    if(['https://suno.com','https://vdo.ninja'].includes(url.origin)) return route.fulfill({contentType:'text/html',body:'<p>Media fixture</p>'});
++    return route.abort();
++  });
++  await page.goto(origin);
++  const frame=page.frames()[1];
++  await frame.waitForFunction(withFrames=>window.repoRepartyPlayer?.getState().listening && document.querySelectorAll(withFrames?'.person .repo-avatar-frame img':'#participants .person').length===4,frames);
++  await page.waitForTimeout(1300);
++  const cdp=await page.context().newCDPSession(page);
++  await cdp.send('Performance.enable');
++  const metrics=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
++  const stats=()=>frame.evaluate(()=>({
++    ...testRoom.counts,
++    animations:document.getAnimations().filter(a=>a.playState==='running').length,
++    canvases:document.querySelectorAll('.repo-avatar-frame canvas').length
++  }));
++  await frame.evaluate(()=>testRoom.measure());
++  const before=await stats(),a=await metrics();
++  await page.waitForTimeout(sampleMs);
++  const b=await metrics(),after=await stats();
++  const result={
++    mode:optimized?'optimized':'live',frames,
++    seconds:+(b.Timestamp-a.Timestamp).toFixed(2),
++    rendererThreadMs:Math.round(1000*(b.ThreadTime-a.ThreadTime)),
++    taskMs:Math.round(1000*(b.TaskDuration-a.TaskDuration)),
++    styleRecalculations:b.RecalcStyleCount-a.RecalcStyleCount,
++    canvasClears:after.frames-before.frames,
++    animations:after.animations,
++    avatarCanvases:after.canvases,
++    mutations:after.mutations-before.mutations
++  };
++  console.log(JSON.stringify(result));
++  if (optimized) {
++    assert.equal(after.frames,0);
++    assert.equal(after.canvases,0);
++    assert.equal(after.animations,0);
++    await frame.evaluate(()=>testRoom.update(s=>s.room.playback.playing=false));
++    await frame.waitForFunction(()=>!repoRepartyPlayer.getState().playing);
++    // The mock player resets the local clock to zero on pause. Its first updated position must be delivered.
++    await page.waitForFunction(()=>!reports.at(-1).playing && reports.at(-1).position===0);
++    await page.waitForTimeout(650);
++    const paused=await stats();
++    const reports=await page.evaluate(()=>window.reports.length);
++    await frame.evaluate(()=>testRoom.update(()=>{}));
++    await frame.waitForFunction(n=>testRoom.counts.polls>n,paused.polls);
++    await page.waitForTimeout(2150);
++    assert.equal((await stats()).mutations,paused.mutations,'paused room and unchanged snapshots must leave the DOM alone');
++    assert.equal(await page.evaluate(()=>window.reports.length),reports,'no timestamp-only polls');
++    await frame.evaluate(()=>testRoom.update(s=>s.room.playback.playing=true));
++    await frame.waitForFunction(()=>repoRepartyPlayer.getState().listening);
++    for(const mode of ['launcher','dialog']) {
++      await page.evaluate(mode=>{
++        if(mode==='launcher')document.documentElement.dataset.repoPortalVisible='false';
++        else document.querySelector('dialog').close();
++      },mode);
++      await frame.waitForFunction(()=>document.documentElement.dataset.repoPortalVisible==='false');
++      const readTime=()=>frame.evaluate(()=>document.getElementById('videoTime').textContent);
++      const display=await readTime();
++      await page.waitForTimeout(1250);
++      assert.equal(await readTime(),display,'hidden time bar should not repaint');
++      assert.equal(await frame.evaluate(()=>repoRepartyPlayer.getState().listening),true);
++      await page.evaluate(mode=>{
++        if(mode==='launcher')document.documentElement.dataset.repoPortalVisible='true';
++        else document.querySelector('dialog').show();
++      },mode);
++      await frame.waitForFunction(time=>document.getElementById('videoTime').textContent!==time,display);
++    }
++    await frame.evaluate(()=>repoRepartyPlayer.control('mute'));
++    await page.waitForFunction(()=>reports.at(-1).muted);
++    await frame.evaluate(()=>repoRepartyPlayer.control('mute'));
++    await frame.evaluate(()=>testRoom.update(s=>{
++      s.messages.push({id:1,user_id:'a',display_name:'A',created_at:new Date().toISOString(),body:'Test'});
++      s.room.playlists[0].items[0].title='Renamed';
++      s.room.settings.shuffle=true;
++    }));
++    await frame.waitForFunction(()=>document.querySelector('.chat-message p')?.textContent==='Test' &&
++      document.getElementById('shuffleMode').getAttribute('aria-pressed')==='true' && document.getElementById('nowPlaying').textContent==='Renamed');
++    await page.evaluate(()=>document.documentElement.dataset.repoPortalVisible='false');
++    await frame.evaluate(()=>testRoom.update(s=>{
++      const id='suno:10000000-1234-4567-aaaa-123456789abc';
++      Object.assign(s.room.playlists[0].items[0],{video_id:id,duration:1});
++      Object.assign(s.room.playback,{video_id:id,playing:true,position:10,updated_at:new Date().toISOString()});
++    }));
++    await frame.waitForFunction(()=>testRoom.counts.advances>0);
++    await frame.evaluate(()=>testRoom.update(s=>s.room.playback.video_id='vdo:fixture'));
++    await frame.waitForFunction(()=>!!document.querySelector('[title="VDO.Ninja live stream"]'));
++    await frame.evaluate(()=>repoRepartyPlayer.control('leave'));
++    assert.equal(await frame.evaluate(()=>repoRepartyPlayer.getState().active),false);
++    assert.ok((await stats()).samples>0);
++  }
++  assert.deepEqual(errors,[]);
++  await page.close();
++  return result;
++}
++
++module.exports={fixture};
++if(require.main===module)(async()=>{
++  const browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:process.platform==='win32'?{channel:'msedge'}:{});
++  try {
++    const results=[await run(browser,false)];
++    if(!process.argv.includes('--baseline'))results.push(await run(browser,true));
++    fs.writeFileSync(path.join(workspace,frames?'room-results.json':'room-results-plain.json'),JSON.stringify(results,null,2)+'\n');
++  } finally {await browser.close();}
++})().catch(e=>{console.error(e);process.exitCode=1;});
+diff --git a/workers/portal-performance/README.md b/workers/portal-performance/README.md
+new file mode 100644
+index 0000000..f006b01
+--- /dev/null
++++ b/workers/portal-performance/README.md
+@@ -0,0 +1,27 @@
++# Collection performance build
++
++This build starts from the reviewed 0.1.41 portal Worker. The public portal and the player under /reparty/ include changes absent from this Git snapshot. Keep the existing Pages site, HOME service and authentication routes. A full upload from this checkout could undo newer guest, room and COMP-RUN behavior.
++
++## Build and test
++
++Run from the repository root in a clean checkout with Node 24, locked npm dependencies and Edge. The paths below assume the supplied performance package is unpacked as a sibling named performance. The pinned Worker, cached public files and original case art are inputs. Keep the case art available in the checkout.
++
++```powershell
++npm ci
++node workers/portal-performance/build.cjs ../performance/inputs/base.mjs ../performance/inputs/live ../portal-preview
++node tools/test-portal-worker.cjs ../performance/inputs/base.mjs ../portal-preview
++node reparty/tools/build-low-power.cjs ../performance/inputs/reparty-test
++$env:PORTAL_REPARTY = (Resolve-Path ../performance/inputs/reparty-test).Path
++$env:PORTAL_REPORT = "$PWD/../portal-report.json"
++node tools/test-portal-performance.cjs ../performance/inputs/base.mjs ../portal-preview/site.mjs ../performance/inputs/live 5 3
++.\node_modules\.bin\wrangler.cmd deploy --dry-run --config ../portal-preview/wrangler.json
++```
++
++See reparty/tools/LOW-POWER.md for the player tests. The portal benchmark alternates fresh local pages. It uses test identities, a local backend and simulated media. The launch metric stops at frame creation. UI CPU time covers one renderer thread and excludes video decoding, most compositor work, the operating system and game startup.
++
++## Release checks
++
++- Compare the running Worker, routes and frontend files with the captured inputs. Rebase any intervening changes before shipping. The builder rejects unexpected input versions.
++- The generated wrangler.json contains production routes. Use a separate staging configuration and test bindings. The generated Worker uses HOME and SHELF. Retain the full shelf directory and existing immutable asset URLs.
++- Check sign-in, guest navigation, opening a case, game load and exit, a shared room with actual media, voice, hidden playback and recovery. Compare whole process CPU, working set and GPU with identical media and window states.
++- Roll back by restoring the previous Worker version and previous player HTML. Retain both generations of hashed files for cached pages.
+diff --git a/workers/portal-performance/build.cjs b/workers/portal-performance/build.cjs
+new file mode 100644
+index 0000000..c67e0ff
+--- /dev/null
++++ b/workers/portal-performance/build.cjs
+@@ -0,0 +1,126 @@
++'use strict';
++// Build the same narrowly routed dashboard Worker from a reviewed 041 snapshot.
++// Never publish the older Pages checkout over the live portal.
++const fs = require('node:fs');
++const path = require('node:path');
++const assert = require('node:assert/strict');
++const { createHash } = require('node:crypto');
++const { Script } = require('node:vm');
++const sha = data => createHash('sha256').update(data).digest('hex');
++const read = file => fs.readFileSync(file,'utf8').replaceAll('\r\n','\n');
++const root = path.resolve(__dirname, '../..');
++const changed = new Set(['dashboard-audio.js','avatar-frames.js','repo-reparty-hover.js',
++  'repo-reparty-intro.js','repo-wibs-intro.js','repo-header-mascots.js','repo-wibsworth-logo.js','repo-workspace.js']);
++const local = new Set(['dashboard-motion.js','repo-reparty.js']);
++const css = /<link rel="stylesheet" href="([^"]+\.css\?v=[^"]+)">/g;
++const js = /<script src="([^"]+\.js\?v=[^"]+)"><\/script>/g;
++const bare = url => path.basename(url.split('?')[0]).replace(/^rc041-[\da-f]{16}-/,'');
++async function build(source,cache,out){
++  const snapshot = read(source);
++  assert.equal(sha(snapshot),'f2f8df93aebe39db94be581b6f6320676e4da5c6e032a9e93f6d514bd31b737c',
++    'The portal has changed. Compare the new release before rebuilding.');
++  const lines=snapshot.split('\n');
++  const assets=JSON.parse(lines[3].slice('const assets='.length,-1));
++  const documents=JSON.parse(lines[4].slice('const documents='.length,-1));
++  const fresh={};
++  const previews=await require('./shelf.cjs')();
++  const shelf=path.join(out,'shelf');
++  fs.mkdirSync(shelf,{recursive:true});
++  const inventory={};
++  for(const [file,{data,...info}] of Object.entries(previews)){
++    fs.writeFileSync(path.join(shelf,info.name.slice(1)),data);
++    inventory[file]=info;
++  }
++  function previewURLs(text,prefix){
++    for(const [file,info] of Object.entries(previews))text=text.replaceAll(prefix+file,info.name);
++    return text;
++  }
++  function readAsset(url){
++    const name=bare(url), key=url.split('?')[0];
++    const src=assets[key]??read(path.join(cache,name));
++    assert.equal(sha(src).slice(0,12),url.split('?v=')[1].slice(0,12),name+' version mismatch');
++    if(name==='homepage.js')return previewURLs(src,'${assets}');
++    if(name==='homepage.css'||name==='velmora-tales.css')return previewURLs(src,'original-case-assets/');
++    if(local.has(name))return read(path.join(__dirname,name));
++    if(changed.has(name))return read(path.join(root,name));
++    if(name==='repo-login-template.js'){
++      // The template uses a shadow root. Only freeze decorative layers at rest.
++      assert.ok(src.includes('</style>'));
++      return src.replace('</style>',".website-fallback[data-phase='sign-in'] .entry-atmosphere::before,.website-fallback[data-phase='sign-in'] .entry-atmosphere::after{animation:none}</style>");
++    }
++    return src;
++  }
++  function emit(name,data){
++    const hash=sha(data),route='/rc041-'+hash.slice(0,16)+'-'+name;
++    if(name.endsWith('.js'))new Script(data,{filename:name});
++    assets[route]=data;
++    fresh[route]=hash;
++    return route+'?v='+hash.slice(0,12);
++  }
++  const counts=html=>({css:[...html.matchAll(css)].length,js:[...html.matchAll(js)].length});
++  const reports=[];
++  for(const doc of documents){
++    const html=doc.after, linkTags=[...html.matchAll(css)],scriptTags=[...html.matchAll(js)];
++    const before=counts(html);
++    assert.deepEqual(before,{css:33,js:61});
++    const sheets=linkTags.map(([,url])=>readAsset(url));
++    assert.ok(!sheets.some(s=>/@(import|charset|namespace)\b/.test(s)));
++    sheets.push(read(path.join(__dirname,'idle.css')));
++    const href=emit('portal.css',sheets.join('\n'));
++    let next=html.replace(css,(tag,url)=>url===linkTags[0][1]?'<link rel="stylesheet" href="'+href+'">':'');
++    // Only combine reviewed, contiguous classic scripts. Keep authentication,
++    // game redirects, currentScript users and the vendor library independent.
++    function group(first,last,label){
++      const start=scriptTags.findIndex(([,url])=>bare(url)===first);
++      const end=scriptTags.findIndex(([,url])=>bare(url)===last);
++      assert.ok(start>=0&&end>=start,first);
++      const part=scriptTags.slice(start,end+1);
++      const old=part.map(m=>m[0]).join('');
++      assert.ok(next.includes(old),label+' is no longer contiguous');
++      const body=part.map(([,url])=>{
++        const source=readAsset(url);
++        assert.ok(!source.includes('document.currentScript'),bare(url));
++        return '// '+bare(url)+'\n'+source;
++      }).join('\n;\n');
++      const src=emit(label,body);
++      next=next.replace(old,()=>'<script src="'+src+'"></script>');
++    }
++    group('repo-routes.js','dashboard-layout.js','collection.js');
++    group('avatar-frames.js','comp-run-cosmetics.js','account-views.js');
++    group('homepage.js','homepage.js','shelf.js');
++    group('repo-chat-images.js','repo-voice.js','chat-voice.js');
++    group('repo-brand-art.js','repo-listening.js','community-ui.js');
++    group('repo-community.js','repo-wibsworth-chat.js','workspaces.js');
++    group('repo-login-template.js','repo-login-template.js','login-template.js');
++    doc.after=next;
++    reports.push({before,after:counts(next)});
++  }
++  lines[3]='const assets='+JSON.stringify(assets)+';';
++  lines[4]='const documents='+JSON.stringify(documents)+';';
++  const locate='    const bytes=prints[url.pathname];';
++  assert.equal(lines.filter(line=>line===locate).length,1);
++  const routes=Object.values(previews).map(p=>p.name);
++  const result=lines.join('\n').replace(locate,()=>[
++    '    if ('+JSON.stringify(routes)+'.includes(url.pathname)) {',
++    '      const image=await env.SHELF.fetch(request);',
++    '      if (image.status!==200) return image;',
++    '      const response=new Response(image.body,image);',
++    "      response.headers.set('Cache-Control','public, max-age=31536000, immutable');",
++    "      response.headers.set('X-Content-Type-Options','nosniff');",
++    '      return response;',
++    '    }',locate
++  ].join('\n'));
++  const config=JSON.parse(read(path.join(__dirname,'portal-config.json')));
++  config.assets={directory:'./shelf',binding:'SHELF',run_worker_first:true};
++  for(const url of routes)assert.ok(Object.keys(fresh).some(k=>assets[k].includes(url)),url+' is unused');
++  fs.writeFileSync(path.join(out,'wrangler.json'),JSON.stringify(config,null,2));
++  fs.writeFileSync(path.join(out,'site.mjs'),result);
++  fs.writeFileSync(path.join(out,'build.json'),JSON.stringify({base:sha(snapshot),output:sha(result),fresh,reports,inventory},null,2));
++  return {reports,documents,assets};
++}
++module.exports={build};
++if(require.main===module){
++  const [source,cache,out]=process.argv.slice(2);
++  if(!out)throw Error('Expected base.mjs, cached asset directory and output directory');
++  build(source,cache,out).then(result=>console.log(result.reports)).catch(error=>{console.error(error);process.exitCode=1;});
++}
+diff --git a/workers/portal-performance/dashboard-motion.js b/workers/portal-performance/dashboard-motion.js
+new file mode 100644
+index 0000000..8dfba9f
+--- /dev/null
++++ b/workers/portal-performance/dashboard-motion.js
+@@ -0,0 +1,479 @@
++(() => {
++  'use strict';
++  const dashboard = document.getElementById('dashboard');
++  const gallery = document.getElementById('gallery');
++  const galleryImage = document.getElementById('gallery-image');
++  const shots = [...document.querySelectorAll('[data-shot]')];
++  const thumbnails = [...document.querySelectorAll('[data-gallery-shot]')];
++  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
++  const casePreview = document.getElementById('case-preview');
++  const rotor = document.getElementById('disc-spin');
++  const sound = window.dashboardAudio;
++  const playButton = document.querySelector('[data-note="Play"]');
++  const launchCurtain = document.createElement('div');
++  launchCurtain.className = 'launch-curtain';
++  launchCurtain.id = 'launch-curtain';
++  launchCurtain.setAttribute('role', 'status');
++  launchCurtain.setAttribute('aria-live', 'polite');
++  launchCurtain.tabIndex = -1;
++  document.body.append(launchCurtain);
++  let launching = false, launchAt = 0, launchSpeed = 0;
++  let webIntro = null, webIntroHost = null;
++  const launchTimers = [];
++  const canvas = document.getElementById('atmosphere');
++  const ctx = canvas.getContext('2d');
++  const galleryCanvas = document.createElement('canvas');
++  galleryCanvas.className = 'gallery-particles';
++  galleryCanvas.width = galleryCanvas.height = 1;
++  galleryCanvas.setAttribute('aria-hidden', 'true');
++  gallery.querySelector('.gallery-atmosphere').after(galleryCanvas);
++  const galleryCtx = galleryCanvas.getContext('2d');
++  let current = 0, opener = null, imageAnimation;
++
++  const availableShots = () => shots.map((button, i) => button.disabled ? -1 : i).filter(i => i >= 0);
++  function syncShotSelection(available = availableShots()) {
++    if (!available.includes(current)) current = available[0] ?? -1;
++    const count = document.getElementById('gallery-count');
++    count.firstChild.textContent = String(available.indexOf(current) + 1).padStart(2, '0') + ' ';
++    count.querySelector('span').textContent = '/ ' + String(available.length).padStart(2, '0');
++    thumbnails.forEach((button, i) => button.setAttribute('aria-current', String(i === current)));
++    shots.forEach((button, i) => button.classList.toggle('selected', i === current));
++  }
++  dashboard.addEventListener('shots-change', () => syncShotSelection());
++  function showShot(index, direction = 1) {
++    if (launching || dashboard.dataset.comingSoon === 'true') return;
++    const available = availableShots();
++    if(!available.length)return;
++    const alreadyOpen = gallery.open;
++    current = (index + shots.length) % shots.length;
++    while(!available.includes(current))current=(current+direction+shots.length)%shots.length;
++    const source = shots[current].querySelector('img');
++    galleryImage.src = source.src;
++    galleryImage.alt = source.alt;
++    document.getElementById('gallery-caption').textContent = shots[current].querySelector('.caption').textContent;
++    syncShotSelection(available);
++    imageAnimation?.cancel();
++    if (!reducedMotion.matches && alreadyOpen) {
++      imageAnimation = galleryImage.animate([
++        {opacity: .25, transform: `translateX(${direction * 9}px)`},
++        {opacity: 1, transform: 'translateX(0)'}
++      ], {duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)'});
++    }
++    if (!alreadyOpen) {
++      sound?.effect('screenshot');
++      sound?.gallery(true);
++      opener = document.activeElement;
++      setCaseActive(false);
++      hovering = keyboardFocus = pinned = false;
++      casePreview.setAttribute('aria-pressed', 'false');
++      gallery.showModal();
++      gallery.querySelector('.gallery-close').focus({preventScroll: true});
++      updateLoop();
++    }
++  }
++  shots.forEach((button, i) => button.addEventListener('click', () => {if(!button.disabled)showShot(i);}));
++  shots[0].classList.add('selected');
++  thumbnails.forEach((button, i) => button.addEventListener('click', () => {if(!button.disabled)showShot(i, i < current ? -1 : 1);}));
++  document.getElementById('previous').onclick = () => showShot(current - 1, -1);
++  document.getElementById('next').onclick = () => showShot(current + 1);
++  gallery.addEventListener('close', () => {
++    sound?.gallery(false);
++    imageAnimation?.cancel();
++    opener?.focus({preventScroll: true});
++    updateLoop();
++  });
++  document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => button.closest('dialog').close());
++
++  addEventListener('keydown', event => {
++    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || launching) return;
++    if (event.target instanceof Element && (event.target.isContentEditable || event.target.matches('input,textarea,select'))) return;
++    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
++    const direction = event.key === 'ArrowRight' ? 1 : -1;
++    if (gallery.open) {
++      showShot(current + direction, direction);
++      event.preventDefault();
++    } else if (!dashboard.classList.contains('home-mode') && !document.querySelector('dialog[open]')) {
++      const available=shots.filter(button=>!button.disabled);
++      if(!available.length)return;
++      const i = available.indexOf(document.activeElement);
++      const start = i < 0 && direction < 0 ? 0 : i;
++      available[(start + direction + available.length) % available.length].focus({preventScroll: true});
++      event.preventDefault();
++    }
++  });
++  let touchStart = null;
++  galleryImage.addEventListener('pointerdown', event => {
++    if (event.pointerType === 'touch') touchStart = {x: event.clientX, y: event.clientY};
++  });
++  galleryImage.addEventListener('pointerup', event => {
++    if (!touchStart) return;
++    const dx = event.clientX - touchStart.x, dy = event.clientY - touchStart.y;
++    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy)) showShot(current + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
++    touchStart = null;
++  });
++  galleryImage.addEventListener('pointercancel', () => touchStart = null);
++
++  // The printed layer rotates inside a perspective-mapped disc. Its silver ring and hub stay fixed.
++  let hovering = false, keyboardFocus = false, pinned = false, active = false;
++  let spinTimeout;
++  let speed = 0, angle = 0, startedAt = 0, startingSpeed = 0, coast = null;
++  function setCaseActive(next) {
++    if (launching) return;
++    // Hovering over an open case is a preview. Only a deliberate pin keeps
++    // the motor running while the pointer rests there.
++    clearTimeout(spinTimeout);
++    if (next && !pinned) spinTimeout = setTimeout(() => setCaseActive(false), 5500);
++    dashboard.classList.toggle('case-active', next);
++    if (next === active) return;
++    active = next;
++    sound?.spin(next);
++    if (reducedMotion.matches) return;
++    const now = performance.now();
++    if (next) {
++      startedAt = now;
++      startingSpeed = Math.max(0, speed);
++      coast = null;
++    } else if (Math.abs(speed) > .1) {
++      let to, duration;
++      if (speed < 80) {
++        to = Math.round(angle / 360) * 360;
++        duration = 1.4;
++      } else {
++        to = Math.ceil((angle + speed * .72) / 360) * 360;
++        duration = Math.min(4.8, Math.max(1.6, 3 * (to - angle) / speed));
++      }
++      coast = {from: angle, to, duration, start: now};
++    }
++    updateLoop();
++  }
++  function syncCase() { setCaseActive(hovering || keyboardFocus || pinned); }
++  casePreview.addEventListener('pointerenter', event => {
++    if (event.pointerType !== 'touch') { hovering = true; syncCase(); }
++  });
++  casePreview.addEventListener('pointerleave', () => { hovering = false; syncCase(); });
++  casePreview.addEventListener('focus', () => { keyboardFocus = casePreview.matches(':focus-visible'); syncCase(); });
++  casePreview.addEventListener('blur', () => { keyboardFocus = false; pinned = false; casePreview.setAttribute('aria-pressed', 'false'); syncCase(); });
++  casePreview.addEventListener('click', event => {
++    if (event.pointerType === 'touch' || event.detail === 0) {
++      pinned = !pinned;
++      casePreview.setAttribute('aria-pressed', String(pinned));
++      syncCase();
++    }
++  });
++
++  // Paint a stable dust layer once per layout. Idle screens need no frame clock.
++  let seed = 90129;
++  const random = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 4294967296; };
++  const particles = Array.from({length: 52}, () => ({
++    x: random() * 1672, y: random() * 941, radius: .65 + random() * 1.5,
++    phase: random() * Math.PI * 2,
++    opacity: .12 + random() * .26, warm: random() > .37
++  }));
++  let lastTime = 0, frame = null, paintedLayout = '';
++  function paintAtmosphere() {
++    const inGallery = gallery.open, home = dashboard.classList.contains('home-mode');
++    const drawing = inGallery ? galleryCtx : ctx;
++    const surface = inGallery ? galleryCanvas : canvas;
++    const mobileHome = home && innerWidth <= 700;
++    const w = inGallery ? innerWidth : mobileHome ? 700 : 1672;
++    const h = inGallery ? innerHeight : mobileHome ? 1420 : 941;
++    const layout = [inGallery, home, w, h].join(':');
++    if (!w || !h || layout === paintedLayout) return;
++    paintedLayout = layout;
++    // The particles are soft, so cap the backing store even on 4K displays.
++    const scale = Math.min(.75, 1280 / Math.max(w,h));
++    const width = Math.max(1, Math.round(w * scale)), height = Math.max(1, Math.round(h * scale));
++    if (!inGallery && galleryCanvas.width !== 1) galleryCanvas.width = galleryCanvas.height = 1;
++    if (surface.width !== width) surface.width = width;
++    if (surface.height !== height) surface.height = height;
++    const radiusScale = scale * (inGallery ? Math.max(.65, Math.min(w/1672, h/941)) : 1);
++    drawing.clearRect(0, 0, width, height);
++    for (const p of particles) {
++      const y = p.y - 30;
++      const x = p.x + Math.sin(p.phase) * 17;
++      // Keep the physical case, copy and screenshot rail visually clean.
++      const inCase = home ? x > 560 && x < 1600 && y > 235 && y < 850 : x > 636 && x < 1500 && y > 58 && y < 578;
++      if (inGallery && x > 280 && x < 1390 && y > 100 && y < 840) continue;
++      const fade = (.5 + .5 * Math.pow(Math.sin(p.phase), 2)) * (inGallery ? .8 : inCase ? .15 : y > 615 ? .5 : 1);
++      const alpha = p.opacity * fade;
++      const color = p.warm ? '237,224,179' : '184,219,204';
++      const px=x*width/1672,py=y*height/941;
++      const radius = p.radius * radiusScale;
++      const glow = drawing.createRadialGradient(px, py, 0, px, py, radius * 4.5);
++      glow.addColorStop(0, `rgba(${color},${alpha * .45})`); glow.addColorStop(1, `rgba(${color},0)`);
++      drawing.fillStyle = glow; drawing.beginPath(); drawing.arc(px, py, radius * 4.5, 0, Math.PI * 2); drawing.fill();
++      drawing.fillStyle = `rgba(${color},${alpha})`; drawing.beginPath(); drawing.arc(px, py, radius, 0, Math.PI * 2); drawing.fill();
++    }
++  }
++  function tick(now) {
++    frame = null;
++    const dt = lastTime ? Math.min((now - lastTime) / 1000, .05) : 0;
++    lastTime = now;
++    const spinning = active && !gallery.open && !dashboard.classList.contains('home-mode');
++    const moving = launching || spinning || coast;
++    if (launching) {
++      const t = Math.min((now - launchAt) / 900, 1);
++      speed = launchSpeed + (2520 - launchSpeed) * t * t * (3 - 2 * t);
++      angle += speed * dt;
++    } else if (spinning) {
++      const t = Math.min((now - startedAt) / 5200, 1);
++      const eased = t * t * (3 - 2 * t);
++      speed = startingSpeed + (660 - startingSpeed) * eased + (1 - t) * 10;
++      angle += speed * dt;
++    } else if (coast) {
++      const t = Math.min((now - coast.start) / (coast.duration * 1000), 1);
++      angle = coast.from + (coast.to - coast.from) * (1 - Math.pow(1 - t, 3));
++      speed = 3 * (coast.to - coast.from) / coast.duration * Math.pow(1 - t, 2);
++      if (t === 1) { coast = null; speed = 0; angle %= 360; }
++    }
++    if (moving) {
++      rotor.style.transform = `rotate(${angle % 360}deg)`;
++      rotor.style.filter = Math.abs(speed) > 200 ? `blur(${Math.min((Math.abs(speed) - 200) / 1500, launching ? 1.15 : .38)}px)` : '';
++      const value = speed.toFixed(1);
++      if (rotor.dataset.speed !== value) rotor.dataset.speed = value;
++    }
++    if (launching ? !launchCurtain.classList.contains('visible') : spinning || coast) frame = requestAnimationFrame(tick);
++  }
++  function updateLoop() {
++    const {repoAuth, repoPortalVisible} = document.documentElement.dataset;
++    const visible = !document.hidden && !reducedMotion.matches && repoPortalVisible !== 'false' &&
++      (!repoAuth || repoAuth === 'ready') && !document.querySelector('dialog[open]:not(#gallery)');
++    if (visible) paintAtmosphere();
++    const shouldRun = visible && !gallery.open && !dashboard.classList.contains('home-mode') &&
++      (launching ? !launchCurtain.classList.contains('visible') : active || coast);
++    if (shouldRun && frame === null) {
++      lastTime = 0;
++      frame = requestAnimationFrame(tick);
++    } else if (!shouldRun && frame !== null) {
++      cancelAnimationFrame(frame);
++      frame = null;
++    }
++  }
++  const visibility = new MutationObserver(updateLoop);
++  visibility.observe(document.documentElement, {attributes:true, attributeFilter:['data-repo-auth','data-repo-portal-visible']});
++  visibility.observe(document.body, {subtree:true, attributes:true, attributeFilter:['open']});
++  document.addEventListener('visibilitychange', updateLoop);
++  addEventListener('pageshow', updateLoop);
++  addEventListener('resize', updateLoop);
++  dashboard.addEventListener('scene-change', updateLoop);
++  reducedMotion.addEventListener('change', () => {
++    if (reducedMotion.matches) {
++      paintedLayout = '';
++      speed = angle = 0; coast = null; rotor.style.transform = 'rotate(0deg)'; rotor.style.filter = '';
++      rotor.dataset.speed = '0'; ctx.clearRect(0, 0, canvas.width, canvas.height); galleryCtx.clearRect(0, 0, galleryCanvas.width, galleryCanvas.height);
++    } else { startedAt = performance.now(); startingSpeed = 0; }
++    updateLoop();
++  });
++  rotor.dataset.speed = '0';
++  updateLoop();
++
++  dashboard.addEventListener('scene-change', () => {
++    if (dashboard.classList.contains('home-mode')) {
++      hovering = keyboardFocus = pinned = false;
++      setCaseActive(false);
++      casePreview.setAttribute('aria-pressed', 'false');
++    }
++  });
++
++  dashboard.addEventListener('account-opening', () => {
++    hovering = keyboardFocus = pinned = false;
++    setCaseActive(false);
++    casePreview.setAttribute('aria-pressed', 'false');
++  });
++  dashboard.addEventListener('game-change', () => {
++    hovering = keyboardFocus = pinned = false;
++    setCaseActive(false);
++    speed = angle = 0; coast = null;
++    rotor.style.transform = 'rotate(0deg)'; rotor.style.filter = ''; rotor.dataset.speed = '0';
++    casePreview.setAttribute('aria-pressed', 'false');
++    current = 0;
++    syncShotSelection();
++  });
++
++  let launchRevision = 0, restoreCraftydd = null;
++  // Craftydd keeps its own top-level origin for sign-in, saves and fullscreen.
++  // Keep the standard Repo loader painting until the navigation commits.
++  function showCraftyddLoader(){
++    launchCurtain.classList.add('craftydd-opening');
++    if(!window.mountRepoGameLoader)return;
++    try {
++      if(!webIntroHost){
++        webIntroHost=document.createElement('div');
++        webIntroHost.className='game-intro';
++        webIntro=window.mountRepoGameLoader(webIntroHost);
++      }
++      launchCurtain.append(webIntroHost);
++      webIntro.setVariant('craftydd');
++      webIntro.setIntro(null);
++      webIntro.setActive(true);
++    } catch {
++      webIntroHost?.remove();
++      webIntroHost=webIntro=null;
++    }
++  }
++
++  // On 0.1.40/41 the isolated native click handler owns the whole launch
++  // and stops propagation. Only mirror the existing account-gated control.
++  // Never dispatch a click, navigate or invoke a second launch.
++  let nativePending=null;
++  function syncCraftyddOpening(){
++    const html=document.documentElement.dataset;
++    const button=dashboard.querySelector('.actions #launcher-play-craftydd');
++    const pending=html.repoLauncher==='true' && html.repoCraftyddNative!=='true' &&
++      html.repoPortalVisible!=='false' && dashboard.dataset.openGame==='craftydd' &&
++      !dashboard.classList.contains('home-mode') && button?.disabled;
++    if(nativePending && (!pending || button!==nativePending))resetLaunch();
++    if(!pending || launching || nativePending)return;
++    nativePending=button;
++    launchGame(()=>{},true);
++    if(!launching)nativePending=null;
++  }
++  const nativeWatch=new MutationObserver(syncCraftyddOpening);
++  nativeWatch.observe(playButton.parentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});
++  nativeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-repo-portal-visible','data-repo-craftydd-native']});
++  dashboard.addEventListener('game-change',syncCraftyddOpening);
++  dashboard.addEventListener('scene-change',syncCraftyddOpening);
++
++  function launchGame(ready,mirror=false) {
++    if (launching || dashboard.classList.contains('home-mode') || dashboard.dataset.comingSoon === 'true' || (!playButton.dataset.gameUrl && !(typeof ready==='function' && dashboard.dataset.openGame==='craftydd'))) return;
++    const revision = ++launchRevision;
++    if (dashboard.dataset.openGame==='craftydd' && !ready) {
++      const markup=playButton.innerHTML;
++      restoreCraftydd=()=>{if(dashboard.dataset.openGame==='craftydd')playButton.innerHTML=markup;};
++    }
++    launching = true;
++    launchAt = performance.now();
++    launchSpeed = Math.max(80, speed);
++    coast = null;
++    dashboard.classList.add('case-active');
++    dashboard.dataset.launching = 'true';
++    dashboard.inert = true;
++    dashboard.setAttribute('aria-busy', 'true');
++    playButton.disabled = true;
++    document.body.classList.add('is-launching');
++    launchCurtain.innerHTML = '<span class="launch-announcement"></span>';
++    launchCurtain.firstChild.textContent = `Launching ${playButton.dataset.gameName || 'Moratales'}`;
++    launchCurtain.focus({preventScroll: true});
++    const duration = reducedMotion.matches ? 0 : 420;
++    sound?.launch(Math.max(0, duration - 120));
++
++    const craftydd = dashboard.dataset.openGame === 'craftydd';
++    if (craftydd) {
++      if (!mirror && typeof ready !== 'function') playButton.textContent='Opening…';
++      if (!ready || mirror) showCraftyddLoader();
++    }
++    launchCurtain.classList.add('visible');
++    launchTimers.push(setTimeout(() => sound?.finish(), Math.max(0, duration - 300)));
++    launchTimers.push(setTimeout(() => {
++      // Commit a fully black frame before the native view takes over, including
++      // when Windows has throttled the curtain's composited CSS transition.
++      launchCurtain.style.transition = 'none'; launchCurtain.classList.add('visible');
++      void launchCurtain.offsetWidth;
++      requestAnimationFrame(() => requestAnimationFrame(() => {
++        if (!launching || revision !== launchRevision) return;
++        if (typeof ready === 'function') { ready(); return; }
++        const id = dashboard.dataset.openGame, url = playButton.dataset.gameUrl;
++        if(craftydd) {
++          if(id!=='craftydd' || !url || document.documentElement.dataset.repoLauncher==='true'){resetLaunch();return;}
++          // If navigation is cancelled before commit, leave the case usable.
++          launchTimers.push(setTimeout(()=>{if(launching&&launchRevision===revision)resetLaunch()},30000));
++          try {location.assign(url);} catch {resetLaunch();}
++          return;
++        }
++        // COMP-RUN includes its own original startup sequence.
++        if(id==='comp-run'){
++          if(document.documentElement.dataset.repoLauncher==='true'){resetLaunch();return;}
++          if(window.repoWebGame?.open(id))resetLaunch();else location.assign(url);
++          return;
++        }
++        if (!['morogue', 'moratales', 'manager'].includes(id) || !window.mountRepoGameLoader) { location.assign(url); return; }
++        // Load the game now. Keep Exit and Full screen available while its
++        // document loads, and never wait for a fixed number of logo loops.
++        if (!window.repoWebGame?.open(id)) { location.assign(url); return; }
++        resetLaunch();
++        const panel = document.getElementById('repo-web-game');
++        const game = panel?.querySelector('iframe');
++        if (!game || !panel.open) return;
++        if (!webIntroHost) {
++          webIntroHost = document.createElement('div');
++          webIntroHost.className = 'game-intro';
++          webIntro = window.mountRepoGameLoader(webIntroHost);
++        }
++        panel.append(webIntroHost);
++        webIntro.setVariant(id);
++        const finish = () => {
++          game.removeEventListener('load', finish);
++          panel.removeEventListener('close', finish);
++          clearTimeout(timeout);
++          if (webIntroHost.parentNode !== panel || (panel.open && game !== panel.querySelector('iframe'))) return;
++          webIntro.setActive(false);
++          webIntroHost.remove();
++        };
++        const timeout = setTimeout(finish, 8000);
++        game.addEventListener('load', finish);
++        panel.addEventListener('close', finish);
++        webIntro.setActive(true);
++      }));
++    }, duration));
++    updateLoop();
++  }
++  // Back from the game must restore the scene, including when the browser keeps it in memory.
++  function resetLaunch() {
++    clearTimeout(spinTimeout);
++    const previousNative=nativePending;nativePending=null;
++    restoreCraftydd?.();restoreCraftydd=null;
++    launchCurtain.classList.remove('craftydd-opening');
++    ++launchRevision;
++    webIntro?.setIntro(null);
++    webIntro?.setActive(false);
++    launchTimers.forEach(clearTimeout);
++    launchTimers.length = 0;
++    launching = active = hovering = keyboardFocus = pinned = false;
++    speed = angle = 0; coast = null;
++    delete dashboard.dataset.launching;
++    dashboard.inert = false;
++    dashboard.removeAttribute('aria-busy');
++    dashboard.classList.remove('case-active');
++    playButton.disabled = dashboard.dataset.comingSoon === 'true' || dashboard.dataset.launcherUpdateRequired === 'true';
++    document.body.classList.remove('is-launching');
++    launchCurtain.classList.remove('visible');
++    launchCurtain.style.removeProperty('transition');
++    launchCurtain.replaceChildren();
++    rotor.style.transform = 'rotate(0deg)'; rotor.style.filter = ''; rotor.dataset.speed = '0';
++    if (!previousNative || (previousNative.isConnected && !previousNative.disabled && !document.querySelector('dialog[open]')))
++      (previousNative || playButton).focus({preventScroll:true});
++    sound?.reset();
++    updateLoop();
++  }
++  addEventListener('pageshow', event => { if (event.persisted && launching) resetLaunch(); });
++  // Presentation only: the isolated desktop preload retains the trusted click,
++  // game selection and native launch. This event cannot launch a native game.
++  addEventListener('repo-launch-presentation', event => {
++    const { id, ticket } = event.detail || {};
++    if (launching || typeof ticket !== 'string' || !window.dashboardScenes?.ids.includes(id)) return;
++    if (document.querySelector('dialog[open]') || dashboard.classList.contains('home-mode') || dashboard.dataset.openGame !== id) {
++      history.replaceState({ scene: id }, '', window.repoRoutes?.href(id) || '#' + id);
++      dispatchEvent(new PopStateEvent('popstate'));
++    }
++    launchGame(() => dispatchEvent(new CustomEvent('repo-launch-presentation-ready', { detail: { ticket } })));
++  });
++  addEventListener('repo-launch-presentation-reset', resetLaunch);
++  document.documentElement.dataset.repoLaunchPresentation = '1';
++
++  document.querySelectorAll('[data-note]').forEach(button => button.onclick = () => {
++    if (launching) return;
++    if (button.dataset.note === 'Play') { launchGame(); return; }
++    if (button.dataset.note === 'Account' && window.accountMenu) { window.accountMenu.open(); return; }
++    if (button.dataset.note === 'Collection') {
++      if (document.getElementById('collection-scene')) dashboard.dispatchEvent(new Event('return-to-collection'));
++      else location.href = 'repo-homepage-preview.html';
++      return;
++    }
++    document.getElementById('note-title').textContent = button.dataset.note === 'Collection' ? 'Collection transition' : button.dataset.note;
++    document.getElementById('note-copy').textContent = {
++      Account: 'Account controls will connect to the existing site account.',
++      Collection: 'This preview focuses on the approved open-case scene. The finished dashboard returns to your four-case collection here.'
++    }[button.dataset.note];
++    document.getElementById('note').showModal();
++  });
++})();
+diff --git a/workers/portal-performance/idle.css b/workers/portal-performance/idle.css
+new file mode 100644
+index 0000000..00d6ddb
+--- /dev/null
++++ b/workers/portal-performance/idle.css
+@@ -0,0 +1,25 @@
++/* Keep the lighting and artwork without animating whole surfaces at rest. */
++.ambient-wash, .home-halo, .gallery-atmosphere, .panel-atmosphere,
++.panel-atmosphere i, .account-atmosphere::after, .account-atmosphere i,
++.avatar-atmosphere i, .rc-page .rc-atmosphere::after, .rc-page .rc-atmosphere i {
++  animation: none !important;
++}
++.home-halo { opacity: .72 }
++/* Defer the large open case background until the case transition starts. */
++.dashboard.home-mode:not(.opening):not([data-open-game]) .stage,
++.dashboard.home-mode:not(.opening):not([data-open-game]) .clip {
++  background-image: none;
++}
++.ambient-wash { opacity: .8 }
++.disc-spin { will-change: auto }
++.case-active .disc-spin { will-change: transform }
++.launch-curtain { transition-duration: .35s }
++#repo-web-game > .game-intro {
++  position: absolute;
++  inset: 44px 0 0;
++  pointer-events: none;
++  background: #000;
++}
++@media(prefers-reduced-motion: reduce) {
++  .launch-curtain { transition: none }
++}
+diff --git a/workers/portal-performance/portal-config.json b/workers/portal-performance/portal-config.json
+new file mode 100644
+index 0000000..b248bba
+--- /dev/null
++++ b/workers/portal-performance/portal-config.json
+@@ -0,0 +1,75 @@
++{
++  "name": "repocompany-portal-041",
++  "main": "site.mjs",
++  "compatibility_date": "2026-08-06",
++  "workers_dev": false,
++  "preview_urls": false,
++  "routes": [
++    {
++      "pattern": "https://repocompany.uk/",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/Craftydd",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/CompRun",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/KURE",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/Moratales",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/Morogue",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/VelmoraManager",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/VelmoraTales",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/Comp9",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/Wibs",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/Wibsworth",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/Account",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/Account/*",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/Reparty",
++      "zone_name": "repocompany.uk"
++    },
++    {
++      "pattern": "https://repocompany.uk/rc041-*",
++      "zone_name": "repocompany.uk"
++    }
++  ],
++  "services": [
++    {
++      "binding": "HOME",
++      "service": "repocompany-comp-run"
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/workers/portal-performance/repo-reparty.js b/workers/portal-performance/repo-reparty.js
+new file mode 100644
+index 0000000..df9bce3
+--- /dev/null
++++ b/workers/portal-performance/repo-reparty.js
+@@ -0,0 +1,86 @@
++(() => {
++  'use strict';
++  const $ = id => document.getElementById(id);
++  const empty = () => ({active:false,open:false,playing:false,paused:false,muted:false,volume:70,canControl:false,canVolume:true,connected:false,room:'',title:''});
++  let playback=empty(),frame=null,ready=false,pendingRoom='',previousFocus=null,accountId=window.repoAccount?.state.user?.id||null,lastState='';
++  const glyphs={download:'<path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/>',account:'<circle cx="12" cy="7" r="4"/><path d="M3 22v-3a9 9 0 0 1 18 0v3H3Z"/>',settings:'<path d="m9 3-1 3-3 1-2 3 2 2-1 3 2 3 3-.5 2 2.5h3l1-3 3-1 2-3-2-2 1-3-2-3-3 .5L12 3H9Z"/><circle cx="11.5" cy="11.5" r="3"/>'};
++  function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;}
++  function button(label,fn,icon){const b=element('button','repo-media-button');b.type='button';b.setAttribute('aria-label',label);b.title=label;b.onclick=fn;if(icon==='reparty'||icon==='wibs'){b.classList.add('repo-icon-'+icon);const img=element('img');img.src=icon==='reparty'?'/assets/reparty/reparty-tv.svg':'/assets/wibs-icon.svg';img.alt='';b.append(img);}else if(glyphs[icon]){b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">'+glyphs[icon]+'</svg>';}else b.textContent=label;return b;}
++  const panel=element('dialog');panel.id='repo-reparty';panel.setAttribute('aria-label','Reparty');
++  const home=()=>window.repoCollection.open();
++  const bar=element('header','repo-reparty-bar'),brand=button('Back to collection',home);brand.classList.add('rc-brand');brand.replaceChildren(element('span','publisher-mark'),element('span','publisher-wordmark'));
++  const nav=window.repoSectionHeader.create('reparty');bar.classList.add('repo-section-bar');
++  bar.append(brand,nav);panel.append(bar);document.body.append(panel);
++  window.repoRepartyUI={send:(action,value)=>send(action,value)};
++  function send(action,value){if(!ready||!frame)return;frame.contentWindow.postMessage({type:'repo-reparty-control',action,value},location.origin);}
++  function ensureFrame(room){if(frame)return;frame=element('iframe');frame.title='Reparty player';frame.allow='autoplay; fullscreen';frame.src='/reparty/?embedded=1'+(room?'&room='+encodeURIComponent(room):'');(panel.querySelector('.repo-reparty-body')||panel).append(frame);frame.addEventListener('load',()=>window.repoWorkspace?.syncTheme());}
++  function open(room){if(window.repoWorkspace?.transition('reparty',()=>open(room)))return;window.repoWorkspace?.select('reparty');const intro=window.repoRoutes?.shouldPlayIntro();window.repoRoutes?.enter('reparty');room=typeof room==='string'&&/^[a-f0-9]{12}$/.test(room)?room:'';const opening=!panel.open;if(opening){previousFocus=document.activeElement;panel.showModal();}const existed=!!frame;ensureFrame(room);if(existed&&room&&playback.roomId!==room){pendingRoom=room;if(ready){send('join',room);pendingRoom='';}}if(opening&&existed&&!room&&!playback.active&&ready)send('enter');publish();window.repoMessaging?.close();frame.focus();if(opening&&intro)window.repoRepartyIntro?.play(panel);}
++  function close(){if(!panel.open)return;window.repoRoutes?.leave('reparty');window.repoRepartyIntro?.stop();panel.close();publish();previousFocus?.focus?.({preventScroll:true});}
++  panel.addEventListener('cancel',event=>{event.preventDefault();if(panel.querySelector('.repo-reparty-opening'))close();else openSettings();});
++  function state(){const v=window.repoVoice?.getState()||{};return {reparty:{...playback,open:panel.open},voice:{active:v.callActive===true,muted:v.muted===true,deafened:v.deafened===true,canMute:v.canMute===true,canDeafen:v.canDeafen===true,connecting:v.callActive===true&&!v.connected,name:window.repoCommunity?.voiceName?.()||'Wibs'}};}
++  // The media bridge needs position samples. The buttons only need changes
++  // to their labels, visibility, permissions and toggles.
++  let lastControls = '';
++  function publish(){
++    const next=state(), signature=JSON.stringify(next);
++    if(signature===lastState)return;
++    lastState=signature;
++    dispatchEvent(new CustomEvent('repo-media-state',{detail:next}));
++    const p=next.reparty;
++    const controls=JSON.stringify([p.active,p.open,p.title,p.room,p.paused,p.muted,
++      p.canControl,p.canVolume,p.volume,next.voice,document.documentElement.dataset.repoLauncher]);
++    if(controls===lastControls)return;
++    lastControls=controls;
++    if(settings.open)renderSettings();
++    renderCompanion();
++  }
++  async function command(action,value){try{if(action==='reparty-open')return open();if(action==='wibs-open')return window.repoMessaging?.open();if(action==='settings')return openSettings();if(['reparty-pause','reparty-next','reparty-mute','reparty-leave'].includes(action)){send(action.slice(8));return;}if(action==='reparty-volume'&&Number.isFinite(value)){send('volume',Math.max(0,Math.min(100,value)));return;}const v=window.repoVoice;if(action==='wibs-mute'&&v?.getState().canMute)await v.toggleMute();else if(action==='wibs-deafen'&&v?.getState().canDeafen)await v.toggleDeafen();else if(action==='wibs-leave'&&v?.getState().callActive)await v.leave();else if(action==='wibs-settings')v?.openSettings();}catch(error){notice.textContent=error?.message||'This control is temporarily unavailable.';}publish();}
++  addEventListener('message',event=>{if(event.origin!==location.origin||!frame||event.source!==frame.contentWindow)return;const data=event.data;if(data?.type==='repo-reparty-settings'){openSettings();return;}if(data?.type!=='repo-reparty-state'||!data.state||typeof data.state!=='object')return;const s=data.state;playback={...empty()};for(const key of ['active','playing','paused','muted','canControl','canVolume','connected','listening'])playback[key]=s[key]===true;for(const key of ['room','title'])playback[key]=typeof s[key]==='string'?s[key].slice(0,160):'';playback.roomId=typeof s.roomId==='string'&&/^[a-f0-9]{12}$/.test(s.roomId)?s.roomId:'';playback.volume=Number.isFinite(s.volume)?Math.max(0,Math.min(100,s.volume)):70;playback.suno=s.suno&&/^[a-f0-9-]{36}$/i.test(s.suno.id)&&Number.isFinite(s.suno.position)&&Number.isFinite(s.suno.sampledAt)?{id:s.suno.id,position:Math.max(0,Math.min(86400,s.suno.position)),sampledAt:s.suno.sampledAt,playing:s.suno.playing===true}:null;playback.provider=s.provider==='suno'?'suno':'youtube';playback.mediaId=typeof s.mediaId==='string'&&/^(?:[\w-]{11}|suno:[a-f0-9-]{36})$/i.test(s.mediaId)?s.mediaId:'';for(const key of ['position','duration'])playback[key]=Number.isFinite(s[key])?Math.max(0,Math.min(86400,s[key])):0;playback.sampledAt=Date.now();ready=true;if(pendingRoom&&s.authenticated){if(playback.roomId!==pendingRoom)send('join',pendingRoom);pendingRoom='';}publish();});
++  addEventListener('repo-media-control',event=>{if(typeof event.detail?.action==='string')void command(event.detail.action,event.detail.value);});
++  addEventListener('repo-voice-state',publish);
++  addEventListener('repo-media-request',()=>{lastState='';publish();});
++  addEventListener('repo-messaging-state',event=>{if(event.detail?.open&&panel.open)close();publish();});
++  addEventListener('repo-account-state',()=>{const next=window.repoAccount?.state.user?.id||null;if(next!==accountId){window.repoRepartyIntro?.stop();accountId=next;send('leave');frame?.remove();frame=null;ready=false;pendingRoom='';playback=empty();if(panel.open)ensureFrame();publish();}});
++  const settings=element('dialog');settings.id='repo-media-settings';settings.setAttribute('aria-labelledby','repo-media-heading');
++  const heading=element('h2','','Audio & calls');heading.id='repo-media-heading';const dismiss=button('Close settings',()=>settings.close());dismiss.classList.add('repo-media-dismiss');dismiss.textContent='×';
++  const rp=element('section'),rpHeading=element('h3','','Reparty'),track=element('p','repo-media-track'),rpControls=element('div','repo-media-actions');
++  const play=button('Pause for me',()=>command('reparty-pause')),mute=button('Mute Reparty',()=>command('reparty-mute')),leave=button('Leave room',()=>command('reparty-leave')),visit=button('Open Reparty',()=>{settings.close();open();},'reparty');
++  const volume=element('input');volume.type='range';volume.min=0;volume.max=100;volume.value=70;volume.setAttribute('aria-label','Reparty volume');volume.oninput=()=>command('reparty-volume',Number(volume.value));const volumeLabel=element('label','repo-media-volume','Volume');volumeLabel.append(volume);rpControls.append(play,mute,leave,visit);rp.append(rpHeading,track,rpControls,volumeLabel,element('p','repo-media-note','These controls affect only what you hear. The room player has shared playback controls.'));
++  const voiceSection=element('section'),voiceHeading=element('h3','','Wibs'),voiceStatus=element('p','repo-media-track'),vc=element('div','repo-media-actions'),mic=button('Mute microphone',()=>command('wibs-mute')),deafen=button('Deafen',()=>command('wibs-deafen')),hangup=button('Disconnect',()=>command('wibs-leave')),voiceSettings=button('Voice settings',()=>{settings.close();command('wibs-settings');},'settings'),wibs=button('Open Wibs',()=>{settings.close();command('wibs-open');},'wibs');vc.append(mic,deafen,hangup,voiceSettings,wibs);voiceSection.append(voiceHeading,voiceStatus,vc);const notice=element('p','repo-media-notice');notice.setAttribute('role','status');settings.append(dismiss,heading,rp,voiceSection,notice);document.body.append(settings);
++  function renderSettings(){const s=state(),p=s.reparty,v=s.voice;track.textContent=p.active?(p.title||p.room||'Your room'):'No room joined';play.textContent=p.paused?'Resume for me':'Pause for me';play.setAttribute('aria-label',play.textContent);play.disabled=!p.canControl;mute.textContent=p.muted?'Unmute Reparty':'Mute Reparty';mute.setAttribute('aria-label',mute.textContent);mute.setAttribute('aria-pressed',String(p.muted));mute.disabled=!p.active;leave.disabled=!p.active;volume.disabled=!p.active||!p.canVolume;volume.title=p.canVolume?'Your Reparty volume':'Suno volume is available in the launcher';if(document.activeElement!==volume)volume.value=p.volume;voiceStatus.textContent=v.active?v.name+' · In call':'Not in a call';mic.textContent=v.muted?'Unmute microphone':'Mute microphone';mic.setAttribute('aria-label',mic.textContent);mic.disabled=!v.canMute;deafen.textContent=v.deafened?'Undeafen':'Deafen';deafen.setAttribute('aria-label',deafen.textContent);deafen.disabled=!v.canDeafen;hangup.disabled=!v.active;}
++  function openSettings(){renderSettings();if(!settings.open)settings.showModal();}
++  addEventListener('keydown', event => {
++    if (event.key !== 'Escape' || event.defaultPrevented || settings.open) return;
++    if (panel.querySelector('.repo-reparty-opening')) {
++      event.preventDefault();
++      event.stopImmediatePropagation();
++      close();
++      return;
++    }
++    if (event.target.closest?.('input,textarea,select,[contenteditable=true]')) return;
++    const dialogs = [...document.querySelectorAll('dialog[open]')];
++    if (dialogs.some(d => d !== panel && d.id !== 'repo-web-game')) return;
++    // Escape belongs to the case (including the opening animation) before media.
++    const dashboard = document.getElementById('dashboard');
++    if (!dialogs.length && dashboard && (dashboard.dataset.launching ||
++        dashboard.classList.contains('opening') || !dashboard.classList.contains('home-mode'))) return;
++    event.preventDefault();
++    event.stopImmediatePropagation();
++    openSettings();
++  }, true);
++  const companion=element('div','repo-reparty-companion');companion.id='repo-reparty-companion';companion.setAttribute('popover','auto');companion.setAttribute('role','group');companion.setAttribute('aria-label','Reparty playback');companion.hidden=true;
++  const miniVisit=button('Open Reparty',()=>open(),'reparty'),miniTitle=element('span');miniVisit.append(miniTitle);miniVisit.classList.add('repo-mini-track');
++  const miniPause=button('Pause for me',()=>command('reparty-pause')),miniMute=button('Mute Reparty',()=>command('reparty-mute')),miniLeave=button('Leave room',()=>command('reparty-leave'));
++  const icon=(b,path)=>{b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">'+path+'</svg>';};
++  icon(miniLeave,'<path d="M9 5H4v14h5M8 12h12m-5-5 5 5-5 5"/>');companion.append(miniVisit,miniPause,miniMute,miniLeave);document.body.append(companion);
++  function renderCompanion(){const p=state().reparty,visible=p.active&&!p.open&&document.documentElement.dataset.repoLauncher!=='true';for(const b of [playbackLaunch]){b.hidden=!visible;b.title='Reparty playback'+(p.title?' · '+p.title:'');}companion.hidden=!visible;if(!visible){if(companion.matches(':popover-open'))companion.hidePopover();return;}miniTitle.textContent=p.title||p.room||'Reparty';miniVisit.title=miniTitle.textContent+' · Open Reparty';const paused=p.paused;miniPause.title=paused?'Resume for me':'Pause for me';miniPause.setAttribute('aria-label',miniPause.title);miniPause.disabled=!p.canControl;icon(miniPause,paused?'<path d="m8 5 11 7-11 7Z"/>':'<path d="M8 5v14M16 5v14"/>');miniMute.title=p.muted?'Unmute Reparty':'Mute Reparty';miniMute.setAttribute('aria-label',miniMute.title);miniMute.setAttribute('aria-pressed',String(p.muted));icon(miniMute,'<path d="M4 9h4l5-5v16l-5-5H4Z"/>'+(p.muted?'<path d="m17 9 5 6m0-6-5 6"/>':'<path d="M17 8a6 6 0 0 1 0 8"/>'));}
++  function playbackButton(){const b=button('Reparty playback',()=>{if(companion.matches(':popover-open')){companion.hidePopover();return;}(b.closest('dialog')||document.body).append(companion);const rect=b.getBoundingClientRect();companion.style.top=(rect.bottom+8)+'px';companion.style.right=Math.max(12,innerWidth-rect.right)+'px';companion.showPopover();});b.classList.add('repo-playback-launch');icon(b,'<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>');return b;}
++  const playbackLaunch=playbackButton();
++  const launch=button('Reparty',()=>open(),'reparty');launch.classList.add('repo-reparty-launch');
++  const quickSettings=button('Audio & calls',openSettings,'settings');
++  function mount(){const wibsLaunch=document.querySelector('.repo-message-launch'),account=document.querySelector('.account [data-note="Account"]'),destination=wibsLaunch?.parentElement||account?.parentElement;const anchor=destination===account?.parentElement?account:(wibsLaunch||account);if(destination&&launch.parentElement!==destination)destination.insertBefore(launch,anchor);if(launch.parentElement&&playbackLaunch.parentElement!==launch.parentElement)launch.after(playbackLaunch);const game=document.querySelector('#repo-web-game .repo-web-game-controls');if(game&&quickSettings.parentElement!==game)game.prepend(quickSettings);}
++  new MutationObserver(mount).observe(document.body,{childList:true,subtree:true});mount();
++  window.repoReparty=Object.freeze({open,close,getState:()=>state().reparty,command:(action,value)=>send(action,value)});
++  window.repoMedia=Object.freeze({getState:state,command,openSettings});publish();
++  const query=new URL(location.href);if(query.searchParams.has('reparty')){const target=query.searchParams.get('reparty');query.searchParams.delete('reparty');history.replaceState(history.state,'',query);open(target);}
++})();
+diff --git a/workers/portal-performance/shelf.cjs b/workers/portal-performance/shelf.cjs
+new file mode 100644
+index 0000000..fd2ccde
+--- /dev/null
++++ b/workers/portal-performance/shelf.cjs
+@@ -0,0 +1,36 @@
++'use strict';
++// Encode shelf-size versions of the existing prints. The full-size case,
++// screenshot viewer, logo sources and game assets remain unchanged.
++const fs=require('node:fs'),path=require('node:path'),sharp=require('sharp');
++const {createHash}=require('node:crypto');
++const sha=b=>createHash('sha256').update(b).digest('hex');
++const source=path.resolve(__dirname,'../../original-case-assets');
++const widths={
++  'manager-spine-ivory.png':1088,'morogue-spine-wide.png':1088,
++  'moratales-spine-cafe.png':1088,'velmora-tales-spine-wide.png':1088,
++  'velmora-tales-artwork.png':800,'morogue-cover-art.png':768,
++  'moratales-cover-source.png':960,'manager-menu.png':1024,
++  'velmora-tales-logo.png':1024,'comp-run/comp-run-logo.png':1024,
++  'velmora-tales-spine-logo.png':1088,'manager-logo-clean.png':1088,
++  'comp-run/cover-art.webp':768,'comp9/cover.webp':768,
++  'comp-run/comp-run-spine-logo.png':960,'moratales-logo.png':1024,'morogue-logo.png':1024
++};
++async function encode(){
++  const result={};
++  for(const [file,width] of Object.entries(widths)){
++    const input=fs.readFileSync(path.join(source,file));
++    const original=await sharp(input).metadata();
++    const {data,info}=await sharp(input).resize({width,withoutEnlargement:true})
++      .webp({quality:original.hasAlpha?92:85,alphaQuality:100,effort:5}).toBuffer({resolveWithObject:true});
++    if(data.length>=input.length)continue;
++    const name='/rc041-'+sha(data).slice(0,16)+'-shelf-'+file.replaceAll('/','-').replace(/\.\w+$/,'.webp');
++    result[file]={name,data,sourceSha:sha(input),sourceBytes:input.length,outputBytes:data.length,
++      sourcePixels:original.width*original.height,outputPixels:info.width*info.height};
++  }
++  return result;
++}
++module.exports=encode;
++if(require.main===module)encode().then(items=>{
++  console.table(Object.values(items).map(({name,sourceBytes,outputBytes})=>({name,sourceBytes,outputBytes})));
++  for(const key of ['sourceBytes','outputBytes','sourcePixels','outputPixels'])console.log(key,Object.values(items).reduce((sum,a)=>sum+a[key],0));
++});

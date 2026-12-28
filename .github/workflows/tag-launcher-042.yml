@@ -1,0 +1,57 @@
+name: Verify and tag Repo Company 0.1.42
+on:
+  push:
+    branches: [codex/verify-launcher-042]
+    paths: [.github/workflows/tag-launcher-042.yml]
+permissions:
+  contents: write
+concurrency: launcher-v0.1.42
+jobs:
+  tag:
+    if: github.repository == 'ThePeppersCan/RepoCompany' && github.actor == 'ThePeppersCan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read the reviewed release diffs
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: .github/workflows
+      - name: Reproduce the release source and compare each Git tree and commit before pushing
+        shell: bash
+        env:
+          GIT_AUTHOR_NAME: Codex
+          GIT_AUTHOR_EMAIL: codex@localhost
+          GIT_COMMITTER_NAME: Codex
+          GIT_COMMITTER_EMAIL: codex@localhost
+        run: |
+          set -euo pipefail
+          parent=70c24dfbe85f862e09c15b5d28e63c643a222665
+          git fetch --no-tags --filter=blob:none --depth=1 origin "$parent"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/launcher-042-index"
+          git read-tree --no-sparse-checkout "$parent"
+
+          echo '63dade27f29af56149948833b2395e034389c5f2feb2363d7b65e79e5d3ff4a1  .github/workflows/release-042-1.patch' | sha256sum -c -
+          git apply --cached --whitespace=error .github/workflows/release-042-1.patch
+          tree=$(git write-tree)
+          test "$tree" = 1cf868bd1acb6665571363a302396e63a81be56a
+          export GIT_AUTHOR_DATE='2026-12-28T02:45:17Z' GIT_COMMITTER_DATE='2026-12-28T02:45:17Z'
+          parent=$(git commit-tree "$tree" -p "$parent" -m 'Cut idle rendering, Reparty overhead and collection load times')
+          test "$parent" = a441ecd0fe096553dd27b89eba5c9d57e61563ab
+
+          echo '8c8b99fedfdde517ab559b380918a4d936e48dbb1c2b48674e7453fe4d32bad4  .github/workflows/release-042-2.patch' | sha256sum -c -
+          git apply --cached --whitespace=error .github/workflows/release-042-2.patch
+          tree=$(git write-tree)
+          test "$tree" = a64a78bd739736240bb7d6aaa55cba076b2db2ea
+          export GIT_AUTHOR_DATE='2026-12-28T02:47:20Z' GIT_COMMITTER_DATE='2026-12-28T02:47:20Z'
+          parent=$(git commit-tree "$tree" -p "$parent" -m 'Measure CPU and private bytes with Reparty inside the portal on Windows')
+          test "$parent" = 67e70e1f9e960968249c892b77046c563e09c647
+
+          echo 'a67272461779864bf2affc2665311b2ef6d4f8da5d56eacd6bc1fa5553d782e8  .github/workflows/release-042-3.patch' | sha256sum -c -
+          git apply --cached --whitespace=error .github/workflows/release-042-3.patch
+          tree=$(git write-tree)
+          test "$tree" = 585cf7b31ce168348ab6bf9e579b08a3a3e2130c
+          export GIT_AUTHOR_DATE='2026-12-28T03:03:42Z' GIT_COMMITTER_DATE='2026-12-28T03:03:42Z'
+          parent=$(git commit-tree "$tree" -p "$parent" -m 'Prepare Repo Company 0.1.42 for lower idle and playback overhead')
+          test "$parent" = e02e2c167d51202bbe48db6a5a3fd4bc916a0963
+
+          git push --atomic origin "$parent:refs/heads/codex/portal-launcher-performance-20261228" "$parent:refs/tags/launcher-v0.1.42"

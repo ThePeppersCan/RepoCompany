@@ -1,0 +1,31 @@
+diff --git a/desktop/package-lock.json b/desktop/package-lock.json
+index dd2ae32..eb09f11 100644
+--- a/desktop/package-lock.json
++++ b/desktop/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "repo-company-launcher",
+-  "version": "0.1.41",
++  "version": "0.1.42",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "repo-company-launcher",
+-      "version": "0.1.41",
++      "version": "0.1.42",
+       "license": "UNLICENSED",
+       "dependencies": {
+         "electron-updater": "6.6.2"
+diff --git a/desktop/package.json b/desktop/package.json
+index b1acf23..4766d38 100644
+--- a/desktop/package.json
++++ b/desktop/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "repo-company-launcher",
+-  "version": "0.1.41",
++  "version": "0.1.42",
+   "private": true,
+   "description": "Your Repo Company collection, installed and connected.",
+   "author": "Repo Company",
