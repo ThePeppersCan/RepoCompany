@@ -14,8 +14,9 @@
   const mix={music:1,effects:1,disc:1};
   try{const saved=JSON.parse(localStorage.getItem('repo-dashboard-mix')||'{}');for(const key of Object.keys(mix))if(Number.isFinite(saved[key]))mix[key]=Math.max(0,Math.min(1,saved[key]));}catch(_){}
   const tracks = Object.fromEntries(Object.entries(files).map(([name, path]) => {
-    const audio = new Audio(path);
-    audio.preload = name === 'music' || name === 'spin' ? 'metadata' : 'auto';
+    const audio = new Audio();
+    audio.preload = 'none';
+    audio.src = path;
     audio.loop = name === 'music' || name === 'spin';
     audio.volume = 0;
     audio.dataset.sound = name;
@@ -33,7 +34,7 @@
   function fade(audio, target, duration = 300, pauseAtEnd = false) {
     cancelAnimationFrame(fades.get(audio));
     const from = audio.volume, start = performance.now();
-    if (duration === 0) {
+    if (duration === 0 || from === target) {
       audio.volume = target;
       if (pauseAtEnd) audio.pause();
       fades.delete(audio);
@@ -130,7 +131,14 @@
       sync();
     }
   });
-  addEventListener('repo-media-state',sync);
+  // Playback clocks and voice updates don't affect the collection mix.
+  let roomActive = !!window.repoMedia?.getState().reparty.active;
+  addEventListener('repo-media-state', event => {
+    const next = !!event.detail?.reparty?.active;
+    if (next === roomActive) return;
+    roomActive = next;
+    sync();
+  });
   addEventListener('repo-launcher-portal-visibility',sync);
   document.addEventListener('visibilitychange', sync);
   addEventListener('repo-messaging-state', event => {

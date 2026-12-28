@@ -1,0 +1,75 @@
+{
+  "name": "repocompany-portal-041",
+  "main": "site.mjs",
+  "compatibility_date": "2026-08-06",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "https://repocompany.uk/",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/Craftydd",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/CompRun",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/KURE",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/Moratales",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/Morogue",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/VelmoraManager",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/VelmoraTales",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/Comp9",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/Wibs",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/Wibsworth",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/Account",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/Account/*",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/Reparty",
+      "zone_name": "repocompany.uk"
+    },
+    {
+      "pattern": "https://repocompany.uk/rc041-*",
+      "zone_name": "repocompany.uk"
+    }
+  ],
+  "services": [
+    {
+      "binding": "HOME",
+      "service": "repocompany-comp-run"
+    }
+  ]
+}

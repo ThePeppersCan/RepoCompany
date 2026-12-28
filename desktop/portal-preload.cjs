@@ -34,7 +34,7 @@ function initialize() {
   const actions = new WeakMap();
   let state = {catalog:{games:[]},library:{},running:[],account:{status:'checking'},connectivity:{online:true},launcherUpdate:{}};
   let libraryActive = false, libraryRequested = false, queued = false, mountedDialog = null;
-  let lastLibrarySignature = '', refreshTimer = null, refreshPending = false, messageTimer = null;
+  let lastLibrarySignature = '', refreshTimer = null, messageTimer = null;
   let embeddedDemo = null;
   let portalVisible = false;
   function publishPortalVisibility(value) {
@@ -180,17 +180,21 @@ function initialize() {
     libraryActive=Boolean(active);
     const dialog=document.getElementById('account-menu'),tab=document.getElementById('launcher-library-tab'),panel=document.getElementById('launcher-library-panel');
     if(!dialog||!tab||!panel)return;
-    if(active){dialog.dataset.launcherLibrary='true';panel.hidden=false;if(document.title!=='Repo Company — Account / Library')document.title='Repo Company — Account / Library';}
-    else {delete dialog.dataset.launcherLibrary;panel.hidden=true;}
+    if(panel.hidden===active)panel.hidden=!active;
+    if(active){if(dialog.dataset.launcherLibrary!=='true')dialog.dataset.launcherLibrary='true';if(document.title!=='Repo Company — Account / Library')document.title='Repo Company — Account / Library';}
+    else {delete dialog.dataset.launcherLibrary;}
     if(tab.getAttribute('aria-selected')!==String(active))tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
     if(active)dialog.querySelectorAll('.account-tabs [data-tab][role="tab"]').forEach(button=>{if(button.getAttribute('aria-selected')!=='false')button.setAttribute('aria-selected','false');if(button.tabIndex!==-1)button.tabIndex=-1;});
     else {const current=dialog.dataset.accountTab||'profile';dialog.querySelectorAll('.account-tabs [data-tab][role="tab"]').forEach(button=>{const on=button.dataset.tab===current;if(button.getAttribute('aria-selected')!==String(on))button.setAttribute('aria-selected',String(on));button.tabIndex=on?0:-1;});}
+    if(active&&focus)renderLibrary();
     if(focus){tab.focus({preventScroll:true});tab.scrollIntoView({block:'nearest',inline:'nearest'});}
   }
   function attachActions(panel) {
     panel.querySelectorAll('[data-launcher-action]').forEach(button=>actions.set(button,{action:button.dataset.launcherAction,id:button.dataset.gameId||undefined}));
   }
   function renderLibrary() {
+    // Creating a hidden image still starts a download. Wait until Library opens.
+    if(!libraryActive||!document.getElementById('account-menu')?.open)return;
     const panel=document.getElementById('launcher-library-panel');if(!panel)return;
     const signature=JSON.stringify([state.library,state.running,state.account?.status,state.connectivity,state.catalog,state.launcherUpdate,state.version,[...pending]]);
     if(signature===lastLibrarySignature)return;lastLibrarySignature=signature;
@@ -243,7 +247,8 @@ function initialize() {
     const updating=['checking','downloading','verifying','applying','installing'].includes(update.status),checking=pending.has('launcher-update:undefined');
     const check=section.querySelector('#launcher-client-check'),restart=section.querySelector('#launcher-client-restart');
     check.disabled=updating||checking;actions.set(check,{action:'launcher-update'});
-    restart.hidden=update.status!=='ready';restart.disabled=!update.canRestart||pending.has('launcher-restart:undefined');actions.set(restart,{action:'launcher-restart'});
+    if(restart.hidden!==(update.status!=='ready'))restart.hidden=update.status!=='ready';
+    restart.disabled=!update.canRestart||pending.has('launcher-restart:undefined');actions.set(restart,{action:'launcher-restart'});
     renderCraftydd(section.querySelector('#launcher-client-controls'));
     const clientStatus=section.querySelector('#launcher-client-status');
     let clientText=update.message||'Launcher updates are checked automatically.';
@@ -279,12 +284,13 @@ function initialize() {
       const {button,game}=candidate;if(!game)continue;
       const action=candidate.demo?demoAction(game):actionFor(game);
       if(candidate.demo&&button.dataset.launcherDemo!==game.id)button.dataset.launcherDemo=game.id;
-      button.dataset.launcherCta=game.id;
+      if(button.dataset.launcherCta!==game.id)button.dataset.launcherCta=game.id;
       if(button.dataset.launcherLong!==String(action.label.length>8))button.dataset.launcherLong=String(action.label.length>8);
       let label=button.querySelector('[data-launcher-label]')||button.querySelector('#demo-launch-label');
       if(!label){label=document.createElement('span');label.dataset.launcherLabel='true';for(const child of [...button.childNodes])if(child.nodeType===Node.TEXT_NODE)child.remove();button.append(label);}
       if(label.textContent!==action.label)label.textContent=action.label;
-      button.setAttribute('aria-label',`${game.name}: ${action.label}`);
+      const title=`${game.name}: ${action.label}`;
+      if(button.getAttribute('aria-label')!==title)button.setAttribute('aria-label',title);
       // Leave the original element interactive so capture can also block its old handler.
       if(button.getAttribute('aria-disabled')!==String(Boolean(action.disabled)))button.setAttribute('aria-disabled',String(Boolean(action.disabled)));
     }
@@ -393,7 +399,8 @@ function initialize() {
   addEventListener('hashchange',()=>{if(!location.hash.startsWith('#account')){libraryRequested=false;setLibrary(false);}schedule();});
   addEventListener('popstate',()=>{if(!location.hash.startsWith('#account')){libraryRequested=false;setLibrary(false);}schedule();});
   addEventListener('repo-account-state',()=>{
-    clearTimeout(refreshTimer);refreshTimer=setTimeout(async()=>{if(refreshPending)return;refreshPending=true;try{const next=await invoke('refresh');if(next?.catalog)receive(next);}catch{/* Periodic main refresh also retries connection. */}finally{refreshPending=false;}},150);
+    clearTimeout(refreshTimer);
+    refreshTimer=setTimeout(()=>{void invoke('account-changed').catch(()=>{});},150);
     schedule();
   });
   addEventListener('repo-activity-refresh',()=>{void request('activity-refresh');});
@@ -415,6 +422,16 @@ function initialize() {
   ipcRenderer.on('launcher:state',(_event,next)=>receive(next));
   ipcRenderer.on('launcher:portal-visibility',(_event,visible)=>{if(typeof visible==='boolean')publishPortalVisibility(visible);});
   ipcRenderer.on('launcher:portal-library',()=>{libraryRequested=true;schedule();});
-  const ready=()=>{document.documentElement.dataset.repoLauncher='true';publishPortalVisibility(portalVisible);mount();new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','aria-hidden','class','data-game-url','href','src','data-open-game','data-selected-game','data-selected-demo','aria-selected']});invoke('state').then(receive).catch(()=>{});};
+  const ready=()=>{
+    document.documentElement.dataset.repoLauncher='true';
+    publishPortalVisibility(portalVisible);
+    mount();
+    // Wibs and Reparty update their own timers, messages and transport controls.
+    // None of those subtrees contains native library, game or settings controls.
+    new MutationObserver(records=>{
+      if(records.some(record=>!record.target.closest?.('#repo-reparty,#repo-reparty-companion,#repo-media-settings,#repo-messages,.repo-playback-launch')))schedule();
+    }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','aria-hidden','class','data-game-url','href','src','data-open-game','data-selected-game','data-selected-demo','aria-selected']});
+    invoke('state').then(receive).catch(()=>{});
+  };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 }

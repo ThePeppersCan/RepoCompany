@@ -6,7 +6,7 @@
   const ease=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
   const shape=p=>'M'+p.map(v=>v.map(n=>n.toFixed(2)).join(' ')).join('L')+'Z';
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  let active=null;
+  let active=null, introduced=false;
   function createMotion(svg,outline) {
     function el(tag,attrs,parent=svg){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent.append(n);return n;}
     function sample(d,scale=1){const path=el('path',{d,visibility:'hidden'}),length=path.getTotalLength();const points=Array.from({length:200},(_,i)=>{const p=path.getPointAtLength(length*i/200);return[p.x*scale,p.y*scale];});path.remove();return points;}
@@ -38,7 +38,8 @@
   }
   function play(drawer){
     active?.finish(false);
-    if(!drawer.open||reduce.matches||!window.repoBrandArt)return;
+    if(!drawer.open||reduce.matches||!window.repoBrandArt||introduced)return;
+    introduced=true;
     const host=document.createElement('div');host.className='repo-reparty-opening';host.tabIndex=-1;
     host.setAttribute('role','status');host.setAttribute('aria-label','Opening Reparty');
     const shadow=host.attachShadow({mode:'open'});
@@ -54,7 +55,17 @@
       if(restore&&focused&&drawer.open)(previous?.isConnected&&drawer.contains(previous)?previous:drawer.querySelector('iframe,button'))?.focus({preventScroll:true});
     }
     const visible=()=>!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false';
-    function tick(now){frame=0;if(finished)return;if(!drawer.open){finish(false);return;}if(!visible()){last=null;return;}if(last!==null)elapsed+=Math.max(0,now-last);last=now;if(elapsed>=duration){motion.draw(duration);finish();return;}motion.draw(elapsed);frame=requestAnimationFrame(tick);}
+    function tick(now){
+      frame=0;
+      if(finished)return;
+      if(!drawer.open){finish(false);return;}
+      if(!visible()){last=null;return;}
+      if(last!==null)elapsed+=Math.max(0,now-last);
+      last=now;
+      if(elapsed>=900){finish();return;}
+      motion.draw(elapsed*duration/900);
+      frame=requestAnimationFrame(tick);
+    }
     function sync(){cancelAnimationFrame(frame);frame=0;last=null;if(!finished&&visible())frame=requestAnimationFrame(tick);}
     function closed(){if(!drawer.open)finish(false);}
     function preference(){if(reduce.matches)finish();}

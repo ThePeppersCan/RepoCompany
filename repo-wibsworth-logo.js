@@ -201,7 +201,7 @@
     }
     function active(){return searching||hovered||focused||activity>0||searchMix>0;}
     function tick(now){
-      raf=0;if(destroyed||!visible||!inViewport||document.hidden)return;
+      raf=0;if(destroyed||!visible||!inViewport||document.hidden||document.documentElement.dataset.repoPortalVisible==='false')return;
       if(reduced.matches){updateState();draw();return;}
       const dt=last?Math.min((now-last)/1000,.045):0;last=now;
       const blend=1-Math.exp(-dt*3.8),pointerBlend=1-Math.exp(-dt*5.5);
@@ -216,7 +216,7 @@
     function start(){
       if(destroyed)return;
       if(raf)cancelAnimationFrame(raf);raf=0;last=0;
-      if(!visible||!inViewport||document.hidden)return;
+      if(!visible||!inViewport||document.hidden||document.documentElement.dataset.repoPortalVisible==='false')return;
       if(!attempted){attempted=true;try{init();canvas.hidden=false;fallback.hidden=true;host.dataset.renderer='webgl';resize();}catch{useFallback();}}
       updateState();draw();
       if(ready&&active()&&!reduced.matches)raf=requestAnimationFrame(tick);
@@ -237,6 +237,7 @@
     listen(host,'focus',()=>{focused=host.matches(':focus-visible');start();});
     listen(host,'blur',()=>{focused=false;start();});
     listen(document,'visibilitychange',start);
+    listen(window,'repo-launcher-portal-visibility',start);
     listen(reduced,'change',()=>{if(reduced.matches){activity=searchMix=clock=px=py=0;}updateState();start();});
     listen(canvas,'webglcontextlost',event=>{event.preventDefault();cancelAnimationFrame(raf);raf=0;useFallback();});
     listen(canvas,'webglcontextrestored',()=>{if(destroyed)return;try{init();canvas.hidden=false;fallback.hidden=true;host.dataset.renderer='webgl';resize();start();}catch{useFallback();}});

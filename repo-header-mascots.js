@@ -45,7 +45,8 @@
       if (reduced.matches || !visible()) { reset(); return; }
       const dt = previous ? Math.min((now - previous) / 1000, .05) : 0;
       previous = now; clock += dt;
-      const active = hovered || focused;
+      // A parked pointer or keyboard focus should not animate a logo forever.
+      const active = (hovered || focused) && clock < 6.4;
       activity += ((active ? 1 : 0) - activity) * (1 - Math.exp(-dt * 9));
       draw(clock, activity, active);
       if (!active && activity < .002) { reset(); return; }

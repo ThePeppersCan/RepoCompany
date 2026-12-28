@@ -8,6 +8,8 @@
 /* Restrained ambient light surrounds the original Repo Company mark. */
 .website-fallback{background:#101713}
 .entry-atmosphere{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.website-fallback:is([data-phase="sign-in"],[data-phase="error"]) .entry-atmosphere::before,
+.website-fallback:is([data-phase="sign-in"],[data-phase="error"]) .entry-atmosphere::after{animation:none}
 .entry-atmosphere::before{content:"";position:absolute;inset:-18%;background:radial-gradient(ellipse at 19% 22%,#a8b4970d,transparent 44%),radial-gradient(ellipse at 84% 77%,#ac985f0c,transparent 45%),radial-gradient(ellipse at 48% 100%,#6f949708,transparent 58%);animation:repo-atmosphere 32s ease-in-out infinite alternate}
 .entry-atmosphere::after{content:"";position:absolute;inset:-40px;background:radial-gradient(circle at 16% 28%,#e5e7d74d 0 1px,transparent 2.5px),radial-gradient(circle at 79% 19%,#e5e7d726 0 1px,transparent 2px),radial-gradient(circle at 28% 73%,#e5e7d738 0 1px,transparent 3px),radial-gradient(circle at 87% 61%,#e5e7d733 0 1px,transparent 2px),radial-gradient(circle at 63% 87%,#e5e7d726 0 1px,transparent 2.5px),radial-gradient(circle at 9% 90%,#e5e7d71a 0 1px,transparent 2px);opacity:.5;animation:repo-dust 24s ease-in-out infinite alternate}
 .connection-card{position:relative;width:min(370px,100%);padding-bottom:24px}

@@ -55,3 +55,60 @@ test('sign-in verifies once and waits for any older session check before verifyi
   assert.equal(requests, 4);
   assert.equal(account.identity, session.user.id);
 });
+
+test('identity and profile checks overlap without trusting a partial result', async () => {
+  for (const first of ['profile', 'identity']) {
+    const checks = { profile: Promise.withResolvers(), identity: Promise.withResolvers() };
+    const started = new Set();
+    const account = setup(async url => {
+      const key = url.includes('/auth/') ? 'identity' : 'profile';
+      started.add(key);
+      await checks[key].promise;
+      return good(url);
+    });
+    const pending = account.refresh();
+    await new Promise(setImmediate);
+    assert.deepEqual(started, new Set(['identity', 'profile']));
+    checks[first].resolve();
+    await new Promise(setImmediate);
+    assert.equal(account.identity, null);
+    assert.equal(account.snapshot().status, 'checking');
+    checks[first === 'profile' ? 'identity' : 'profile'].resolve();
+    await pending;
+    assert.equal(account.snapshot().status, 'online');
+  }
+});
+
+test('invalid credentials promptly cancel an outstanding profile read', async () => {
+  let cancelled = false;
+  const account = setup(async (url, { signal }) => {
+    if (url.includes('/auth/')) return new Response('{}', {status: 401});
+    return new Promise((_, reject) => signal.addEventListener('abort', () => {
+      cancelled = true;
+      reject(signal.reason);
+    }));
+  });
+  await account.refresh();
+  assert.equal(cancelled, true);
+  assert.equal(account.snapshot().status, 'signed-out');
+  assert.equal(account.token, null);
+});
+
+test('social and reward notifications avoid duplicate checks but rotations, actions and sign-out are honored', async () => {
+  let current = session, calls = 0;
+  const account = setup(url => { calls++; return good(url); }, async () => current);
+  await account.refresh();
+  for (let i = 0; i < 10; i++) await account.refreshIfSessionChanged();
+  assert.equal(calls, 2);
+  await account.requireOnline();
+  assert.equal(calls, 4);
+  current = { ...session, access_token: 'refreshed-token' };
+  await account.refreshIfSessionChanged();
+  assert.equal(calls, 6);
+  assert.equal(account.token, current.access_token);
+  current = null;
+  await account.refreshIfSessionChanged();
+  assert.equal(account.snapshot().status, 'signed-out');
+  assert.equal(account.identity, null);
+  assert.equal(account.token, null);
+});

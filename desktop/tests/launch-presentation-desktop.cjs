@@ -63,10 +63,10 @@ async function compositor(page) {
       await poll(() => shell.evaluate(() => repoLauncher.getState()), s => s.activeGame?.id === id && !s.activeGame.loading);
       const timing=await poll(()=>shell.evaluate(id=>__introTimes[id],id),time=>time?.finish);
       const elapsed = Date.now() - started, logoElapsed = timing.finish - timing.start;
-      // Renderer tests prove the exact 5.6s intro. This integration also waits
+      // Renderer tests prove the exact 2.8s intro. This integration also waits
       // for the real game document, which can take longer on a busy test host.
-      assert.ok(elapsed >= 7400 && elapsed < 45000, 'Disc and two loops must precede the ready game.');
-      assert.ok(logoElapsed >= 5300 && logoElapsed < 30000, `${id} reveal took ${logoElapsed}ms (${elapsed}ms including the disc).`);
+      assert.ok(elapsed >= 4600 && elapsed < 45000, 'Disc and one loop must precede the ready game.');
+      assert.ok(logoElapsed >= 2500 && logoElapsed < 30000, `${id} reveal took ${logoElapsed}ms (${elapsed}ms including the disc).`);
       await game.waitForFunction(id => id === 'morogue' ? !!window.__moratalesSurvivor : id === 'moratales' ? !!window.__moratalesMenu?.active : !!window.REPO_MANAGER_CAREER && !window.REPO_MANAGER_LAUNCHER.paused, id);
       const timeline = await portal.evaluate(() => __launchTimeline.slice(-2));
       assert.equal(timeline[1].curtain, '1'); assert.ok(timeline[1].at - timeline[0].at >= 1850);

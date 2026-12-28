@@ -39,7 +39,11 @@
   const roomList=el('nav','ws-room-list');roomList.setAttribute('aria-label','Open rooms');roomList.append(button('Browse rooms',()=>control('rooms')));
   rpScroll.append(roomsHeading,roomList);rpSide.append(rpScroll);rpBody.append(rpSide);reparty.append(rpBody);
   window.repoPaneResize?.mount({host:rpBody,edge:'left',key:'repo-reparty-left-v1',label:'Resize rooms sidebar',initial:()=>innerWidth>=1600?300:innerWidth<=1100?226:260,min:210,max:480,available:()=>rpBody.clientWidth-520,apply:n=>rpBody.style.setProperty('--rp-left',n+'px')});
-  function media(){const state=window.repoMedia?.getState();wibs.dataset.callActive=String(!!state?.voice?.active);reparty.dataset.callActive=wibs.dataset.callActive;}
+  function media(){
+    const active=String(!!window.repoMedia?.getState().voice?.active);
+    if(wibs.dataset.callActive!==active)wibs.dataset.callActive=active;
+    if(reparty.dataset.callActive!==active)reparty.dataset.callActive=active;
+  }
   function syncTheme(){const style=getComputedStyle(document.documentElement),vars={};for(const name of ['bg','surface','raised','ink','muted','accent','line','selected','hover','on-accent'])vars[name]=style.getPropertyValue('--wibs-'+name).trim();reparty.dataset.lightTheme=wibs.dataset.lightTheme||'false';reparty.style.colorScheme=wibs.style.colorScheme;reparty.querySelector('iframe')?.contentWindow?.postMessage({type:'repo-workspace-theme',vars,light:wibs.dataset.lightTheme==='true'},location.origin);}
   function select(nextView){
     const changed=view!==nextView;view=nextView;wibs.dataset.workspaceView=view;reparty.dataset.workspaceView=view;
@@ -63,11 +67,16 @@
   function openAI(){if(transition('wibsworth',openAI))return;window.repoMessaging.open('',{intro:false,workspace:'wibsworth'});if(!wibs.open)return;select('wibsworth');window.repoRoutes?.enter('wibsworth');window.accountMenu?.close({route:false});input.focus({preventScroll:true});}
   // The dock's original editor lives in Wibs; Reparty uses the existing shared settings dialog.
   bottom.addEventListener('click',event=>{if(view!=='reparty')return;if(event.target.closest('.rc-account-settings')){event.stopImmediatePropagation();window.repoMedia.openSettings();}else if(event.target.closest('.rc-self-profile')){event.stopImmediatePropagation();window.repoReparty.close();window.accountMenu?.open({tab:'profile'});}},true);
+  let roomsKey='';
   addEventListener('message',event=>{
     if(event.origin!==location.origin||event.source!==reparty.querySelector('iframe')?.contentWindow)return;
-    if(event.data?.type==='repo-reparty-state'){syncTheme();return;}
+    // The frame's load event, view changes and theme events already sync the palette.
     if(event.data?.type!=='repo-reparty-rooms'||!Array.isArray(event.data.rooms))return;
-    roomList.replaceChildren();const current=window.repoReparty?.getState().roomId;
+    const current=window.repoReparty?.getState().roomId;
+    const key=JSON.stringify([current,event.data.rooms.slice(0,60).map(r=>[r.id,r.name,r.people])]);
+    if(key===roomsKey&&roomList.childElementCount)return;
+    roomsKey=key;
+    roomList.replaceChildren();
     for(const r of event.data.rooms.slice(0,60)){if(!/^[a-f0-9]{12}$/.test(r.id)||typeof r.name!=='string')continue;const b=button('',()=>control('join',r.id));b.classList.toggle('is-current',r.id===current);b.append(el('span','','◖  '+r.name.slice(0,80)),el('small','',Number.isSafeInteger(r.people)&&r.people>0?r.people+' listening':'Open room'));roomList.append(b);}
     if(!roomList.children.length)roomList.append(button('Browse rooms',()=>control('rooms')));
   });

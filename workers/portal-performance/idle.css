@@ -1,0 +1,25 @@
+/* Keep the lighting and artwork without animating whole surfaces at rest. */
+.ambient-wash, .home-halo, .gallery-atmosphere, .panel-atmosphere,
+.panel-atmosphere i, .account-atmosphere::after, .account-atmosphere i,
+.avatar-atmosphere i, .rc-page .rc-atmosphere::after, .rc-page .rc-atmosphere i {
+  animation: none !important;
+}
+.home-halo { opacity: .72 }
+/* Defer the large open case background until the case transition starts. */
+.dashboard.home-mode:not(.opening):not([data-open-game]) .stage,
+.dashboard.home-mode:not(.opening):not([data-open-game]) .clip {
+  background-image: none;
+}
+.ambient-wash { opacity: .8 }
+.disc-spin { will-change: auto }
+.case-active .disc-spin { will-change: transform }
+.launch-curtain { transition-duration: .35s }
+#repo-web-game > .game-intro {
+  position: absolute;
+  inset: 44px 0 0;
+  pointer-events: none;
+  background: #000;
+}
+@media(prefers-reduced-motion: reduce) {
+  .launch-curtain { transition: none }
+}

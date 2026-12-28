@@ -43,14 +43,22 @@ class SunoPlayback {
   constructor(contents, portalOrigin) {
     this.contents = contents; this.origin = portalOrigin; this.state = null; this.pending = new Set();
     contents.on('did-frame-finish-load', () => this.apply());
-    // Main-process timing keeps working when the portal/game/window is hidden.
-    this.timer = setInterval(() => this.apply(), 500); this.timer.unref();
-    contents.once('destroyed', () => clearInterval(this.timer));
+    this.timer = null;
+    contents.once('destroyed', () => { clearInterval(this.timer); this.timer = null; this.state = null; });
   }
   update(value) {
     const sync = value.active === true && syncState(value.suno);
     this.state = sync ? { ...sync, volume: value.muted === true ? 0 : Math.max(0, Math.min(100, Number.isFinite(value.volume) ? value.volume : 70)) / 100,
       position: sync.position + (sync.playing ? Math.max(0, Math.min(5, (Date.now() - sync.sampledAt) / 1000)) : 0) } : null;
+    if (!this.state) {
+      if (this.timer) clearInterval(this.timer);
+      this.timer = null;
+      return;
+    }
+    // Keep background synchronization only for the lifetime of a Suno track.
+    if (!this.timer && !this.contents.isDestroyed()) {
+      this.timer = setInterval(() => this.apply(), 500); this.timer.unref();
+    }
     this.at = performance.now(); this.apply();
   }
   apply() {

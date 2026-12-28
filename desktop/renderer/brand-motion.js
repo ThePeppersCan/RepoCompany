@@ -85,11 +85,11 @@
     if (intro) {
       if (intro.last !== null) intro.elapsed += Math.max(0, time - intro.last);
       intro.last = time; elapsed = intro.elapsed;
-      if (elapsed >= intro.loops * (variants[variant]?.duration || 4200)) {
+      if (reduce.matches || elapsed >= intro.loops * (variants[variant]?.duration || 4200)) {
         frame = 0; intro.done = true; reset(); intro.complete(); return;
       }
     }
-    if (reduce.matches) reset(); else if (variants[variant]) variants[variant].draw(elapsed); else draw(elapsed);
+    if (variants[variant]) variants[variant].draw(elapsed); else draw(elapsed);
     frame = requestAnimationFrame(tick);
   }
   function sync() {
@@ -97,7 +97,7 @@
     if (!frame) { epoch = performance.now(); frame = requestAnimationFrame(tick); }
   }
   window.repoBrandMotion = Object.freeze({
-    setActive(value) { wanted = !!value; sync(); },
+    setActive(value) { if (!value && !wanted) return; wanted = !!value; sync(); },
     setVariant(value) { const next = Object.hasOwn(variants, value) && variants[value] ? value : 'default'; if (next === variant) return; variant = next; reset(); epoch = performance.now(); },
     setIntro(key, loops = 2, complete = () => {}) {
       if (!key) { intro = null; return; }

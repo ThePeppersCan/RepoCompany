@@ -22,6 +22,7 @@ async function run(){
   const hiddenPortal=()=>app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].contentView.children[0].getVisible()===false);
   try{
     let shell=await start();await shell.locator('#sign-in-form').waitFor({state:'visible'});
+    assert.deepEqual(await shell.locator('.entry-atmosphere').evaluate(e=>['::before','::after'].map(p=>getComputedStyle(e,p).animationName)),['none','none']);
     assert.equal(await hiddenPortal(),true);await shell.keyboard.press('Escape');assert.equal(await hiddenPortal(),true);
     assert.match(await shell.evaluate(async()=>{try{await repoLauncher.navigate('home');return 'bypassed';}catch(e){return e.message;}}),/Sign in/);
     await shell.waitForTimeout(400);await shell.screenshot({path:path.join(output,'sign-in.png'),timeout:10000});

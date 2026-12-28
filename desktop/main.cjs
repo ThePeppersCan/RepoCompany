@@ -264,6 +264,9 @@ function canUseGamePointer(contents, details = {}, origin) {
   } catch { return false; }
 }
 function refreshAccount() { if (!quitting) void account?.refresh().catch(() => {}); }
+async function reconcilePortalSession() {
+  if (!quitting && portalReady && !signingIn) await account.refreshIfSessionChanged();
+}
 function checkAndApplyUpdates({ reschedule = false } = {}) {
   if (quitting || updateLocked() || !library) return Promise.resolve();
   if (updateSweep) { if (reschedule) updateSweepRequested = true; return updateSweep; }
@@ -488,11 +491,17 @@ async function reconcileEmbeddedDemo() {
   if (!visible && record === embeddedDemo) closeEmbeddedDemo(record);
 }
 function accountChanged() {
-  void externalActivity?.tick();
   if (previousConnectionStatus === 'offline' && ['online', 'signed-out'].includes(account.state.status)) scheduleLauncherReconnect();
+  if (account.state.status === 'online' && ['signed-out', 'offline'].includes(previousConnectionStatus)) void checkAndApplyUpdates();
   previousConnectionStatus = account.state.status;
   const identity = account.state.status === 'online' ? account.identity : null;
-  if (identity !== mediaAccountId) { mediaPermissions?.reset(); mediaAccountId = identity; socialState = emptySocialState(); companionState = mediaControls.empty(); }
+  if (identity !== mediaAccountId) {
+    mediaPermissions?.reset(); mediaAccountId = identity; socialState = emptySocialState(); companionState = mediaControls.empty();
+    sunoPlayback?.update(companionState.reparty);
+    // ExternalActivity has its own 15-second timer. A successful account
+    // heartbeat mustn't spawn a second Windows process scan.
+    void externalActivity?.tick();
+  }
   if (embeddedDemo && (account.state.status !== 'online' || account.identity !== embeddedDemo.identity)) closeEmbeddedDemo();
   else void reconcileEmbeddedDemo();
   for (const record of games.values()) {
@@ -695,7 +704,7 @@ async function play(id, fromSettings = false) {
     webPreferences: { session: sharedSession, ...localBridge, contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, backgroundThrottling: false }
   });
   gameView.setBackgroundColor('#121713');
-  const introLoops = ['morogue', 'moratales', 'manager'].includes(id) ? 2 : 0;
+  const introLoops = ['morogue', 'moratales', 'manager'].includes(id) ? 1 : 0;
   const record = { view: gameView, webContents: gameView.webContents, __accountId: identity, __gameId: id, closed: false, loading: true, introLoops, introId: introLoops ? require('node:crypto').randomUUID() : null, introComplete: !introLoops, documentReady: false };
   if (introLoops) record.webContents.setAudioMuted(true);
   games.set(id, record); mainWindow.contentView.addChildView(gameView); focusGame(record);
@@ -751,7 +760,7 @@ async function portalCommand(event, action, value) {
   if (!contents || event.sender !== contents || !event.senderFrame || event.senderFrame !== contents.mainFrame || !isPortalUrl(event.senderFrame.url)) throw new Error('This action belongs to the Repo Company website.');
   // The isolated portal preload has no public bridge. It accepts real clicks
   // on the website's own controls and exposes no paths, tokens or execution API.
-  if (!['state', 'install', 'update', 'uninstall', 'cancel', 'play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
+  if (!['state', 'install', 'update', 'uninstall', 'cancel', 'play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'account-changed', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
   return executeCommand(action, value);
 }
 async function executeCommand(action, value) {
@@ -784,16 +793,31 @@ async function executeCommand(action, value) {
     case 'reparty': await openReparty(); return state();
     case 'wibsworth': await openWibsworth(); return state();
     case 'media-control': {const message=mediaControls.control(value);activePortal()?.send('launcher:media-control',message);return state();}
-    case 'media-state': {const next=mediaControls.status(value),closed=companionState.reparty.open&&!next.reparty.open;companionState=next;sunoPlayback?.update(next.reparty);if(closed&&messageOverlay&&!portalNavigation&&currentGame()&&!socialState.open)focusGame(currentGame());bounds();broadcast();return;}
+    case 'media-state': {
+      const previous = companionState, next = mediaControls.status(value);
+      companionState = next;
+      sunoPlayback?.update(next.reparty);
+      // Playback clock samples belong to the player. Only control changes need
+      // a complete state broadcast, and only opening/closing affects layout.
+      if (mediaControls.sameControls(previous, next)) return;
+      if (previous.reparty.open !== next.reparty.open) {
+        if (!next.reparty.open && messageOverlay && !portalNavigation && currentGame() && !socialState.open) return focusGame(currentGame());
+        bounds();
+      }
+      broadcast(); return;
+    }
     case 'resume-game': if (currentGame()) focusGame(currentGame()); else { messageOverlay = false; broadcast(); } return state();
     case 'social-state':
       if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !['unread', 'callActive', 'incomingCall', 'open'].includes(key)) || !Object.hasOwn(value, 'unread') || !Object.hasOwn(value, 'callActive') || !Number.isInteger(value.unread) || value.unread < 0 || value.unread > 999 || typeof value.callActive !== 'boolean' || ['incomingCall', 'open'].some(key => Object.hasOwn(value, key) && typeof value[key] !== 'boolean')) throw TypeError('Invalid message status.');
       { const closed = socialState.open && value.open === false;
-      socialState = { unread: value.unread, callActive: value.callActive, incomingCall: value.incomingCall === true, open: value.open === true };
+      const next = { unread: value.unread, callActive: value.callActive, incomingCall: value.incomingCall === true, open: value.open === true };
+      if (Object.keys(next).every(key => next[key] === socialState[key])) return;
+      socialState = next;
       if (closed && messageOverlay && !portalNavigation && currentGame() && !companionState.reparty.open) focusGame(currentGame());
       broadcast(); return; }
     case 'request-account': await shell.openExternal(new URL('/account-access/?mode=request', config.portalOrigin).href); return;
     case 'website': await shell.openExternal(config.portalOrigin); return;
+    case 'account-changed': return reconcilePortalSession();
     case 'refresh': if (!portalReady) await loadPortal(); if (quitting) return; await Promise.allSettled([account.refresh(), checkAndApplyUpdates()]); return state();
     case 'launcher-update': if (requiredUpdate.state.phase === 'save-error') await requiredUpdate.install(); else await checkLauncherUpdates(); return state();
     case 'launcher-reconnect': scheduleLauncherReconnect(); return;
@@ -899,7 +923,7 @@ async function launch() {
   portalContents.on('destroyed', () => { mediaPermissions?.reset(); if (embeddedDemo) discordPresence?.gameStopped(embeddedDemo.id); embeddedDemo = null; portalReady = false; portalViewVisible = false; lastPortalVisibility = null; portalLoading = false; portalLoadRevision++; portalContentsId = null; portalContents = null; });
   portalContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) { mediaPermissions?.reset(); closeEmbeddedDemo(); portalReady = false; account?.set({status:'checking',username:'',displayName:'',error:''}); setPortalVisible(false); broadcast(); } });
   portalContents.on('dom-ready', () => { if (!activePortal()) return; portalReady = true; portalError = ''; setPortalVisible(true); notifyPortalVisibility(true); refreshAccount(); broadcast(); });
-  portalContents.on('did-finish-load', refreshAccount);
+  portalContents.on('did-finish-load', () => { void reconcilePortalSession().catch(() => {}); });
   portalContents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
     if (!activePortal() || !isMainFrame || code === -3) return;
     portalReady = false; portalError = 'Repo Company could not connect. Check your connection and try again.';

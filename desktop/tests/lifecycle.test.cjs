@@ -871,6 +871,7 @@ test('All three games require both their own completed intro and a ready game do
   for (const gameId of ['morogue','moratales','manager']) for (const first of ['document','intro']) {
     const h=nativePresenceHarness({pendingLoad:true,completeManagerIntro:false});h.run('portalSession=async()=>({user:{id:"original-account"}});');
     const opening=h.run('play('+JSON.stringify(gameId)+')');await new Promise(r=>setImmediate(r));const view=h.windows[0];
+    assert.equal(h.run('state().activeGame.introLoops'),1);
     assert.equal(view.visible,false);assert.equal(view.muted,true);assert.equal(h.run('state().gameVisible'),false);
     await h.run('executeCommand("game-intro-complete","stale")');assert.equal(view.visible,false);
     await assert.rejects(h.run('openMessages()'),/Wait for your game/);
@@ -940,6 +941,51 @@ test('shell controls cannot be invoked by the remote portal and social status ac
   const value = { unread: 3, callActive: true, incomingCall: true, open: false };
   await assert.rejects(h.invoke({ sender: {}, senderFrame: h.frame }, 'social-state', value), /belongs to/);
   await h.invoke(event, 'social-state', value); assert.deepEqual({ ...h.run('state()').social }, value);
+});
+
+test('portal account notifications leave game update checks and external scans to login, refresh and timers', async () => {
+  const h = nativePresenceHarness(), sender = { sender: h.contents, senderFrame: h.frame };
+  let sessions = 0, scans = 0;
+  h.context.fixture.account.refreshIfSessionChanged = async () => { sessions++; };
+  h.context.activity = { tick() { scans++; }, snapshot() { return {}; } };
+  h.run('externalActivity=activity; previousConnectionStatus="signed-out"; accountChanged()');
+  await h.run('updateSweep');
+  assert.equal(h.checks(), 1);
+  assert.equal(scans, 1);
+  h.run('accountChanged()');
+  for (let i = 0; i < 4; i++) await h.invoke(sender, 'account-changed');
+  assert.equal(sessions, 4);
+  assert.equal(h.checks(), 1);
+  assert.equal(scans, 1);
+  await h.invoke(sender, 'refresh');
+  assert.equal(h.checks(), 2);
+  h.run('account.state.status="signed-out";accountChanged()');
+  assert.equal(scans, 2);
+  assert.equal(h.portal.visible, false);
+});
+
+test('Reparty clock and duplicate inbox samples keep playback synchronized without window layout or broadcasts', async () => {
+  const h = nativePresenceHarness(), sender = { sender: h.contents, senderFrame: h.frame };
+  let broadcasts = 0, layouts = 0, position = 0;
+  h.context.fixture.mainWindow.getContentSize = () => { layouts++; return [1480, 940]; };
+  h.context.broadcastState = () => { broadcasts++; };
+  h.context.playback = { update(room) { position = room.suno.position; } };
+  h.run('broadcast=broadcastState; sunoPlayback=playback');
+  const media = { reparty: { active: true, open: true, suno: { id: 'c72dcf81-5611-4c75-9a62-07a9c9e51fa8', position: 0, sampledAt: 1, playing: true } }, voice: {} };
+  await h.invoke(sender, 'media-state', media);
+  for (let i = 1; i <= 20; i++) {
+    media.reparty.suno.position = i;
+    await h.invoke(sender, 'media-state', media);
+    await h.invoke(sender, 'social-state', { unread: 0, callActive: false });
+  }
+  assert.equal(position, 20);
+  assert.equal(layouts, 1);
+  assert.equal(broadcasts, 1);
+  media.voice.active = true;
+  await h.invoke(sender, 'media-state', media);
+  await h.invoke(sender, 'social-state', { unread: 1, callActive: false });
+  assert.equal(broadcasts, 3);
+  assert.equal(layouts, 1);
 });
 
 test('portal visibility distinguishes the foreground inbox from a running hidden website', async () => {

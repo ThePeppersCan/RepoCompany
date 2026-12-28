@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {isSunoFrame,syncState}=require('../lib/suno-playback.cjs');
+const {isSunoFrame,syncState,SunoPlayback}=require('../lib/suno-playback.cjs');
 const id='c72dcf81-5611-4c75-9a62-07a9c9e51fa8',origin='https://repocompany.uk';
 function frame(url='https://suno.com/embed/'+id){const top={url:origin+'/'},parent={url:origin+'/reparty/',parent:top};return {url,parent,top};}
 test('Suno controls are limited to the current track inside the portal Reparty frame',()=>{
@@ -14,4 +14,21 @@ test('sync state carries only bounded playback data, never source URLs or code',
  const safe=syncState({id,position:999999,sampledAt:1,playing:true,token:'secret',url:'https://untrusted.example'});
  assert.deepEqual(safe,{id,position:86400,sampledAt:1,playing:true});
  for(const input of [null,{}, {id:'bad',position:2,sampledAt:1},{id,position:NaN,sampledAt:1},{id,position:2,sampledAt:Infinity}])assert.equal(syncState(input),null);
+});
+
+test('the background clock runs only for an active Suno room and stops on disposal', () => {
+ const contents = Object.assign(new (require('node:events').EventEmitter)(), { isDestroyed: () => false, mainFrame: { framesInSubtree: [] } });
+ const playback = new SunoPlayback(contents, origin);
+ assert.equal(playback.timer, null);
+ const room = { active: true, suno: { id, position: 0, sampledAt: Date.now(), playing: true } };
+ playback.update(room);
+ const clock = playback.timer;
+ assert.ok(clock);
+ playback.update(room);
+ assert.equal(playback.timer, clock);
+ playback.update({active:true, suno:null});
+ assert.equal(playback.timer, null);
+ playback.update(room);
+ contents.emit('destroyed');
+ assert.equal(playback.timer, null);
 });

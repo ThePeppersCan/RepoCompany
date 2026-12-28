@@ -155,14 +155,15 @@
   'use strict';
   const {outline,markup} = window.repoBrandArt;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const openingDuration = 4000;
+  const openingDuration = 1200;
+  let introduced = false;
   let active = null;
   window.repoWibsIntro = Object.freeze({
     attachHover(host,trigger,drawer){
       let motion=null,frame=0,start=0;
       function stop(){cancelAnimationFrame(frame);frame=0;host.classList.remove('is-animating');}
       const visible=()=>drawer.open&&!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false'&&host.getClientRects().length;
-      function tick(now){frame=0;if(reduce.matches||!visible()){stop();return;}motion.draw(1200+(now-start)%2400);frame=requestAnimationFrame(tick);}
+      function tick(now){frame=0;if(reduce.matches||!visible()||now-start>=2400){stop();return;}motion.draw(1200+now-start);frame=requestAnimationFrame(tick);}
       function play(){
         if(frame||reduce.matches||!visible())return;
         if(!motion){const shadow=host.attachShadow({mode:'open'});shadow.innerHTML=`<style>:host{position:relative}svg{display:block;width:100%;height:100%;overflow:visible;opacity:0;fill:#f4ecd6;stroke:none}:host(.is-animating) svg{opacity:1}.motion-core,.motion-arcs,.motion-trails,.motion-sparks{opacity:0}</style>${markup}`;const svg=shadow.querySelector('svg');svg.setAttribute('viewBox','10 100 492 338');svg.setAttribute('aria-hidden','true');motion=window.createWibsBrandMotion(svg,outline);}
@@ -175,7 +176,8 @@
     },
     play(drawer) {
       active?.finish(false);
-      if (!drawer.open || reduce.matches) return;
+      if (!drawer.open || reduce.matches || introduced) return;
+      introduced = true;
       const host = document.createElement('div');
       host.className = 'repo-wibs-opening';
       host.tabIndex = -1;
@@ -227,7 +229,7 @@
         if (last !== null) elapsed += Math.max(0, now - last);
         last = now;
         if (elapsed >= openingDuration) { finish(); return; }
-        // Play the entire approved 4.8-second choreography in four seconds.
+        // Play once per page lifetime. Reopening returns directly to the workspace.
         motion.draw(elapsed * motion.duration / openingDuration);
         frame = requestAnimationFrame(tick);
       }

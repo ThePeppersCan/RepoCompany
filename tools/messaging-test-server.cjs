@@ -28,7 +28,9 @@ async function createFixture(fixtureOptions={}){
  const pictureSource=fs.readFileSync(path.join(root,'functions/api/profile-picture.js'),'utf8').replace("import config from '../../dashboard-config.json';",'const config='+JSON.stringify(config)+';').replaceAll("'../../lib/profile-photos.mjs'",JSON.stringify(require('node:url').pathToFileURL(path.join(root,'lib/profile-photos.mjs')).href)).replaceAll("'../../lib/chat-images.mjs'",JSON.stringify(imageImport));
  const onPictureRequest=(await import('data:text/javascript;base64,'+Buffer.from(pictureSource).toString('base64'))).onRequest;
  const dashboardSource=fs.readFileSync(path.join(root,'functions/api/dashboard/[[path]].js'),'utf8').replace("import config from '../../../dashboard-config.json';",'const config='+JSON.stringify(config)+';').replace("import frameCatalog from '../../../avatar-frame-catalog.json';",'const frameCatalog='+fs.readFileSync(path.join(root,'avatar-frame-catalog.json'),'utf8')+';').replace("import avatarCatalog from '../../../account-assets/avatar-v2/catalog.json';",'const avatarCatalog='+fs.readFileSync(path.join(root,'account-assets/avatar-v2/catalog.json'),'utf8')+';');
- const onDashboardRequest=(await import('data:text/javascript;base64,'+Buffer.from(dashboardSource).toString('base64'))).onRequest;
+ // Data URLs have no directory for resolving the play activity module.
+ const dashboardModule=dashboardSource.replace("'../../../lib/play-activity.mjs'",JSON.stringify(require('node:url').pathToFileURL(path.join(root,'lib/play-activity.mjs')).href));
+ const onDashboardRequest=(await import('data:text/javascript;base64,'+Buffer.from(dashboardModule).toString('base64'))).onRequest;
  const onRepartyProfiles=(await import('data:text/javascript;base64,'+Buffer.from(profileSource).toString('base64'))).onRequestGet;
  for(const [username,id]of Object.entries(people))sql.prepare('INSERT INTO dashboard_players(username,user_id,display_name) VALUES(?,?,?)').run(username,id,username[0].toUpperCase()+username.slice(1));
  sql.prepare("INSERT INTO dashboard_friendships VALUES('alice','bob','alice','accepted',?)").run(Date.now());

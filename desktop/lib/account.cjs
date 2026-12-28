@@ -20,16 +20,35 @@ class Account extends EventEmitter {
     if (this.pending) await this.pending;
     return this.refresh();
   }
+  // Portal state changes include social updates and reward notifications. Only
+  // the local session matters here. Timers and protected actions always refresh.
+  async refreshIfSessionChanged() {
+    if (this.pending) await this.pending;
+    if (this.state.status === 'online') {
+      try {
+        const session = await this.getSession();
+        if (session?.user?.id === this.identity && session.access_token === this.token) return;
+      } catch { /* Let the normal verifier handle an unavailable portal. */ }
+    }
+    await this.refresh();
+  }
   async _refresh() {
+    const controller = new AbortController();
     try {
       const session = await this.getSession();
       if (!session?.access_token) {
         this.set({ status: 'signed-out', username: '', displayName: '', error: '' }); return this.snapshot();
       }
       if (typeof session.access_token !== 'string' || session.access_token.length > 16384) throw new Error('Invalid account session.');
+      // Both services authenticate the same token independently. Never publish
+      // either result before verifying the identity, profile and latest session.
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+      const profileRequest = this.fetch(this.config.portalOrigin + '/api/dashboard/state', {
+        headers: { Authorization: 'Bearer ' + session.access_token }, signal
+      }).then(response => response.ok ? response.json() : null).catch(() => null);
       const response = await this.fetch(this.config.authOrigin + '/auth/v1/user', {
         headers: { apikey: this.config.authKey, Authorization: 'Bearer ' + session.access_token },
-        signal: AbortSignal.timeout(10000)
+        signal
       });
       if (response.status === 401 || response.status === 403) {
         this.set({ status: 'signed-out', username: '', displayName: '', error: 'Sign in again to connect your account.' }); return this.snapshot();
@@ -37,11 +56,8 @@ class Account extends EventEmitter {
       if (!response.ok) throw new Error('Your account service is temporarily unavailable.');
       const user = await response.json();
       if (!user?.id || user.id !== session.user?.id) throw new Error('Your account could not be verified.');
-      const profileResponse = await this.fetch(this.config.portalOrigin + '/api/dashboard/state', {
-        headers: { Authorization: 'Bearer ' + session.access_token }, signal: AbortSignal.timeout(10000)
-      });
-      if (!profileResponse.ok) throw new Error('Your profile could not be loaded. Please retry.');
-      const profile = await profileResponse.json();
+      const profile = await profileRequest;
+      if (!profile) throw new Error('Your profile could not be loaded. Please retry.');
       if (typeof profile.username !== 'string' || !/^[a-zA-Z0-9_-]{3,16}$/.test(profile.username)) throw new Error('Your player profile is unavailable.');
       const latest = await this.getSession();
       if (latest?.user?.id !== user.id || latest.access_token !== session.access_token) throw new Error('Your account changed while connecting.');
@@ -49,7 +65,7 @@ class Account extends EventEmitter {
       this.set({ status: 'online', username: profile.username, displayName: profile.profile?.display_name || profile.username, error: '' }, user.id, session.access_token);
     } catch (error) {
       this.set({ ...this.state, status: 'offline', error: error.message === 'Portal unavailable' ? 'Connect to Repo Company to sign in.' : 'Your account connection is unavailable. Reconnect to play.' });
-    }
+    } finally { controller.abort(); }
     return this.snapshot();
   }
   async requireOnline(gameOrigin) {
