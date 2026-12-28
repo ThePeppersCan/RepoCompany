@@ -91,17 +91,35 @@ async function run(){
       await playing('/audio/ambient-music.mp3');
       await p.locator('#studio-snow-toggle').click();
       await playing(track);
+      const newYearTrack='-shelf-newyear.mp3';
+      await p.clock.setFixedTime(new Date(2027,0,1,0,0,0));
+      await p.evaluate(()=>dispatchEvent(new Event('focus')));
+      await playing(newYearTrack);
+      assert.equal(await p.locator('#repo-new-year b').textContent(),'Happy New Year');
+      assert.equal(await p.locator('#studio-snow:not([hidden])').count(),0);
+      await p.locator('#studio-fireworks canvas:visible').first().waitFor();
+      await p.getByRole('button',{name:'New Year fireworks'}).click();
+      await playing('/audio/ambient-music.mp3');
+      assert.equal(await p.locator('#studio-fireworks').count(),0);
+      await p.getByRole('button',{name:'New Year fireworks'}).click();
+      await playing(newYearTrack);
       await p.clock.setFixedTime(new Date(2027,0,2,12));
       await p.evaluate(()=>dispatchEvent(new Event('focus')));
       await playing('/audio/ambient-music.mp3');
       assert.equal(await p.locator('#studio-snow-toggle').count(),0);
+      assert.equal(await p.locator('#studio-fireworks, #repo-new-year').count(),0);
       await p.evaluate(()=>accountMenu.open({tab:'settings'}));
       await p.locator('#repo-christmas-theme[aria-checked=false]').click();
       await playing(track);
+      await p.locator('#repo-newyear-theme[aria-checked=false]').click();
+      await playing(newYearTrack);
+      assert.equal(await p.locator('#repo-christmas-theme').getAttribute('aria-checked'),'false');
       await p.goto(fixture.base+'/');
-      await p.waitForFunction(()=>window.repoWinter?.enabled);
+      await p.waitForFunction(()=>window.repoWinter?.theme==='newyear');
+      await p.locator('#repo-new-year').waitFor();
+      assert.equal(await p.locator('#repo-new-year b').textContent(),'Happy New Year');
       assert.equal(await p.locator('#studio-snow-toggle').count(),0);
-      console.log('PASS seasonal sound, quick toggles, January reset and Settings opt-in');
+      console.log('PASS seasonal music, fireworks, quick toggles, January reset and Settings opt-in');
     }finally{await context.close();}
   }
   async function measure(file,label,i){

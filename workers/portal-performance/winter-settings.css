@@ -1,10 +1,10 @@
 .account-dashboard .account-winter-setting {
   cursor:pointer;
-  padding-block:18px;
+  padding-block:14px;
   gap:16px;
 }
 .account-winter-setting:hover b { color:#e3dbbf }
-#repo-christmas-theme:focus-visible {
+.account-winter-setting .account-switch:focus-visible {
   outline:2px solid #e3dbbf;
   outline-offset:5px;
 }

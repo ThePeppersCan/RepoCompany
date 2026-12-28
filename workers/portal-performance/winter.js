@@ -6,10 +6,12 @@
 
   const preference = 'repo-dashboard-snow';
   const extra = 'repo-dashboard-snow-offseason';
-  let winterOn = true, extraYear = null, seasonal, enabled;
+  const selection = 'repo-dashboard-theme';
+  let winterOn = true, extraYear = null, choice = null, season, theme;
   try {
     winterOn = localStorage.getItem(preference) !== 'false';
     extraYear = localStorage.getItem(extra);
+    choice = localStorage.getItem(selection);
   } catch {}
 
   // Paint one seamless repeat per depth. Only the two layer transforms animate.
@@ -60,14 +62,19 @@
   const snow = document.createElement('div');
   snow.id = 'studio-snow';
   snow.setAttribute('aria-hidden', 'true');
+  let fireworks;
   const toggle = document.createElement('button');
   toggle.id = 'studio-snow-toggle';
   toggle.type = 'button';
-  toggle.setAttribute('aria-label', 'Snowfall');
   const branch = 'M12 2v20M9 4.5l3 3 3-3M9 19.5l3-3 3 3';
-  toggle.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24">
+  const snowflake = `<svg aria-hidden="true" viewBox="0 0 24 24">
     <path d="${branch}"/><path d="${branch}" transform="rotate(60 12 12)"/>
     <path d="${branch}" transform="rotate(120 12 12)"/><path class="snow-off" d="M3 3l18 18"/>
+  </svg>`;
+  const burst = `<svg aria-hidden="true" viewBox="0 0 24 24">
+    <path d="M11 2v4m0 6v2m-8-4h4m8 0h4M5.4 4.4l2.8 2.8m5.6 5.6 2.8 2.8M5.4 15.6l2.8-2.8m5.6-5.6 2.8-2.8"/>
+    <path d="M10 16q-.4 3-3 5M20 16v5m-2.5-2.5h5" />
+    <path class="snow-off" d="M3 3l18 18"/>
   </svg>`;
 
   // Blur makes the desktop launcher report the portal as hidden even while
@@ -83,32 +90,52 @@
   }
   function updateView() {
     const {repoAuth} = document.documentElement.dataset;
-    const visible = enabled && (!repoAuth || repoAuth === 'ready') &&
+    const visible = (!repoAuth || repoAuth === 'ready') &&
       dashboard.matches('.home-mode:not(.opening):not([inert]):not([hidden]):not([data-launching])') &&
       !document.fullscreenElement && !document.querySelector('dialog[open]');
-    if (visible && !snow.childElementCount) {
+    const showSnow = visible && theme === 'christmas';
+    if (showSnow && !snow.childElementCount) {
       const far = layer(1360, 496, 95, false);
       const near = layer(1496, 648, 46, true);
       if (far && near) snow.append(far, near);
     }
-    if (snow.hidden === visible) snow.hidden = !visible;
-    if (visible) syncMotion();
+    if (snow.hidden === showSnow) snow.hidden = !showSnow;
+    if (showSnow) syncMotion();
+    if (theme === 'newyear' && !fireworks) fireworks = createFireworks(dashboard);
+    fireworks?.show(visible && theme === 'newyear' && !document.hidden);
   }
 
   const observer = new MutationObserver(updateView);
-  const inSeason = now => now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() === 1);
+  function seasonAt(now) {
+    if (now.getMonth() === 11) return 'christmas';
+    if (now.getMonth() === 0 && now.getDate() === 1) return 'newyear';
+    return 'standard';
+  }
+  const themes = ['standard', 'christmas', 'newyear'];
+  // A manual choice survives reloads in this calendar period only. In
+  // particular, a December preview cannot suppress either midnight handoff.
+  const period = now => now.getFullYear() + ':' + seasonAt(now) + ':';
   function syncState(now) {
-    const winter = inSeason(now);
-    const on = winter ? winterOn : extraYear === String(now.getFullYear());
-    if (winter === seasonal && enabled === on) return;
-    seasonal = winter;
-    enabled = on;
+    const next = seasonAt(now);
+    const saved = themes.find(name => choice === period(now) + name);
+    let current = next;
+    if (next === 'christmas' && !winterOn) current = 'standard';
+    if (next === 'standard' && extraYear === String(now.getFullYear())) current = 'christmas';
+    if (saved) current = saved;
+    if (next === season && current === theme) return;
+    season = next;
+    theme = current;
+    const seasonal = season !== 'standard', enabled = theme !== 'standard';
     if (seasonal) {
+      const isNewYear = (enabled ? theme : season) === 'newyear';
+      toggle.innerHTML = isNewYear ? burst : snowflake;
+      toggle.classList.toggle('newyear', isNewYear);
+      toggle.setAttribute('aria-label', isNewYear ? 'New Year fireworks' : 'Snowfall');
       if (!toggle.isConnected) mute.before(toggle);
       toggle.setAttribute('aria-pressed', String(enabled));
-      toggle.title = enabled ? 'Hide snow' : 'Show snow';
+      toggle.title = (enabled ? 'Turn off ' : 'Turn on ') + (isNewYear ? 'New Year theme' : 'Christmas theme');
     } else toggle.remove();
-    if (!enabled && !seasonal) snow.remove();
+    if (theme !== 'christmas' && season !== 'christmas') snow.remove();
     else if (!snow.isConnected) dashboard.querySelector('#atmosphere').after(snow);
     if (enabled) {
       observer.observe(document.documentElement, {attributeFilter: ['data-repo-auth']});
@@ -116,35 +143,34 @@
       observer.observe(dashboard, {attributeFilter: ['class', 'inert', 'hidden', 'data-launching']});
     } else observer.disconnect();
     updateView();
-    dispatchEvent(new CustomEvent('repo-winter-change', {detail:{enabled, seasonal}}));
+    dispatchEvent(new CustomEvent('repo-winter-change', {detail:{theme, enabled, seasonal}}));
   }
-  function setEnabled(value) {
-    if (typeof value !== 'boolean') return;
+  function setTheme(value) {
+    if (!themes.includes(value)) return;
     const now = new Date();
-    if (inSeason(now)) {
-      winterOn = value;
-      try { localStorage.setItem(preference, String(value)); } catch {}
-    } else {
-      // Explicit off-season snow lasts until December. The next January 2
-      // starts with snow off, independently of the usual winter preference.
-      extraYear = value ? String(now.getFullYear()) : null;
-      try {
-        if (value) localStorage.setItem(extra, extraYear);
-        else localStorage.removeItem(extra);
-      } catch {}
+    choice = period(now) + value;
+    try { localStorage.setItem(selection, choice); } catch {}
+    if (seasonAt(now) === 'christmas' && value !== 'newyear' && theme !== 'newyear') {
+      winterOn = value === 'christmas';
+      try { localStorage.setItem(preference, String(winterOn)); } catch {}
     }
     syncState(now);
   }
   window.repoWinter = Object.freeze({
-    get enabled() { return enabled; },
-    get seasonal() { return seasonal; },
-    setEnabled
+    get enabled() { return theme !== 'standard'; },
+    get seasonal() { return season !== 'standard'; },
+    get theme() { return theme; },
+    setTheme,
+    setEnabled(value) {
+      if (typeof value === 'boolean') setTheme(value ? (season === 'newyear' ? season : 'christmas') : 'standard');
+    }
   });
-  toggle.addEventListener('click', () => setEnabled(!enabled));
+  toggle.addEventListener('click', () => setTheme(theme === 'standard' ? season : 'standard'));
   addEventListener('storage', event => {
-    if (event.key !== preference && event.key !== extra && event.key !== null) return;
-    if (event.key !== extra) winterOn = event.newValue !== 'false';
-    if (event.key !== preference) extraYear = event.newValue;
+    if (![selection, preference, extra, null].includes(event.key)) return;
+    if (event.key === null || event.key === preference) winterOn = event.newValue !== 'false';
+    if (event.key === null || event.key === extra) extraYear = event.newValue;
+    if (event.key === null || event.key === selection) choice = event.newValue;
     syncState(new Date());
   });
 
@@ -153,7 +179,7 @@
   function checkSeason() {
     const now = new Date();
     syncState(now);
-    syncMotion();
+    updateView();
     clearTimeout(midnight);
     const tomorrow = new Date(now);
     tomorrow.setHours(24, 0, 0, 0);

@@ -9,7 +9,10 @@
     wibsworthComplete: '/audio/wibsworth-answer-complete.mp3',
     spin: 'audio/disc-spin-balanced.wav'
   };
-  const winterMusic = 'audio/atlasaudio-winter-ambience-625744.mp3';
+  const themeMusic = {
+    christmas: 'audio/atlasaudio-winter-ambience-625744.mp3',
+    newyear: 'audio/new-years-day.mp3'
+  };
   // The very quiet spin recording has a derived PCM copy with 15.88x gain and a safe .85 peak.
   const levels = {music: .085, hover: .38, open: .30, screenshot: .26, spin: .06, wibsworthComplete: .4};
   const mix={music:1,effects:1,disc:1};
@@ -97,11 +100,11 @@
     musicChange = setTimeout(swap, 125);
   }
   function syncTheme() {
-    selectMusic(window.repoWinter?.enabled ? winterMusic : files.music);
+    selectMusic(themeMusic[window.repoWinter?.theme] || files.music);
   }
   addEventListener('repo-winter-change', syncTheme);
   tracks.music.addEventListener('error', () => {
-    if (tracks.music.error && tracks.music.getAttribute('src') === winterMusic) selectMusic(files.music);
+    if (tracks.music.error && tracks.music.getAttribute('src') !== files.music) selectMusic(files.music);
   });
   function unlock(event) {
     if (!event.isTrusted || unlocked || event.target.closest?.('[data-audio]')) return;

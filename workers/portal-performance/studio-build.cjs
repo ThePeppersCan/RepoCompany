@@ -2,8 +2,8 @@
 // Preserve the reviewed 0.1.42 and Studio assets for open sessions. This
 // release also handles the phone entry and authenticated Craftydd playtime.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
-const [portalDir,playerDir,previous,destination,refresh,scenic,quality,ambient,clean,dock,align,winter,lookup] = process.argv.slice(2).map(p=>path.resolve(p));
-if (!destination || [portalDir,playerDir,previous,refresh,scenic,quality,ambient,clean,dock,align,winter,lookup].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release] [quality release] [ambient release] [clean release] [dock release] [align release] [winter release] [lookup release]');
+const [portalDir,playerDir,previous,destination,refresh,scenic,quality,ambient,clean,dock,align,winter,lookup,themeRelease] = process.argv.slice(2).map(p=>path.resolve(p));
+if (!destination || [portalDir,playerDir,previous,refresh,scenic,quality,ambient,clean,dock,align,winter,lookup,themeRelease].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release] [quality release] [ambient release] [clean release] [dock release] [align release] [winter release] [lookup release] [theme release]');
 const roomSrc=path.resolve(__dirname,'../../reparty/tools');
 const read=file=>fs.readFileSync(file,'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -59,6 +59,7 @@ if(lookup){
  retain('portal/site.mjs','assets','aba55b7d3ec805f40a3cf023a46837a3edfd42a3643c1de8a1b03c6ec8c1d5ee',assets,lookup);
  retain('player/room-worker.mjs','lowPowerAssets','feb0564b282e110159e7d20bb02bb0b8327e8d812c3c9963ed1b17c2a2eac179',scripts,lookup);
 }
+if(themeRelease)retain('portal/site.mjs','assets','839ac2d2e273454dafc2619129c712c25f1f9b2c1c042bf669d07a5fbff68951',assets,themeRelease);
 const report={portal:{},reparty:{}};
 function asset(side,file,contents) {
  const digest=hash(contents);
@@ -76,7 +77,8 @@ function updateWorkspace(bundle) {
 }
 require('./no-frames.cjs')({documents,assets,asset,once,updateWorkspace});
 const css=asset('portal','collection.css',['studio.css','studio-room.css','winter.css','winter-settings.css','newyear.css'].map(file=>source(__dirname,file)).join('\n'));
-const js=asset('portal','collection.js',['studio.js','winter.js','winter-settings.js','newyear.js'].map(file=>source(__dirname,file)).join('\n;\n'));
+const themeCode=['fireworks.js','winter.js','winter-settings.js','newyear.js'].map(file=>source(__dirname,file)).join('\n;\n');
+const js=asset('portal','collection.js',source(__dirname,'studio.js')+'\n;(() => {\n'+themeCode+'\n})();\n');
 for(const doc of documents){
  doc.after=once(doc.after,'</head>','<link rel="stylesheet" href="'+css+'"></head>');
  doc.after=once(doc.after,'</body>','<script defer src="'+js+'"></script></body>');
@@ -87,14 +89,18 @@ config.routes.push({pattern:'https://repocompany.uk/app/',zone_name:'repocompany
 const gallery=require('./craftydd-scenes.cjs')({portal,documents,assets,asset,hash,once,write});
 // Publish the recording through the static binding. Use the same dashboard
 // mixer source as the unpacked launcher, without inlining audio in JS.
-const recording='audio/atlasaudio-winter-ambience-625744.mp3';
-const bytes=fs.readFileSync(path.join(__dirname,'../..',recording));
-const musicUrl='/rc041-'+hash(bytes).slice(0,16)+'-shelf-winter-ambience.mp3';
-write('portal/shelf'+musicUrl,bytes);
+let mixer=source(__dirname,'../../dashboard-audio.js');
+const musicUrls=[];
+for(const [recording,name] of [['audio/atlasaudio-winter-ambience-625744.mp3','winter-ambience'],['audio/new-years-day.mp3','newyear']]){
+ const bytes=fs.readFileSync(path.join(__dirname,'../..',recording));
+ const musicUrl='/rc041-'+hash(bytes).slice(0,16)+'-shelf-'+name+'.mp3';
+ write('portal/shelf'+musicUrl,bytes);
+ musicUrls.push(musicUrl);
+ mixer=once(mixer,recording,musicUrl);
+}
 const marker='].includes(url.pathname)) {\n      const image=await env.SHELF.fetch(request);';
-const withAudio=once(gallery,marker,','+JSON.stringify(musicUrl)+marker);
+const withAudio=once(gallery,marker,','+musicUrls.map(url=>JSON.stringify(url)).join(',')+marker);
 const shell=Object.keys(assets).find(key=>key.endsWith('-portal-shell.js') && documents[0].after.includes(key));
-const mixer=once(source(__dirname,'../../dashboard-audio.js'),recording,musicUrl);
 const oldMixer=assets[shell].split('// dashboard-audio.js\n')[1]?.split('\n;\n// repo-game-loader.js')[0];
 assert(oldMixer && !oldMixer.includes('// repo-game-loader.js'),'Missing dashboard mixer');
 const updated=asset('portal','portal-shell.js',once(assets[shell],oldMixer,mixer));

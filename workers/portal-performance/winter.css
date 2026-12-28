@@ -28,6 +28,25 @@
 #studio-snow-toggle[aria-pressed="true"] .snow-off { display:none }
 #studio-snow-toggle svg { width:28px; height:28px; stroke-linejoin:round; stroke-linecap:round }
 #studio-snow-toggle[aria-pressed="true"] { color:#dbf2ff }
+#studio-snow-toggle.newyear[aria-pressed="true"] { color:#f6dcae }
+#studio-fireworks {
+  position:absolute;
+  inset:0 var(--side, 0px);
+  pointer-events:none;
+  contain:strict;
+  overflow:hidden;
+  z-index:2;
+  mask-image:linear-gradient(transparent, #0007 7%, #000 15%, #000 55%, transparent 87%);
+}
+#studio-fireworks canvas {
+  position:absolute;
+  width:420px;
+  height:520px;
+  transform:translate(-50%,-190px);
+}
+@media (orientation:portrait) {
+  #studio-fireworks { mask-image:linear-gradient(transparent, #000 9%, #000 53%, transparent 67%) }
+}
 #studio-snow-toggle[aria-pressed="false"] svg path:not(.snow-off) { opacity:.52 }
 @media (orientation:portrait) {
   #dashboard.studio.home-mode>.account:has(#studio-snow-toggle) { gap:6px }
