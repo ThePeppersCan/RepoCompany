@@ -49,15 +49,89 @@
   if(nav.childElementCount)bar.append(nav);
  }
 
- // Keep actual level meters and names in the original, accessible people dialog.
- const roster=$('participants'),watchers=button('studioWatchers','people','People in this room',()=>$('morePeople').click());
+ // Workspace moves the live participant list into the dialog and restores
+ // it on close. Keep the header's three portraits in place while it's open.
+ const roster=$('participants'),people=$('rosterDialog'),list=$('rosterList');
+ const faces=document.createElement('span');
+ faces.id='watcherFaces';faces.setAttribute('aria-hidden','true');
+ const faceUpdates=new MutationObserver(keepFaces);
+ function keepFaces(){
+  faceUpdates.disconnect();
+  faces.replaceChildren();
+  for(const portrait of roster.querySelectorAll('.person:nth-child(-n+3) .portrait-level-effect')){
+   // A join can rebuild the roster before the avatar renderer has painted.
+   faceUpdates.observe(portrait.querySelector('.avatar'),{
+    subtree:true,childList:true,attributes:true,attributeFilter:['data-avatar-ready']
+   });
+   const face=portrait.cloneNode(true);
+   // Canvas bitmaps aren't included by cloneNode.
+   const canvas=face.querySelector('canvas');
+   if(canvas?.dataset.avatarReady)canvas.getContext('2d').drawImage(portrait.querySelector('canvas'),0,0);
+   faces.append(face);
+  }
+ }
+ const watchers=button('studioWatchers','people','People in this room',showPeople);
  watchers.setAttribute('aria-haspopup','dialog');
  watchers.setAttribute('aria-controls','rosterDialog');
- on($('rosterDialog'),'close',()=>watchers.focus({preventScroll:true}));
+ watchers.setAttribute('aria-expanded','false');
  watchers.insertAdjacentHTML('beforeend','<span></span>');
  $('roomRoster').append(watchers);
+ people.setAttribute('closedby','any');
+ list.setAttribute('role','region');
+ list.setAttribute('aria-labelledby','rosterHeading');
+ let closing=false;
+ function placePeople(){
+  if(!people.open)return;
+  const box=watchers.getBoundingClientRect();
+  if(!box.width||!box.height||getComputedStyle(watchers).visibility==='hidden'){
+   people.close();return;
+  }
+  people.style.setProperty('--people-top',Math.round(box.bottom+6)+'px');
+  people.style.setProperty('--people-right',Math.round(innerWidth-box.right)+'px');
+  list.tabIndex=list.scrollHeight>list.clientHeight ? 0 : -1;
+ }
+ const peopleSize=new ResizeObserver(placePeople);
+ function showPeople(){
+  if(people.open)return;
+  keepFaces();
+  $('morePeople').click();
+  watchers.before(faces);
+  watchers.setAttribute('aria-expanded','true');
+  list.scrollTop=0;
+  placePeople();
+  for(const el of [bar,watchers,list,roster])peopleSize.observe(el);
+ }
+ function hidePeople(){
+  if(closing||!people.open)return;
+  closing=true;
+  people.classList.add('people-closing');
+  const fade=people.getAnimations().find(a=>a.transitionProperty==='opacity');
+  if(fade)fade.finished.catch(()=>{}).then(()=>{if(closing)people.close()});
+  else people.close();
+ }
+ on(people,'cancel',e=>{e.preventDefault();hidePeople()});
+ // Also dismiss on outside clicks in browsers without closedby support.
+ people.addEventListener('click',e=>{
+  const r=people.getBoundingClientRect();
+  const outside=e.target===people&&(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom);
+  if(!outside)return;
+  e.preventDefault();e.stopPropagation();hidePeople();
+ },true);
+ on(people,'close',()=>{
+  peopleSize.disconnect();faceUpdates.disconnect();
+  faces.remove();faces.replaceChildren();
+  closing=false;people.classList.remove('people-closing');
+  watchers.setAttribute('aria-expanded','false');
+  if(!watchers.disabled)watchers.focus({preventScroll:true});
+  wake();
+ });
+ on(window,'resize',placePeople);
+ attr(root,['data-repo-portal-visible'],()=>{if(people.open&&root.dataset.repoPortalVisible==='false')people.close()});
  function refreshPeople(){
   const count=roster.childElementCount;
+  if(people.open){
+   if(count)keepFaces();else people.close();
+  }
   watchers.disabled=!count;watchers.setAttribute('aria-label',count+' watching. Show people in this room');
   copy(watchers.lastElementChild,count+' watching');
  }

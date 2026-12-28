@@ -152,17 +152,31 @@ async function run(browser,optimized) {
     if (studio) {
       await page.mouse.move(55,55);
       const watchers=frame.locator('#studioWatchers');
+      const original=await frame.locator('#roomRoster #participants').elementHandle();
+      const faces=frame.locator('#roomRoster .portrait-level-effect:visible');
+      const visible=await faces.count();
       await watchers.click();
       await frame.waitForSelector('#rosterDialog[open]');
+      assert.equal(await watchers.getAttribute('aria-expanded'),'true');
+      assert.equal(await faces.count(),visible);
+      assert(await original.evaluate(el=>el===document.querySelector('#rosterDialog #participants')));
       const roster=frame.locator('#rosterDialog .person');
       assert.equal(await roster.count(),4);
+      assert.equal(await frame.locator('#rosterDialog :is(header,.watch-ring b,.level-caption small,.level-rail):visible').count(),0);
+      assert.deepEqual(await roster.locator('.level-caption b:visible').allTextContents(),['15','1','2','2']);
       assert.deepEqual(await roster.evaluateAll(people=>people.map(el=>[
         el.querySelector('.watch-ring b').textContent,
         el.querySelector('[role=progressbar]').getAttribute('aria-valuenow')
       ])),[['15','13'],['1','50'],['2','0'],['2','90']]);
-      assert(await frame.evaluate(()=>['orbit','meter-glint'].every(name=>
-        document.getAnimations().some(a=>a.animationName===name && a.playState==='running'))));
-      await frame.waitForFunction(()=>document.getAnimations().every(a=>!['meter-in','orbit-in'].includes(a.animationName)));
+      assert(await frame.locator('#rosterDialog').evaluate(el=>el.getAnimations({subtree:true})
+        .some(a=>a.animationName==='orbit' && a.playState==='running')));
+      await frame.waitForFunction(()=>document.getAnimations().every(a=>a.animationName!=='orbit-in'));
+      assert(await frame.evaluate(()=>{
+        const button=document.querySelector('#studioWatchers').getBoundingClientRect();
+        const popup=document.querySelector('#rosterDialog').getBoundingClientRect();
+        return popup.top>=button.bottom && popup.top-button.bottom<=12 && Math.abs(popup.right-button.right)<2 &&
+          popup.width<=200 && popup.height<=170 && popup.bottom<=innerHeight;
+      }),'four-person dropdown should fit immediately below Watching');
       const levels=await roster.evaluateAll(people=>people.map(el=>{
         const ring=el.querySelector('.watch-ring'), path=ring.querySelector('.orbit-progress');
         const fraction=Number(getComputedStyle(ring).getPropertyValue('--earned'));
@@ -172,11 +186,16 @@ async function run(browser,optimized) {
         return [Math.round(fraction*100),getComputedStyle(path).opacity];
       }));
       assert.deepEqual(levels,[[13,'1'],[50,'1'],[0,'0'],[90,'1']]);
-      assert.deepEqual(await roster.evaluateAll(people=>people.map(el=>{
-        const rail=el.querySelector('.level-rail');
-        return Math.round(100*rail.firstElementChild.getBoundingClientRect().width/rail.getBoundingClientRect().width);
-      })),[13,50,0,90]);
+      assert.deepEqual(await roster.evaluateAll(people=>people.map(el=>
+        Math.round(parseFloat(el.querySelector('.watch-level').style.getPropertyValue('--level-fill'))))),[13,50,0,90]);
       await page.keyboard.press('Escape');
+      await frame.waitForSelector('#roomRoster #participants');
+      assert.equal(await watchers.getAttribute('aria-expanded'),'false');
+      assert(await watchers.evaluate(el=>document.activeElement===el));
+      await page.keyboard.press('Enter');
+      await frame.waitForSelector('#rosterDialog[open]');
+      const button=await watchers.boundingBox();
+      await page.mouse.click(button.x+button.width/2,button.y+button.height/2);
       await frame.waitForSelector('#roomRoster #participants');
       const theatre=frame.locator('#theatreToggle');
       await theatre.click();
@@ -190,7 +209,8 @@ async function run(browser,optimized) {
       await frame.waitForSelector('#rosterDialog[open]');
       assert.equal(await roster.locator('.watch-ring:visible').count(),4);
       assert.equal(await frame.locator('#rosterDialog').evaluate(el=>el.getAnimations({subtree:true}).length),0);
-      await page.keyboard.press('Escape');
+      await page.mouse.click(button.x-250,button.y+120);
+      await frame.waitForSelector('#roomRoster #participants');
       await page.emulateMedia({reducedMotion:'no-preference'});
       // Exercise the actual transport after measuring idle work. The parent
       // iframe owns fullscreen in Electron, even when the child has focus.

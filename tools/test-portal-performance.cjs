@@ -85,7 +85,13 @@ async function run(){
         frameRequests:rpc.filter(p=>p.endsWith('frame-rewards')).length};
       entry.idle=await sample(Number(seconds)*1000);
       console.log(JSON.stringify({...entry,phase:'idle'}));
-      if(label==='after'){assert.equal(entry.idle.clears,0);assert.equal(entry.idle.running.length,0);assert.ok(!files.has('/original-case-assets/open-case-stage-v3.png'));}
+      if(label==='after'){
+        assert.equal(entry.idle.clears,0);
+        const snow=await p.locator('#studio-snow:not([hidden])>div').count();
+        assert.ok(snow===0 || snow===2);
+        assert.deepEqual(entry.idle.running,Array(snow).fill('studio-snow-fall'));
+        assert.ok(!files.has('/original-case-assets/open-case-stage-v3.png'));
+      }
       if(label==='after' && await p.locator('#dashboard.studio').count()) {
         assert.equal(entry.frameRequests,0);
         assert.equal(await p.evaluate(()=>typeof window.repoFrames),'undefined');

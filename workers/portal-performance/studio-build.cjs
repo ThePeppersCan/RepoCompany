@@ -2,8 +2,8 @@
 // Preserve the reviewed 0.1.42 and Studio assets for open sessions. This
 // release also handles the phone entry and authenticated Craftydd playtime.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
-const [portalDir,playerDir,previous,destination,refresh,scenic,quality,ambient,clean,dock] = process.argv.slice(2).map(p=>path.resolve(p));
-if (!destination || [portalDir,playerDir,previous,refresh,scenic,quality,ambient,clean,dock].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release] [quality release] [ambient release] [clean release] [dock release]');
+const [portalDir,playerDir,previous,destination,refresh,scenic,quality,ambient,clean,dock,align] = process.argv.slice(2).map(p=>path.resolve(p));
+if (!destination || [portalDir,playerDir,previous,refresh,scenic,quality,ambient,clean,dock,align].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release] [quality release] [ambient release] [clean release] [dock release] [align release]');
 const roomSrc=path.resolve(__dirname,'../../reparty/tools');
 const read=file=>fs.readFileSync(file,'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -50,6 +50,10 @@ if(quality)retain('player/room-worker.mjs','lowPowerAssets','a191b0417ce2f456158
 if(ambient)retain('player/room-worker.mjs','lowPowerAssets','ded4b7f446d7e64827925328ceac273055986bd23ad64e4be2da121160cc5f20',scripts,ambient);
 if(clean)retain('player/room-worker.mjs','lowPowerAssets','492bde3b7f50976609a14ff6008f7cc00bf669ee89dca0d12592b2dc6f063e37',scripts,clean);
 if(dock)retain('player/room-worker.mjs','lowPowerAssets','ce83b00f3a655ee20fe70665ed71f729d18a6a377b9c1040dcbea3cf6d780e54',scripts,dock);
+if(align){
+ retain('portal/site.mjs','assets','ec411404d14ba1762a792a92529b3cfdfffc32262f08d6f807c95b2434f0b4f4',assets,align);
+ retain('player/room-worker.mjs','lowPowerAssets','dff6d828c1ad4a0b929c97e88d90ec9321ca9296db86358b24cb290524875e7b',scripts,align);
+}
 const report={portal:{},reparty:{}};
 function asset(side,file,contents) {
  const digest=hash(contents);
@@ -58,9 +62,16 @@ function asset(side,file,contents) {
  report[side][key]=digest;
  return key;
 }
-require('./no-frames.cjs')({documents,assets,asset,once});
-const css=asset('portal','collection.css',source(__dirname,'studio.css')+'\n'+source(__dirname,'studio-room.css'));
-const js=asset('portal','collection.js',source(__dirname,'studio.js'));
+// Replace the intro inside the workspace bundle before it is hashed. The
+// independent TV hover rig still uses createMotion from the same source.
+function updateWorkspace(bundle) {
+ const from=bundle.indexOf('// repo-reparty-intro.js\n'),to=bundle.indexOf('// repo-reparty.js\n',from);
+ assert(from>=0 && to>from,'Missing workspace intro');
+ return once(bundle,bundle.slice(from,to),'// repo-reparty-intro.js\n'+source(__dirname,'../../repo-reparty-intro.js')+'\n;\n');
+}
+require('./no-frames.cjs')({documents,assets,asset,once,updateWorkspace});
+const css=asset('portal','collection.css',['studio.css','studio-room.css','winter.css','newyear.css'].map(file=>source(__dirname,file)).join('\n'));
+const js=asset('portal','collection.js',['studio.js','winter.js','newyear.js'].map(file=>source(__dirname,file)).join('\n;\n'));
 for(const doc of documents){
  doc.after=once(doc.after,'</head>','<link rel="stylesheet" href="'+css+'"></head>');
  doc.after=once(doc.after,'</body>','<script defer src="'+js+'"></script></body>');

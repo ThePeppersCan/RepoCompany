@@ -39,7 +39,7 @@ const craftyddCSS =
   '\n.account-dashboard .banner-craftydd .profile-banner-art{object-position:50% 48%;mask-image:linear-gradient(90deg,#0005 0%,#0009 42%,#000 74%)}'+
   '\n.account-dashboard .banner-craftydd .profile-banner-logo{width:57%;filter:drop-shadow(0 2px 4px #000b)}\n';
 
-module.exports = function removeAvatarFrames({documents, assets, asset, once}) {
+module.exports = function removeAvatarFrames({documents, assets, asset, once, updateWorkspace = source => source}) {
   function replace(file, original, content) {
     assert.doesNotMatch(content, /repoFrames|frame_id|avatar[-_]frame|frame-rewards|frame-card|frame-inventory|frame-shop|buyFrame|equipFrame|data-tab="(?:inventory|shop)"|repoCompRunCosmetics/);
     if (file.endsWith('.js')) new Script(content, {filename:file});
@@ -91,7 +91,7 @@ module.exports = function removeAvatarFrames({documents, assets, asset, once}) {
       .replace('    const frameId=friend(username)?.frame_id;\n','')
       .replace(', frameId || null','').replace("node.classList.remove('has-avatar-frame');",'');
   });
-  update('workspaces.js', community);
+  update('workspaces.js', source => updateWorkspace(community(source)));
   update('portal.css', source => {
     const next = omit(source, '.repo-avatar-frame{position:absolute;inset:-20%', '.rc-avatar,.repo-social-avatar,.repo-voice-avatar,.profile-initials,.frame-portrait');
     return omit(next,'.account-shop-categories{','.repo-public-intro{')

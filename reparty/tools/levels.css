@@ -1,8 +1,8 @@
 /* The tip and stroke share a single animated value. Only the dust moves
    independently of earned watch time. */
 @property --earned{syntax:"<number>";inherits:true;initial-value:0}
-.studio #participants .portrait-level-effect{isolation:isolate;filter:drop-shadow(0 2px 3px #0004)}
-.studio #participants .avatar{
+.studio :is(#participants,#watcherFaces) .portrait-level-effect{isolation:isolate;filter:drop-shadow(0 2px 3px #0004)}
+.studio :is(#participants,#watcherFaces) .avatar{
   overflow:hidden;border:0;box-shadow:none;
   background:linear-gradient(145deg,#364749,#1f292d);color:#f6e8c9;
   mask-image:radial-gradient(closest-side,#000 78%,#000d 83%,transparent 90%);
@@ -35,11 +35,24 @@
 }
 .studio #studioWatchers{flex:none}
 .studio #studioWatchers:after{z-index:4}
+.studio #studioWatchers span:after{
+  content:"";display:inline-block;width:6px;height:6px;margin:0 3px 3px 9px;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+  transition:transform .16s
+}
+.studio #studioWatchers[aria-expanded=true]{color:var(--accent)}
+.studio #studioWatchers[aria-expanded=true] span:after{transform:translateY(3px) rotate(225deg)}
+.studio #watcherFaces{display:flex;gap:5px;justify-content:end;min-width:0}
+.studio #watcherFaces .portrait-level-effect{width:40px}
+.studio #watcherFaces .online-dot{display:none}
+@media(max-width:660px){.studio #watcherFaces{display:none}}
 /* Keep whole circles rather than overlapping the level numbers at small widths. */
-@container (max-width:222px){
+@container (max-width:240px){
+ .studio #watcherFaces>:nth-child(3){display:none}
  .studio #roomRoster #participants .person:nth-child(3){display:none!important}
 }
 @container (max-width:180px){
+ .studio #watcherFaces>:nth-child(2){display:none}
  .studio #roomRoster #participants .person:nth-child(2){display:none!important}
 }
 @container (max-width:132px){
@@ -47,50 +60,48 @@
  .studio #roomRoster #studioWatchers svg{display:block}
 }
 @container (max-width:81px){
- .studio #roomRoster #participants{display:none}
+ .studio #roomRoster :is(#participants,#watcherFaces){display:none}
 }
 @media(max-width:1030px){
  @container (min-width:138px){
+  .studio #watcherFaces>:nth-child(2){display:inline-flex}
   .studio #roomRoster #participants .person:nth-child(2){display:flex!important}
  }
 }
+/* Native dialog focus and Escape handling, with the picture left undimmed. */
+.studio #rosterDialog::backdrop{background:transparent;backdrop-filter:none}
 .studio #rosterDialog{
-  width:min(450px,calc(100% - 24px));padding:22px 24px;max-height:85dvh;overflow:auto;
-  background:linear-gradient(150deg,#20292b,#13191c 76%);border:1px solid #ffffff26;
+  --people-width:min(188px,calc(100vw - 24px));
+  position:fixed;inset:var(--people-top,0px) clamp(12px,var(--people-right,12px),calc(100vw - var(--people-width) - 12px)) auto auto;
+  margin:0;width:var(--people-width);max-width:none;padding:0;overflow:hidden;
+  max-height:min(296px,calc(100dvh - var(--people-top,0px) - max(12px,env(safe-area-inset-bottom))));
+  color:#fff;border:0;border-radius:14px;
+  background:#0a12208c;backdrop-filter:blur(17px) saturate(114%);
+  box-shadow:0 4px 16px #04091221;
+  transform-origin:80% top;transition:opacity .15s,transform .18s cubic-bezier(.2,.75,.24,1)
 }
-.studio #rosterHeading{margin-bottom:13px}
+.studio #rosterDialog[open]{display:flex;flex-direction:column}
+.studio #rosterDialog.people-closing{
+  opacity:0;transform:translateY(-5px) scale(.988);transition-duration:.12s
+}
+@starting-style{
+  .studio #rosterDialog[open]{opacity:0;transform:translateY(-7px) scale(.98)}
+}
+.studio #rosterDialog>header,.studio #rosterDialog :is(.watch-ring b,.online-dot,.level-caption small,.level-rail){display:none}
+.studio #rosterList{
+  overflow:auto;min-height:0;padding:4px 11px;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#ffffff4d transparent;outline-offset:-2px;border-radius:inherit;
+}
 .studio #rosterDialog #participants{
   display:grid;grid-template-columns:minmax(0,1fr);gap:0;
 }
-.studio #rosterDialog #participants .person{
-  width:100%;gap:16px;align-items:center;padding:18px 0;
-  border-top:1px solid #fff1;
-}
-.studio #rosterDialog #participants .person:last-child{padding-bottom:4px}
-.studio #rosterDialog #participants .avatar{width:50px;height:50px}
-.studio #rosterDialog .online-dot{display:none}
-.studio #rosterDialog .member-name{font-size:15px;font-weight:600;line-height:1.3}
-.studio #rosterDialog #participants .watch-level:not([hidden]){
-  display:flex;flex-direction:column;gap:5px;align-items:stretch;margin-top:2px;
-}
-.studio #rosterDialog #participants .level-caption{display:flex;align-items:baseline;justify-content:space-between}
-.studio #rosterDialog #participants .level-caption :is(span,b,small){font-size:12px;color:#c2cbcc}
-.studio #rosterDialog #participants .level-caption small{color:hsl(var(--level-hue) 81% 79%);font-weight:600}
-.studio #rosterDialog #participants .level-rail{
-  height:5px;overflow:hidden;border-radius:7px;background:#ffffff17;
-}
-.studio #rosterDialog .level-rail:after{content:none}
-.studio #rosterDialog .level-rail>i{
-  position:relative;overflow:hidden;transform-origin:left;
-  background:linear-gradient(90deg,hsl(var(--level-hue) 48% 48%),hsl(calc(var(--level-hue) + 6) 75% 74%) 92%,#fff8df);
-}
-.studio #rosterDialog .level-rail>i:after{
-  content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 26%,#ffffff69 50%,transparent 74%);
-  transform:translateX(-100%);
-}
+.studio #rosterDialog #participants .person{height:36px;gap:8px}
+.studio #rosterDialog #participants .person>div{flex-direction:row;align-items:center;justify-content:space-between;gap:6px}
+.studio #rosterDialog #participants .avatar{width:24px;height:24px}
+.studio #rosterDialog #participants .member-name{white-space:nowrap;font-size:13px;font-weight:500}
+.studio #rosterDialog #participants .watch-level:not([hidden]){display:block;width:auto;flex:none;white-space:nowrap}
+.studio #rosterDialog #participants .level-caption :is(span,b){font-size:11px;color:#fffc}
 @media(prefers-reduced-motion:no-preference){
- .studio:not([data-repo-portal-visible=false]) #rosterDialog[open] .level-rail>i{animation:meter-in 1.15s cubic-bezier(.18,.74,.26,1)}
- .studio:not([data-repo-portal-visible=false]) #rosterDialog[open] .level-rail>i:after{animation:meter-glint 4s ease-in-out infinite}
  .studio:not([data-repo-portal-visible=false]) :is(#rosterDialog[open],#roomRoster) .watch-ring{
    animation:orbit-in 1.65s cubic-bezier(.2,.65,.24,1);
  }
@@ -102,7 +113,6 @@
  .studio #participants .person:nth-child(3n+2){--drift:-2.15s}
  .studio #participants .person:nth-child(3n+3){--drift:-4.4s}
 }
-.studio #rosterDialog .level-reset .level-rail>i{transition:none}
 @keyframes orbit-in{from{--earned:0}}
 @keyframes orbit{
   0%{opacity:.15}
@@ -110,13 +120,9 @@
   50%{opacity:.4}
   100%{transform:rotate(1turn);opacity:.15}
 }
-@keyframes meter-in{from{transform:scaleX(0)}}
-@keyframes meter-glint{0%,15%{transform:translateX(-100%)}62%,100%{transform:translateX(100%)}}
 @media(min-width:546px){
  .studio.theatre:not(.studio-provider,.provider-fullscreen):has(#emptyScreen[hidden]) #roomRoster :is(.orbit-dust,.watch-ring){animation:none}
 }
-@media(max-width:420px){
-  .studio #rosterDialog{padding:18px}
-  .studio #rosterDialog #participants .person{gap:12px}
-  .studio #rosterDialog #participants .avatar{width:43px;height:43px}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  .studio #rosterDialog{background:var(--panel);backdrop-filter:none}
 }
