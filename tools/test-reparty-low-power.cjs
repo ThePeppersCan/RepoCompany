@@ -137,6 +137,36 @@ async function run(browser,optimized) {
     await page.waitForTimeout(2150);
     assert.equal((await stats()).mutations,paused.mutations,'paused room and unchanged snapshots must leave the DOM alone');
     assert.equal(await page.evaluate(()=>window.reports.length),reports,'no timestamp-only polls');
+    if (await frame.locator('html.studio').count()) {
+      // Exercise the actual transport after measuring idle work. The parent
+      // iframe owns fullscreen in Electron, even when the child has focus.
+      const full=frame.locator('#fullscreen');
+      assert.equal(await frame.locator('#studioQuality,#qualityBar,#studioHeading small').count(),0);
+      await full.click();
+      await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#repo-reparty iframe'));
+      await frame.waitForSelector('html.video-fullscreen');
+      assert(await frame.locator('.ws-room-bar').isHidden());
+      assert(await frame.evaluate(()=>{
+        const r=document.getElementById('screen').getBoundingClientRect();
+        return r.x===0 && r.y===0 && r.width===innerWidth && r.height===innerHeight;
+      }));
+      await page.keyboard.press('Escape');
+      await frame.waitForSelector('html:not(.video-fullscreen)');
+      assert(await page.evaluate(()=>!document.fullscreenElement && document.querySelector('dialog').open));
+      await page.evaluate(()=>{
+        document.querySelector('iframe').requestFullscreen=()=>Promise.reject(new DOMException('Denied','NotAllowedError'));
+      });
+      try {
+        await full.click();
+        await frame.waitForSelector('html.video-fullscreen');
+        assert.equal(await full.getAttribute('aria-label'),'Exit expanded player');
+        await page.keyboard.press('Escape');
+        await frame.waitForSelector('html:not(.video-fullscreen)');
+      } finally {
+        await page.evaluate(()=>{delete document.querySelector('iframe').requestFullscreen;});
+      }
+      assert.equal(await frame.evaluate(()=>repoRepartyPlayer.getState().playing),false);
+    }
     await frame.evaluate(()=>testRoom.update(s=>s.room.playback.playing=true));
     await frame.waitForFunction(()=>repoRepartyPlayer.getState().listening);
     for(const mode of ['launcher','dialog']) {

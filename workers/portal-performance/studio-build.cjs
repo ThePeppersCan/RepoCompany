@@ -2,8 +2,8 @@
 // Build from the reviewed 0.1.42 worker pair. Older browser sessions keep all
 // their versioned dependencies, and neither the route list nor the bindings change.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
-const [portalDir,playerDir,destination] = process.argv.slice(2).map(p=>path.resolve(p));
-if (!destination || [portalDir,playerDir].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <new directory>');
+const [portalDir,playerDir,previous,destination] = process.argv.slice(2).map(p=>path.resolve(p));
+if (!destination || [portalDir,playerDir,previous].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory>');
 const roomSrc=path.resolve(__dirname,'../../reparty/tools');
 const read=file=>fs.readFileSync(file,'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -28,6 +28,19 @@ const portal=read(path.join(portalDir,'site.mjs')),player=read(path.join(playerD
 assert.equal(hash(portal),'89227f7c0eed87b0efad8b47220bc7589155b0f438e79978b2dfb887f5951808');
 assert.equal(hash(player),'ff3baebc7b5aa4f60896a01404ee605f9f44251cbecec22e83b4a4c35a128639');
 const documents=data(portal,'documents'),assets=data(portal,'assets'),scripts=data(player,'lowPowerAssets');
+// Cached Studio pages still need the exact files their entry points reference.
+// Merge just those immutable assets. Rebuild the current entry points from source.
+function retain(file,field,digest,target) {
+ const worker=read(path.join(previous,file));
+ assert.equal(hash(worker),digest,'Previous Studio release has changed: '+file);
+ for(const [name,content] of Object.entries(data(worker,field))){
+  if(!name.startsWith('/rc041-studio-')&&!name.startsWith('/reparty/studio-'))continue;
+  assert(name.includes('-'+hash(content).slice(0,16)+'-'));
+  target[name]=content;
+ }
+}
+retain('portal/site.mjs','assets','503aaae99631e6b63c744892c17fec720a9b38caeb5fd9e9a48267d50a746029',assets);
+retain('player/room-worker.mjs','lowPowerAssets','584e64a286f1b5ba06d2dc53562956dd93973b66063f2d782f9290b85f64f8be',scripts);
 const report={portal:{},reparty:{}};
 function asset(side,file,contents) {
  const digest=hash(contents);
@@ -47,17 +60,14 @@ write('portal/site.mjs',nextPortal);
 write('portal/wrangler.json',read(path.join(portalDir,'wrangler.json')));
 fs.cpSync(path.join(portalDir,'shelf'),path.join(destination,'portal','shelf'),{recursive:true});
 let html=data(player,'guestEntry');
-const baseline=Object.keys(scripts).find(s=>s.endsWith('-app.js'));
+const baseline=Object.keys(scripts).find(s=>s.startsWith('/reparty/low-power-')&&s.endsWith('-app.js'));
 let app=scripts[baseline];
-app=once(app,"const viewing = createFullscreen($('television'), $('fullscreen'));","const viewing = createFullscreen($('television'), $('fullscreen'));\n"+source(roomSrc,'studio-quality.js')+'\n');
-app=once(app,'function mediaControls() {','function mediaControls() {\n  qualityControls.update();');
-app=once(app,'// Reparty\'s own controls drive playback; YouTube\'s are hidden and a click shield covers the embed.',"// The quality button gives each viewer access to the same embedded player's settings.");
-app=once(app,'controls: viewing.supported ? 0 : 1','controls: 1');
-app=once(app,'onStateChange: onPlayerState,','onStateChange: onPlayerState,\n      onPlaybackQualityChange: event => qualityControls.report(event.data),');
+const fullscreen=asset('reparty','fullscreen.js',source(roomSrc,'../fullscreen.mjs'));
+app=once(app,'./fullscreen.mjs?v=8a3541de0c90',fullscreen);
 app=once(app,'li.append(cover, copy, options);','li.append(cover, copy, options);\n    window.repoStudio?.item(li,item);');
 app=once(app,'if (playbackChanged) applyPlayback().catch(error => notify(friendly(error)));','if (playbackChanged) applyPlayback().catch(error => notify(friendly(error)));\n  window.repoStudio?.sync(room);');
 app=once(app,'roomId = null; room = null; playerVideo = null; blocked = false;','roomId = null; room = null; playerVideo = null; blocked = false;\n  window.repoStudio?.sync(null);');
-const theme=asset('reparty','room.css',source(roomSrc,'studio.css')+'\n'+source(roomSrc,'studio-quality.css')+'\n');
+const theme=asset('reparty','room.css',source(roomSrc,'studio.css'));
 const behavior=asset('reparty','room.js',source(roomSrc,'studio.js'));
 const moduleName=asset('reparty','app.js',app);
 html=once(html,'</head>','  <link rel="stylesheet" href="'+theme+'">\n</head>');

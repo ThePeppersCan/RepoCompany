@@ -1,5 +1,6 @@
 /* The existing 1672 x 941 stage retains the photographic case's original coordinate space. */
 #viewport:has(>#dashboard.studio),#dashboard.studio{overflow:clip}
+#viewport:has(>#dashboard.studio){background:#090a0b}
 #dashboard.studio {
   --sun:255,206,143; --wash:186,124,69;
   --side:max(0px,calc((100% - 1780px)/2));
@@ -15,13 +16,30 @@
 #dashboard[data-selected-game=manager]{--sun:196,218,247;--wash:76,104,151}
 #dashboard.studio :is(.vignette,.ambient-wash,.home-backdrop,.home-halo,.stack-shadow,.collection-position,.collection-enter,.hint){display:none}
 .studio-light,.studio-surface,.studio-shade,.studio-light:before,.studio-surface:after,.studio-light:after {position:absolute;inset:0;pointer-events:none}
-.studio-light {z-index:-1;top:var(--scene-top);bottom:auto;height:941px;background:radial-gradient(ellipse 39% 70% at 65% 28%,rgba(var(--wash),.42),transparent 86%),radial-gradient(ellipse 34% 45% at 74% 51%,rgba(var(--sun),.19),transparent 84%)}
-.studio-light:before {content:"";background:conic-gradient(from 181deg at 81% -25%,transparent 7deg,rgba(var(--sun),.045) 17deg,rgba(var(--sun),.12) 24deg,rgba(var(--sun),.055) 28deg,rgba(var(--sun),.13) 33deg,rgba(var(--sun),.02) 44deg,transparent 50deg);mask-image:linear-gradient(#0008,black 35%,transparent 82%)}
-.studio-surface {background:radial-gradient(ellipse 700px 88px at 68% 73%,rgba(var(--sun),.19),transparent 81%),radial-gradient(ellipse 500px 154px at 58% 79%,rgba(var(--wash),.39),transparent),radial-gradient(ellipse 370px 170px at 94% 76%,#627e802d,transparent),linear-gradient(180deg,transparent 54%,#1315142b 64%,#202124d9 76%,#13161af5 86%,#080b0ffb);mask-image:linear-gradient(90deg,transparent 8%,#0007 28%,black 44%);transform-origin:center 75%;transition:transform .4s ease-out}
-.studio-surface:after{content:"";background:radial-gradient(ellipse 540px 56px at 69% 81%,rgba(var(--sun),.15),transparent),radial-gradient(ellipse 430px 105px at 69% 87%,#100e0c88,transparent);transform:skewY(4deg);transform-origin:67% 76%}
+/* Light and vignette fill the entire window. Only the highlights track the fixed-size artwork. */
+.studio-light {
+  --art-top:var(--scene-top);
+  z-index:-1;
+  background:
+    radial-gradient(ellipse 39% 659px at calc(50% + min(15%,267px)) calc(var(--art-top) + 264px),rgba(var(--wash),.42),transparent 86%),
+    radial-gradient(ellipse 34% 423px at calc(50% + min(24%,427px)) calc(var(--art-top) + 480px),rgba(var(--sun),.19),transparent 84%);
+}
+.studio-light:before {content:"";background:conic-gradient(from 181deg at calc(50% + min(31%,552px)) calc(var(--art-top) - 235px),transparent 7deg,rgba(var(--sun),.045) 17deg,rgba(var(--sun),.12) 24deg,rgba(var(--sun),.055) 28deg,rgba(var(--sun),.13) 33deg,rgba(var(--sun),.02) 44deg,transparent 50deg);mask-image:linear-gradient(#0008,black calc(var(--art-top) + 329px),transparent calc(var(--art-top) + 772px))}
+.studio-surface {
+  /* Carry the final colour past the bottom, including when the shelf moves up for case details. */
+  top:var(--art-top);bottom:-310px;
+  background:
+    radial-gradient(ellipse 700px 88px at calc(50% + min(18%,320px)) 687px,rgba(var(--sun),.19),transparent 81%),
+    radial-gradient(ellipse 500px 154px at calc(50% + min(8%,142px)) 743px,rgba(var(--wash),.39),transparent),
+    radial-gradient(ellipse 370px 170px at calc(50% + min(44%,783px)) 715px,#627e802d,transparent),
+    linear-gradient(180deg,transparent 508px,#1315142b 602px,#202124d9 715px,#13161af5 809px,#080b0ffb 941px);
+  mask-image:linear-gradient(90deg,transparent 8%,#0007 28%,black 44%);
+  transform-origin:center 706px;transition:transform .4s ease-out;
+}
+.studio-surface:after{content:"";--reflection-x:calc(50% + min(19%,338px));background:radial-gradient(ellipse 540px 56px at var(--reflection-x) 762px,rgba(var(--sun),.15),transparent),radial-gradient(ellipse 430px 105px at var(--reflection-x) 819px,#100e0c88,transparent);transform:skewY(4deg);transform-origin:var(--reflection-x) 715px}
 .studio-shade{background:radial-gradient(ellipse 65% 88% at 62% 53%,transparent 30%,#070a0e55 75%,#06090a99),linear-gradient(180deg,#0508098f,transparent 35% 74%,#04060863 90%,#060708bf)}
 .studio:not(.home-mode) .studio-surface{transform:translateY(-208px) scaleY(.88)}
-.studio:not(.home-mode) .studio-light:after{content:"";background:linear-gradient(transparent 55%,#080b0d33 61%,#080b0df2 75%,#080b0d)}
+.studio:not(.home-mode) .studio-light:after{content:"";top:var(--art-top);background:linear-gradient(transparent 518px,#080b0d33 574px,#080b0df2 706px,#080b0d 941px)}
 #dashboard.studio>.brand{height:55px;width:227px;left:calc(var(--side) + 89px);top:49px}
 #dashboard.studio>.brand:before{top:0;left:0;width:54px;height:55px;background-size:247.68px 154.8px;background-position:-98.04px -41.62px}
 #dashboard.studio>.brand:after{left:66px;top:18px;width:158px;height:18px;background-size:423px 264.33px;background-position:-133.925px -176.22px}
@@ -138,6 +156,14 @@
 @keyframes studio-case{from{opacity:0;translate:22px 0}}
 @media(prefers-reduced-motion:reduce){#dashboard.studio *{transition:none!important;animation:none!important}}
 
+/* The original layout assumes every viewport below 701px is portrait on the shelf. */
+@media (max-width:700px) and (orientation:landscape){
+  #viewport:has(>#dashboard.studio){height:100dvh!important}
+  #dashboard.studio{width:var(--studio-width)!important;height:var(--studio-height)!important;transform:scale(var(--studio-scale))!important;--scene-top:calc((var(--studio-height) - 941px)/2)!important;--scene-height:941px!important}
+  #dashboard.studio :is(.open-scene,.collection-scene){top:var(--scene-top)}
+  #dashboard.studio>.brand,#dashboard.studio>.account{margin-top:var(--scene-top)}
+  #dashboard.studio #atmosphere{width:100%;height:100%}
+}
 /* Portrait uses the same case planes, recentered above the copy. Allow short screens to scroll. */
 @media (orientation:portrait){
   #viewport:has(>#dashboard.studio){height:max(100dvh,191.1112vw)!important}
@@ -151,8 +177,8 @@
   #dashboard.studio>.account .divider{margin:0 2px}
   #dashboard.studio>.account>button{min-height:55px;width:48px}
   #dashboard.studio #atmosphere{width:900px;height:1150px;top:var(--pad)}
-  #dashboard.studio .studio-light{inset:var(--pad) auto auto -675px;width:1600px;height:955px;mask-image:linear-gradient(transparent,#000 12% 84%,transparent)}
-  #dashboard.studio .studio-surface{mask-image:linear-gradient(#000 85%,transparent)}
+  #dashboard.studio .studio-light{--art-top:var(--pad);left:-675px;right:auto;width:1600px;mask-image:linear-gradient(#000 calc(var(--pad) + 802px),transparent calc(var(--pad) + 955px))}
+  #dashboard.studio .studio-surface{mask-image:linear-gradient(#000 812px,transparent 955px)}
   #dashboard.studio:not(.home-mode) .studio-surface{transform:translateY(-113px)}
   #dashboard.studio #case-stack{left:0;transform:translate(-640px,25px) scale(.92)}
   #dashboard.studio .collection-copy{left:0;top:850px;width:100%;text-align:center;height:670px}

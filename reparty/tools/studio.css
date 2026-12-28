@@ -21,6 +21,11 @@ html.studio{
  color:var(--ink);text-shadow:0 2px 10px #0005;transition:opacity .22s,transform .22s,right var(--studio-slide);
 }
 .studio .ws-room-bar button{color:inherit;font-size:15px;font-weight:500}
+.studio #studioNav{display:flex;align-items:center;flex:none;gap:3px;padding-left:clamp(9px,1.4vw,25px);position:relative}
+.studio #studioNav:before{content:"";position:absolute;left:0;height:22px;border-left:1px solid #fff5}
+.studio #studioNav button{display:grid;place-items:center;min-width:40px;width:40px;height:42px;padding:0;background:transparent;border:0;border-radius:8px;transition:color .15s,background .15s}
+.studio #studioNav button:hover{color:var(--accent);background:#ffffff10}
+.studio #studioNav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
 .studio #roomBrand{gap:10px;font-size:clamp(22px,2vw,33px);letter-spacing:-.045em}
 .studio #roomBrand b{font-weight:650}.studio #roomBrand img{width:1.48em;height:1.48em}
 .studio #workspaceRooms{max-width:22vw;padding:0 0 0 1.45vw;line-height:1.3;border-left-color:#fff5;border-radius:0;font-size:16px}
@@ -47,15 +52,14 @@ html.studio{
 .studio #emptyScreen .primary,.studio #enablePlaybackButton{border-radius:32px;padding:12px 24px;font-weight:600}
 .studio #studioFeature{position:absolute;left:var(--studio-pad);right:var(--studio-pad);bottom:calc(2 * var(--studio-edge) + var(--studio-size) + 48px);z-index:5;display:flex;align-items:end;justify-content:space-between;gap:5%;pointer-events:none;text-shadow:0 2px 16px #0009}
 .studio #studioHeading{min-width:0}
-.studio #studioFeature small{display:block;font-size:clamp(11px,.9vw,14px);font-weight:650;letter-spacing:.19em;text-transform:uppercase;color:var(--accent)}
-.studio #studioFeature h1{font:400 clamp(44px,6.25cqw,112px)/1.05 Georgia,"Times New Roman",serif;margin:10px 0 15px -.035em;letter-spacing:-.043em;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.studio #studioFeature h1{font:400 clamp(44px,6.25cqw,112px)/1.05 Georgia,"Times New Roman",serif;margin:0 0 15px -.035em;letter-spacing:-.043em;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .studio #studioFeature h1.long{font-size:clamp(30px,4.1cqw,63px)}
 .studio #studioHeading p{font-size:clamp(14px,1.15vw,19px);color:#f2eee7;overflow:hidden;text-overflow:ellipsis;white-space:pre;margin:0}
 .studio #studioPeek{display:flex;gap:14px;align-items:center;text-align:left;padding:10px 15px 10px 10px;background:#0b1015b3;border:1px solid #ffffff40;border-radius:15px;flex:none;max-width:41%;pointer-events:auto}
 .studio #studioPeek:hover{background:#101517ed;border-color:var(--accent)}
 .studio #studioPeek img{display:block;flex:none;width:clamp(92px,11cqw,176px);aspect-ratio:16/9;object-fit:cover;border-radius:8px}
 .studio #studioPeek span{display:grid;min-width:0;gap:5px}
-.studio #studioPeek small{font-size:10px}
+.studio #studioPeek small{display:block;font-size:10px;font-weight:650;letter-spacing:.19em;text-transform:uppercase;color:var(--accent)}
 .studio #studioPeek b{font-size:clamp(15px,1.23vw,21px);font-weight:600;max-width:15vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .studio #studioPeek em{font-size:13px;color:#cbcbca;font-style:normal}
 .studio #studioPeek em:empty,.studio[data-studio-panel=playlist] #studioPeek,
@@ -85,13 +89,11 @@ html.studio{
 .studio #television input[type=range]::-moz-range-track{background:#ffffff59;border-radius:4px;height:var(--bar)}
 .studio #television input[type=range]::-moz-range-progress,.studio #television input[type=range]::-moz-range-thumb{background:var(--tone);border:none}
 .studio #television #theatreToggle{margin-left:2px;padding-left:17px;border-left:1px solid #fff4;border-radius:0;height:25px}
-.studio.studio-idle:not(.studio-provider,.studio-native-controls,.provider-fullscreen) :is(.ws-room-bar,#television .playback-controls),
+.studio.studio-idle:not(.studio-provider,.provider-fullscreen) :is(.ws-room-bar,#television .playback-controls),
 .studio.video-fullscreen #television.controls-asleep:before{opacity:0;pointer-events:none}
-.studio.studio-idle:not(.studio-provider,.studio-native-controls,.provider-fullscreen) .screen-shield{cursor:none}
+.studio.studio-idle:not(.studio-provider,.provider-fullscreen) .screen-shield{cursor:none}
 .studio #studioPlaylist,.studio #theatreToggle,.studio #fullscreen{order:1}
-.studio.studio-native-controls .ws-room-bar{display:none!important}
-.studio.studio-native-controls:not(.video-fullscreen) .watch-column{top:0}
-.studio.studio-idle:not(.studio-provider,.studio-native-controls,.provider-fullscreen) #television:before{opacity:0}
+.studio.studio-idle:not(.studio-provider,.provider-fullscreen) #television:before{opacity:0}
 .studio #studioShade{position:absolute;inset:0;z-index:8;background:#03040570}
 /* Playlist and chat share one right-hand column. No iframe is moved on toggle. */
 .studio :is(#playlistPanel,#chatPanel){
@@ -146,14 +148,22 @@ html.studio{
 .studio #chatPanel #chatForm{display:flex;align-items:center;background:#ffffff07}
 .studio .toast{z-index:14}
 /* External players own their own interactive surfaces. Reserve room for them. */
-.studio:is(.studio-provider,.studio-native-controls,.provider-fullscreen) #television:before,
-.studio:is(.studio-provider,.studio-native-controls,.provider-fullscreen) #studioFeature,
-.studio.studio-native-controls #television .playback-controls{display:none}
-.studio:not(.video-fullscreen):is(.studio-provider,.studio-native-controls,.provider-fullscreen) .ws-room-bar{top:8px}
+.studio:is(.studio-provider,.provider-fullscreen) #television:before,
+.studio:is(.studio-provider,.provider-fullscreen) #studioFeature{display:none}
+.studio:not(.video-fullscreen):is(.studio-provider,.provider-fullscreen) .ws-room-bar{top:8px}
 .studio:not(.video-fullscreen):is(.studio-provider,.provider-fullscreen) .watch-column{top:58px}
 .studio:not(.video-fullscreen):is(.studio-provider,.provider-fullscreen) #television .playback-controls{position:relative;inset:auto;margin:31px var(--studio-pad) 12px}
 .studio #sunoNotice{padding:6px 16px}
+.studio.video-fullscreen .watch-column{inset:0;transition:none}
 .studio.video-fullscreen #television{position:fixed;inset:0;z-index:20}
+.studio.video-fullscreen #television #screen{position:absolute;inset:0;width:100%;height:100%;max-height:none;aspect-ratio:auto}
+.studio.video-fullscreen #studioFeature{display:none}
+@media(min-width:546px){
+ .studio.theatre #studioFeature{display:none}
+ .studio.theatre:not(.studio-provider,.provider-fullscreen) .ws-room-bar{opacity:0;visibility:hidden;pointer-events:none}
+}
+.studio #television .playback-controls #fullscreen{min-width:44px;margin-right:-7px;border-radius:8px}
+.studio #television .playback-controls #fullscreen:hover{background:#ffffff12}
 .studio.video-fullscreen #studioPlaylist,.studio.video-fullscreen #theatreToggle{display:none!important}
 @media(min-width:915px){
  .studio[data-studio-panel=playlist]:not(.video-fullscreen){--studio-side:var(--studio-list)}
@@ -198,6 +208,12 @@ html.studio{
 @media(max-width:660px){
  html.studio{--studio-pad:4.2vw;--studio-edge:20px}
  .studio .ws-room-bar{gap:7px}
+ .studio #studioNav{padding-left:0;gap:0}
+ .studio #studioNav:before{display:none}
+ .studio #studioNav button{width:34px;min-width:34px;height:38px}
+ .studio #studioNav svg{width:21px;height:21px}
+ .studio .ws-room-bar:has(#studioNav) #workspaceRooms{min-width:0;max-width:calc(100vw - 286px)}
+ .studio .ws-room-bar:has(#studioNav) #workspaceRoomName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
  .studio #workspaceRooms,.studio .ws-room-bar button{font-size:13px}
  .studio #workspaceRooms{max-width:29vw;padding-left:8px}
  .studio #roomBrand b,.studio #roomRoster #participants{display:none}
@@ -213,6 +229,7 @@ html.studio{
 }
 @media(max-width:359px){
  .studio #roomBrand{display:none}
+ .studio .ws-room-bar:has(#studioNav) #workspaceRooms{max-width:calc(100vw - 244px);border:0;padding:0}
  .studio #television .playback-controls{gap:1px}
  .studio #television #videoTime{font-size:10px}
  .studio #playlistHeading{font-size:19px}
@@ -220,7 +237,7 @@ html.studio{
 }
 @media(max-height:510px){
  html.studio{--studio-edge:10px;--studio-size:39px}
- .studio #studioFeature{bottom:99px}.studio #studioFeature h1{font-size:34px;margin-block:5px;-webkit-line-clamp:1}
+ .studio #studioFeature{bottom:99px}.studio #studioFeature h1{font-size:34px;margin-bottom:5px;-webkit-line-clamp:1}
  .studio #studioHeading p,.studio #studioPeek,.studio .empty-screen img{display:none}
  .studio #playlistPanel,.studio #chatPanel{padding-block:9px}
  .studio #queueCount{top:48px}.studio #studioFoot{padding-top:8px}

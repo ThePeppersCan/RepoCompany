@@ -30,6 +30,22 @@
   return (s>=3600?Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60):Math.floor(s/60))+':'+pad(s%60);
  };
 
+ // In a browser or an older launcher, keep just the two navigation actions in
+ // the fading player controls. New launchers already put them in the title bar.
+ const shell=window.frameElement?.closest('#repo-reparty');
+ if(shell && shell.ownerDocument.documentElement.dataset.repoTitlebarNavigation!=='true'){
+  const nav=document.createElement('nav');
+  nav.id='studioNav';nav.setAttribute('aria-label','Repo Company');
+  for(const [kind,label] of [['collection','Home · Collection'],['account','Profile']]){
+   const target=shell.querySelector('.repo-section-nav [data-nav="'+kind+'"]');
+   const glyph=target?.querySelector('svg');
+   if(!glyph)continue;
+   const control=button('studioNav-'+kind,null,label,()=>target.click());
+   control.append(glyph.cloneNode(true));nav.append(control);
+  }
+  if(nav.childElementCount)bar.append(nav);
+ }
+
  // Keep actual level meters and names in the original, accessible people dialog.
  const roster=$('participants'),watchers=button('studioWatchers','people','People in this room',()=>$('morePeople').click());
  watchers.insertAdjacentHTML('beforeend','<span></span>');
@@ -93,7 +109,7 @@
  attr(queue,['hidden'],()=>{if(queue.hidden)queue.hidden=false});
  on(wide,'change',panels);
  on(queue,'click',e=>{if(!wide.matches&&e.target.closest('.queue-title'))showQueue(false,true)});
- $('theatreToggle').addEventListener('click',()=>{
+ attr($('theatreToggle'),['aria-pressed'],()=>{
   if(root.classList.contains('theatre')){if(!chat.hidden)$('closeChat').click();showQueue(false)}
  });
  const keys=$('shortcutsDialog').querySelector('dl');
@@ -101,11 +117,10 @@
  // Handle the drawer before Escape is sent to the launcher as a settings request.
  window.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
-  if(root.classList.contains('studio-native-controls')){
-   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();$('qualityDone').click()}
-   return;
+  if(e.key==='Escape'&&root.classList.contains('theatre')&&!root.classList.contains('video-fullscreen')){
+   e.preventDefault();e.stopImmediatePropagation();$('theatreToggle').click();return;
   }
-  if(e.key==='Escape'&&(!playlist.hidden||!chat.hidden)){
+  if(e.key==='Escape'&&!root.classList.contains('video-fullscreen')&&(!playlist.hidden||!chat.hidden)){
    e.preventDefault();e.stopImmediatePropagation();
    if(!chat.hidden)$('closeChat').click();
    else if(!$('addVideo').hidden)$('cancelAdd').click();
@@ -129,7 +144,7 @@
  play.after(rewind,advance);
  $('volume').parentElement.after($('videoTime'));
  const feature=document.createElement('div');feature.id='studioFeature';feature.hidden=true;
- feature.innerHTML='<div id="studioHeading"><small></small><h1></h1><p></p></div>';
+ feature.innerHTML='<div id="studioHeading"><h1></h1><p></p></div>';
  const peek=button('studioPeek','','Play next',()=>$('nextVideo').click());
  peek.innerHTML='<img alt=""><span><small>Up next</small><b></b><em></em></span>'+icon('next');
  feature.append(peek);tv.append(feature);
@@ -176,11 +191,10 @@
   if(signature===marker)return;
   signature=marker;
   media=pb?.video_id||'';
-  const provider=media.startsWith('vdo:')?'VDO.Ninja':media.startsWith('suno:')?'Suno':'YouTube';
-  root.classList.toggle('studio-provider',!!media&&provider!=='YouTube');
-  feature.hidden=!current||provider!=='YouTube';
+  const externalPlayer=media.startsWith('vdo:')||media.startsWith('suno:');
+  root.classList.toggle('studio-provider',externalPlayer);
+  feature.hidden=!current||externalPlayer;
   if(!feature.hidden){
-   copy(title.previousElementSibling,provider);
    copy(title,current.title);
    title.classList.toggle('long',current.title.length>29);
    copy(title.nextElementSibling,[current.added_by?'Added by '+current.added_by:'',String(pos+1).padStart(2,'0')+' / '+String(tracks.length).padStart(2,'0')].filter(Boolean).join('   ·   '));

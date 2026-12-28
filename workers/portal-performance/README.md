@@ -36,17 +36,19 @@ Remove-Item Env:\PORTAL_PROCESS_REPORT
 
 ## Studio collection and Reparty
 
-Build the two releases from the reviewed 0.1.42 portal and player directories. The builder checks the input hashes and keeps the existing routes, bindings and older versioned assets for open tabs. The Windows launcher uses the same hosted collection and embedded player.
+Build from the reviewed 0.1.42 portal and player directories and the first Studio release. The builder checks the input hashes and keeps the existing routes, bindings and versioned assets for open tabs. The Windows launcher uses the same hosted collection and embedded player.
 
 ```powershell
-node workers/portal-performance/studio-build.cjs ../portal-optimized ../reparty-publish ../studio-rollout
+node workers/portal-performance/studio-build.cjs ../portal-optimized ../reparty-publish ../studio-rollout ../studio-refresh
 ```
 
 Deploy the player first. Run the first check before deploying the portal and the second after both have been published. These commands compare the public responses with the output manifest and bundled assets.
 
 ```powershell
-node tools/verify-studio.cjs ../studio-rollout player
-node tools/verify-studio.cjs ../studio-rollout
+node tools/verify-studio.cjs ../studio-refresh player
+node tools/verify-studio.cjs ../studio-refresh
 ```
 
-For playback QA, use a YouTube video with several formats. Select HD or press Q, use the native Settings → Quality menu, then select Done. Check that the same player stays mounted and that a second viewer's playback stays in sync. YouTube manages available formats and persistence. Test the playlist with mouse, keyboard and touch, including during fullscreen playback and with reduced motion enabled.
+The 0.1.43 native title bar owns Collection and Profile. Browsers and older clients use the two controls beside Chat. Check both paths, including a direct visit to Reparty and a return to the collection with background listening active.
+
+YouTube selects playback quality automatically. Test fullscreen using the four-corner button, F and a double-click on the video. Escape should restore the previous window without opening settings. The low-power test also covers the full-window fallback for rejected fullscreen requests. Supply the baseline player fixture under `../studio-refresh/live` and run `node tools/test-reparty-low-power.cjs ../studio-refresh`.

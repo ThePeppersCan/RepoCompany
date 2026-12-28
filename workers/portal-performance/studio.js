@@ -163,10 +163,17 @@
     if (e.pointerType === 'touch' && e.target.matches('.case-select')) e.preventDefault();
   });
   function layout() {
+    if (!innerWidth || !innerHeight) return;
     if (portrait.matches) {
       const scale = innerWidth / 900;
       root.style.setProperty('--studio-scale', scale);
       root.style.setProperty('--studio-height', Math.max(1720,innerHeight/scale)+'px');
+    } else if (innerWidth <= 700) {
+      // Keep the two scenes on one landscape canvas even on smaller phones.
+      const scale = Math.min(innerWidth/1672,innerHeight/941);
+      root.style.setProperty('--studio-scale',scale);
+      root.style.setProperty('--studio-width',innerWidth/scale+'px');
+      root.style.setProperty('--studio-height',innerHeight/scale+'px');
     }
     fitArt();
   }
