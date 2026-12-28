@@ -14,7 +14,9 @@ const origin='https://repocompany.uk';
 const pathFor=(dir,name)=>{const p=path.resolve(dir,'.'+name);return p.startsWith(path.resolve(dir)+path.sep)&&fs.existsSync(p)&&fs.statSync(p).isFile()?p:null;};
 async function run(){
   const fixture=await createFixture();
-  const browser=await chromium.launch({channel:'msedge',headless:true,args:['--disable-background-networking','--mute-audio']}).catch(async e=>{await fixture.close();throw e;});
+  const launch=()=>chromium.launch({channel:'msedge',headless:true,args:['--disable-background-networking','--mute-audio']});
+  let browser=await launch().catch(async e=>{await fixture.close();throw e;});
+  const processReport=process.env.PORTAL_PROCESS_REPORT;
   const errors=[],results=[];
   async function open(file,signedIn=true,reduce=false){
     const worker=(await import(pathToFileURL(path.resolve(file)).href)).default;
@@ -46,7 +48,7 @@ async function run(){
     await page.emulateMedia({reducedMotion:reduce?'reduce':'no-preference'});
     page.on('pageerror',e=>{console.error(e.message,e.stack?.slice(0,340));errors.push(e.message);});
     page.on('request',r=>{const p=new URL(r.url()).pathname;if(p.startsWith('/api/')||p.includes('/rpc/'))rpc.push(p);});
-    await page.addInitScript(()=>{
+    if(!processReport)await page.addInitScript(()=>{
       const metrics=window.probe={frames:0,clears:0,gradients:0,mutations:0};
       for(const [impl,key,stat] of [[window,'requestAnimationFrame','frames'],[CanvasRenderingContext2D.prototype,'clearRect','clears'],[CanvasRenderingContext2D.prototype,'createRadialGradient','gradients']]){
         const old=impl[key];impl[key]=function(...args){if(stat==='frames'||this.canvas.id==='atmosphere')metrics[stat]++;return old.apply(this,args);};
@@ -147,10 +149,19 @@ async function run(){
       console.log(JSON.stringify({label,phase:'interaction',samples:entry.samples,covered:entry.covered,playToFrameMs:entry.playToFrameMs}));
     }finally{await context.close();}
   }
-  async function combined(dir){
-    const {context,page}=await open(optimized);
+  async function combined(dir,file=optimized){
+    const {context,page}=await open(file);
     const {fixture:room}=require('./test-reparty-low-power.cjs');
     try{
+      const label=file===optimized?'after':'before';
+      async function record(state){
+        const sample=await require('./portal-process-usage.cjs')(browser,Number(seconds));
+        const entry={label,state,...sample};
+        results.push(entry);
+        console.log(JSON.stringify(entry));
+        fs.writeFileSync(processReport,JSON.stringify(results,null,2));
+      }
+      if(processReport)await record('collection');
       await page.route(fixture.base+'/**',async route=>{
         const req=route.request(),u=new URL(req.url());
         if(req.frame()===page.mainFrame())return route.fallback();
@@ -160,7 +171,7 @@ async function run(){
           const profiles=u.searchParams.get('ids').split(',').map(user_id=>({user_id,frame_id:'ember-crown'}));
           return route.fulfill({json:{profiles}});
         }
-        for(const sub of ['optimized','live']){
+        for(const sub of file===optimized?['optimized','live']:['live']){
           const src=pathFor(path.join(dir,sub),name);
           if(src)return route.fulfill({path:src});
         }
@@ -172,6 +183,11 @@ async function run(){
       await player.waitForFunction(()=>window.repoRepartyPlayer?.getState().listening&&document.querySelectorAll('.person .repo-avatar-frame img').length===4);
       await page.waitForFunction(()=>repoReparty.getState().active);
       await page.waitForSelector('.repo-reparty-opening',{state:'detached'});
+      if(processReport){
+        await record('reparty');
+        assert.ok(await player.evaluate(()=>repoRepartyPlayer.getState().listening));
+        return;
+      }
       if(process.env.PORTAL_SCREENSHOTS)await page.screenshot({path:path.join(process.env.PORTAL_SCREENSHOTS,'room.png')});
       await page.evaluate(()=>repoReparty.close());
       await player.waitForFunction(()=>document.documentElement.dataset.repoPortalVisible==='false');
@@ -205,6 +221,18 @@ async function run(){
     } finally {await context.close();}
   }
   try{
+    if(processReport){
+      assert.ok(process.env.PORTAL_REPARTY,'Supply PORTAL_REPARTY for combined process tests');
+      for(let i=0;i<Number(runs);i++){
+        for(const file of i%2?[optimized,base]:[base,optimized]){
+          if(results.length){await browser.close();browser=await launch();}
+          await combined(process.env.PORTAL_REPARTY,file);
+        }
+      }
+      assert.deepEqual(errors,[]);
+      console.log('PASS collection and integrated room process measurements');
+      return;
+    }
     if(process.env.PORTAL_REPARTY)await combined(process.env.PORTAL_REPARTY);
     for(let i=0;i<Number(runs);i++){
       const cases=[[base,'before'],[optimized,'after']];

@@ -19,6 +19,14 @@ node tools/test-portal-performance.cjs ../performance/inputs/base.mjs ../portal-
 
 See reparty/tools/LOW-POWER.md for the player tests. The portal benchmark alternates fresh local pages. It uses test identities, a local backend and simulated media. The launch metric stops at frame creation. UI CPU time covers one renderer thread and excludes video decoding, most compositor work, the operating system and game startup.
 
+For a separate Windows run, leave PORTAL_REPARTY set and use the following commands. Each pass launches a fresh headless Edge process tree and samples the collection, then the full portal with the four-person room open. CPU time sums stable browser processes, including CPU work in the GPU process. Windows private bytes are committed memory. These metrics do not measure physical RAM, hardware GPU utilization or the rest of the PC.
+
+```powershell
+$env:PORTAL_PROCESS_REPORT = "$PWD/../process.json"
+node tools/test-portal-performance.cjs ../performance/inputs/base.mjs ../portal-preview/site.mjs ../performance/inputs/live 5 3
+Remove-Item Env:\PORTAL_PROCESS_REPORT
+```
+
 ## Release checks
 
 - Compare the running Worker, routes and frontend files with the captured inputs. Rebase any intervening changes before shipping. The builder rejects unexpected input versions.
