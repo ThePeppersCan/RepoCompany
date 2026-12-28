@@ -2,8 +2,8 @@
 // Preserve the reviewed 0.1.42 and Studio assets for open sessions. This
 // release also handles the phone entry and authenticated Craftydd playtime.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
-const [portalDir,playerDir,previous,destination,refresh,scenic,quality,ambient,clean,dock,align,winter,lookup,themeRelease] = process.argv.slice(2).map(p=>path.resolve(p));
-if (!destination || [portalDir,playerDir,previous,refresh,scenic,quality,ambient,clean,dock,align,winter,lookup,themeRelease].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release] [quality release] [ambient release] [clean release] [dock release] [align release] [winter release] [lookup release] [theme release]');
+const [portalDir,playerDir,previous,destination,refresh,scenic,quality,ambient,clean,dock,align,winter,lookup,themeRelease,newYearRelease] = process.argv.slice(2).map(p=>path.resolve(p));
+if (!destination || [portalDir,playerDir,previous,refresh,scenic,quality,ambient,clean,dock,align,winter,lookup,themeRelease,newYearRelease].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release] [quality release] [ambient release] [clean release] [dock release] [align release] [winter release] [lookup release] [theme release] [New Year release]');
 const roomSrc=path.resolve(__dirname,'../../reparty/tools');
 const read=file=>fs.readFileSync(file,'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -60,6 +60,7 @@ if(lookup){
  retain('player/room-worker.mjs','lowPowerAssets','feb0564b282e110159e7d20bb02bb0b8327e8d812c3c9963ed1b17c2a2eac179',scripts,lookup);
 }
 if(themeRelease)retain('portal/site.mjs','assets','839ac2d2e273454dafc2619129c712c25f1f9b2c1c042bf669d07a5fbff68951',assets,themeRelease);
+if(newYearRelease)retain('portal/site.mjs','assets','456e72559bb1f5682a05bd21448c246ed7a8733833cf09f5de43b8f3f954d175',assets,newYearRelease);
 const report={portal:{},reparty:{}};
 function asset(side,file,contents) {
  const digest=hash(contents);

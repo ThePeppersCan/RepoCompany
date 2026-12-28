@@ -11,20 +11,22 @@ function createFireworks(dashboard) {
   const tau = Math.PI * 2;
   // Time of bloom, landscape and portrait positions, radius and palette.
   // Leave the game logo, description, and the header controls in shadow.
+  // Space blooms on each alternating canvas at least four seconds apart,
+  // including the last and first, so the full ascent and fade always fit.
   const score = [
     [0,    39, 21, 17, 18, 139, 0],
     [.73,  27, 16, 83, 20,  78, 1],
-    [4.6,  57, 12, 76, 15, 121, 2],
-    [8.5,  43, 36, 15, 41, 108, 1],
-    [9.33, 96, 28, 91, 36, 140, 0],
-    [13.8, 28, 18, 25, 15, 112, 2],
-    [17.9, 45, 17, 87, 16, 154, 0],
-    [19.1, 35, 26,  9, 26,  71, 2],
-    [23.3, 97, 34, 88, 42, 130, 1],
-    [27.3, 37, 19, 19, 16, 126, 2],
-    [28.4, 54, 14, 80, 19,  90, 0]
+    [4.03, 57, 12, 76, 15, 121, 2],
+    [7.22, 43, 36, 15, 41, 108, 1],
+    [8.05, 96, 28, 91, 36, 140, 0],
+    [11.23,28, 18, 25, 15, 112, 2],
+    [13.86,45, 17, 87, 16, 154, 0],
+    [15.24,35, 26,  9, 26,  71, 2],
+    [17.88,97, 34, 88, 42, 130, 1],
+    [20.8, 37, 19, 19, 16, 126, 2],
+    [21.9, 54, 14, 80, 19,  90, 0]
   ];
-  const period = 32.4;
+  const period = 25.92;
   const colors = ['#ffc271', '#b5d9ff', '#ffad94', '#fff6d7'];
   // Reuse the same luminous falloff for every spark, at several scales.
   const lights = colors.map(color => {
