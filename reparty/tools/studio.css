@@ -39,7 +39,7 @@ html.studio{
 .studio #roomRoster #participants .person{flex:none;width:40px;position:relative}
 .studio #roomRoster #participants .person:nth-child(-n+3){display:flex!important}
 .studio #roomRoster #participants .person:nth-child(n+4),.studio #roomRoster .person>div,.studio #roomRoster .online-dot,.studio #morePeople{display:none}
-.studio #roomRoster .avatar{width:40px;height:40px;box-shadow:0 0 0 1px #111917}
+.studio #roomRoster .avatar{width:40px;height:40px}
 .studio #studioWatchers{border:none;min-height:40px;padding:0}.studio #studioWatchers svg{display:none}
 .studio #studioWatchers:after{content:"";position:absolute;inset:0}
 .studio #studioWatchers:hover{color:var(--accent);background:none}
@@ -88,7 +88,7 @@ html.studio{
 .studio #television input[type=range]::-moz-range-track{background:#ffffff59;border-radius:4px;height:var(--bar)}
 .studio #television input[type=range]::-moz-range-progress,.studio #television input[type=range]::-moz-range-thumb{background:var(--tone);border:none}
 .studio #television #theatreToggle{margin-left:2px;padding-left:17px;border-left:1px solid #fff4;border-radius:0;height:25px}
-.studio.studio-idle:not(.studio-provider,.provider-fullscreen) :is(.ws-room-bar,#television .playback-controls),
+.studio.studio-idle:not(.studio-provider,.provider-fullscreen,.studio-youtube) :is(.ws-room-bar,#television .playback-controls),
 .studio.video-fullscreen #television.controls-asleep:before{opacity:0;pointer-events:none}
 .studio.studio-idle:not(.studio-provider,.provider-fullscreen) .screen-shield{cursor:none}
 .studio #studioPlaylist,.studio #theatreToggle,.studio #fullscreen{order:1}

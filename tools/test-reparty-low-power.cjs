@@ -162,7 +162,16 @@ async function run(browser,optimized) {
       ])),[['15','13'],['1','50'],['2','0'],['2','90']]);
       assert(await frame.evaluate(()=>['orbit','meter-glint'].every(name=>
         document.getAnimations().some(a=>a.animationName===name && a.playState==='running'))));
-      await frame.waitForFunction(()=>document.getAnimations().every(a=>a.animationName!=='meter-in'));
+      await frame.waitForFunction(()=>document.getAnimations().every(a=>!['meter-in','orbit-in'].includes(a.animationName)));
+      const levels=await roster.evaluateAll(people=>people.map(el=>{
+        const ring=el.querySelector('.watch-ring'), path=ring.querySelector('.orbit-progress');
+        const fraction=Number(getComputedStyle(ring).getPropertyValue('--earned'));
+        const point=path.getPointAtLength(path.getTotalLength()*fraction).matrixTransform(path.getScreenCTM());
+        const tip=ring.querySelector('.orbit-tip').getBoundingClientRect();
+        if(Math.hypot(point.x-tip.x-tip.width/2,point.y-tip.y-tip.height/2)>.25)throw Error('XP tip is off the end of the arc');
+        return [Math.round(fraction*100),getComputedStyle(path).opacity];
+      }));
+      assert.deepEqual(levels,[[13,'1'],[50,'1'],[0,'0'],[90,'1']]);
       assert.deepEqual(await roster.evaluateAll(people=>people.map(el=>{
         const rail=el.querySelector('.level-rail');
         return Math.round(100*rail.firstElementChild.getBoundingClientRect().width/rail.getBoundingClientRect().width);

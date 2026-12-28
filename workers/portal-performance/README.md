@@ -36,25 +36,32 @@ Remove-Item Env:\PORTAL_PROCESS_REPORT
 
 ## Studio collection and Reparty
 
-Build from the reviewed 0.1.42 portal and player directories. Supply the Studio refresh and the scenic gallery release as the final two inputs to retain existing files for open tabs. The Windows launcher uses the same hosted collection and embedded player.
+Build from the reviewed 0.1.42 portal and player directories. Supply the Studio refresh, scenic gallery and first native-quality releases as the final three inputs to retain existing files for open tabs. The Windows launcher uses the same hosted collection and embedded player.
 
 ```powershell
-node workers/portal-performance/studio-build.cjs ../portal-optimized ../reparty-publish ../studio-rollout ../fixed ../studio-refresh ../scenic
-node tools/test-reparty-viewer-controls.cjs ../fixed ../studio-refresh/live
+node workers/portal-performance/studio-build.cjs ../portal-optimized ../reparty-publish ../studio-rollout ../ambient-release ../studio-refresh ../scenic ../quality-release
+node tools/test-reparty-viewer-controls.cjs ../ambient-release ../studio-refresh/live
 node tools/test-playtime.cjs
 node tools/test-game-playtime.cjs
 ```
 
-Deploy the player first. Run the first check before deploying the portal and the second after both have been published. These commands compare the public responses with the output manifest and bundled assets.
+For a player-only update, confirm the portal hash is unchanged and deploy only the player. If both changed, deploy the player first. Run the first check before deploying the portal and the second after both are current. These commands compare the public responses with the output manifest and bundled assets.
 
 ```powershell
-node tools/verify-studio.cjs ../fixed player
-node tools/verify-studio.cjs ../fixed
+node tools/verify-studio.cjs ../ambient-release player
+node tools/verify-studio.cjs ../ambient-release
 ```
 
-Check Home in normal view, theatre and after leaving the room. Also check the Profile control in browsers and the native title bar. Use the baseline player fixture under `../fixed/live` and run `node tools/test-reparty-low-power.cjs ../fixed` to test four watch levels, fullscreen, hidden controls, background listening and return to the collection.
+Check Home in normal view, theatre and after leaving the room. Also check the Profile control in browsers and the native title bar. Use the baseline player fixture under `../ambient-release/live` and run `node tools/test-reparty-low-power.cjs ../ambient-release` to test four watch levels, XP arc alignment, fullscreen, hidden controls, background listening and return to the collection.
 
 For YouTube, keep the same interactive iframe with native controls enabled and Reparty's shared transport below it. The resolution badge reflects the playback quality event. Click the gear inside the video and choose Quality to change the stream. Confirm with a real embedded video that changing from 360p to 1080p updates both the decoded video dimensions and the badge without remounting the player or changing room playback. Q toggles the guide. CC and V toggle subtitles for this viewer.
+
+The embedded player maintains the quality preference in the viewer's browser profile. Recording every resolution event would overwrite that preference on slower connections and low-resolution videos. The optional checks below use a muted live YouTube embed in an isolated local room. They compare decoded dimensions with the badge across HD, SD and 4K clips. YouTube may adapt the resolution based on viewing conditions.
+
+```powershell
+node tools/test-reparty-quality-memory.cjs ../ambient-release 1080
+node tools/test-reparty-quality-memory.cjs ../ambient-release 360
+```
 
 Craftydd screenshots are listed in `scenes/gallery.json`. Each scene uses a full game capture and an 800-pixel WebP preview. The builder derives immutable URLs for both. The gallery keeps the preview visible until the large image decodes. Test all three shots in the launcher and browser, including fast arrow-key navigation and closing with Escape.
 

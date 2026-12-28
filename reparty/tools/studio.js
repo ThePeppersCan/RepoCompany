@@ -193,7 +193,15 @@
   const marker=JSON.stringify([pb?.video_id,current?.id,current?.video_id,current?.title,current?.added_by,pos,tracks.length,next?.id,next?.title,next?.video_id,next?.duration]);
   if(signature===marker)return;
   signature=marker;
-  media=pb?.video_id||'';
+  const incoming=pb?.video_id||'';
+  // Use only the thumbnail already used for this queue entry. This layer is
+  // behind the room, independent of the cross-origin player and its controls.
+  if(incoming!==media){
+   const surface=tv.closest('.app');
+   if(/^[\w-]{11}$/.test(incoming))surface.style.setProperty('--room-poster','url("'+posterURL(incoming)+'")');
+   else surface.style.removeProperty('--room-poster');
+  }
+  media=incoming;
   const externalPlayer=media.startsWith('vdo:')||media.startsWith('suno:');
   root.classList.toggle('studio-provider',externalPlayer);
   feature.hidden=!current||externalPlayer;

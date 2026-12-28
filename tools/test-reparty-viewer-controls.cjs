@@ -14,6 +14,7 @@ function provider() {
   YT.Player = class extends YT.Player {
     constructor(id, options) {
       super(id, options);
+      this.host = options.host;
       this.interruptions = 0;
       const frame = document.createElement('iframe');
       frame.id = id;
@@ -81,6 +82,7 @@ async function test(browser) {
   const player = room.locator('#youtubePlayer'), frame = await player.elementHandle();
   const native = room.frameLocator('#youtubePlayer');
   const settings = native.getByRole('button', {name:'Playback Settings'});
+  assert.equal(await room.evaluate(() => provider.host), 'https://www.youtube-nocookie.com');
   assert.equal(await room.evaluate(() => testRoom.playerVars.controls), 1);
   assert(await room.locator('#screenShield').isHidden());
   assert.equal(await quality.textContent(), '720p');
@@ -90,6 +92,7 @@ async function test(browser) {
   await quality.click();
   assert.equal(await quality.getAttribute('aria-expanded'), 'true');
   assert.match(await menu.innerText(), /Settings.*Quality/);
+  assert.match(await menu.innerText(), /on this device/);
   assert((await menu.boundingBox()).y >= before.y + before.height - 1);
   await settings.click();
   for (const label of ['360p','1080p']) {
@@ -127,16 +130,22 @@ async function test(browser) {
       return box;
     };
     for (const target of [quality, cc, full, settings]) await bounds(target);
+    assert(await full.evaluate(button => {
+      const r = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(r.x + r.width / 2, r.top + 1));
+    }), 'The seek bar must not intercept Fullscreen at ' + width);
     const area = await bounds(player);
     assert(area.width >= 200 && area.height >= 200);
     await quality.click();
     assert((await bounds(menu)).y >= area.y + area.height - 1);
+    assert(await menu.evaluate(tip => tip.scrollHeight <= tip.clientHeight && tip.scrollWidth <= tip.clientWidth));
     assert(await frame.evaluate(e => e.isConnected));
     await menu.locator('button').click();
   }
   await room.evaluate(() => testRoom.update(s => s.room.playback.video_id = 'vdo:fixture'));
   await cc.waitFor({state:'hidden'});
   assert(await quality.isHidden());
+  assert.equal(await room.locator('.app').evaluate(el => el.style.getPropertyValue('--room-poster')), '');
   assert.deepEqual(errors, []);
 }
 

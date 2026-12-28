@@ -1,5 +1,6 @@
 // The iframe API reports the stream's current resolution, but its quality setter
-// is a no-op. Keep the real gear accessible on the one running player.
+// is a no-op. Keep the native gear and its per-device quality preference.
+// Saving resolution events as choices would overwrite HD on an SD clip.
 const videoQuality = (() => {
   const root = document.documentElement;
   const button = document.createElement('button');
@@ -15,7 +16,8 @@ const videoQuality = (() => {
   tip.setAttribute('role', 'region');
   tip.setAttribute('aria-label', 'Video quality');
   tip.innerHTML = '<output aria-live="polite"></output>' +
-    '<span>In the video, select <strong>⚙ Settings → Quality</strong></span>' +
+    '<span><strong>⚙ Settings → Quality</strong><span class="quality-detail"> in the video</span>' +
+    '<small>Your choice carries over on this device<span class="quality-detail">. Quality can adapt to the video and connection.</span></small></span>' +
     '<button type="button" aria-label="Close quality help">Done</button>';
   $('studioCaptions').after(button);
   $('television').append(tip);
@@ -27,7 +29,7 @@ const videoQuality = (() => {
   function report(value) {
     const label = Object.hasOwn(labels, value) ? labels[value] : '';
     button.textContent = label || 'Quality';
-    button.title = (label ? 'Playing at ' + label + ' · ' : '') + 'Change quality in the video settings (Q)';
+    button.title = (label ? 'Playing at ' + label + ' · ' : '') + 'Choose preferred quality in the video settings (Q)';
     button.setAttribute('aria-label', button.title);
     output.textContent = label || 'Quality';
   }
