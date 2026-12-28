@@ -231,6 +231,7 @@
   if(e.key==='Escape'&&!root.classList.contains('video-fullscreen')&&(!playlist.hidden||!chat.hidden)){
    e.preventDefault();e.stopImmediatePropagation();
    if(!chat.hidden)$('closeChat').click();
+   else if($('videoMatches')&&!$('videoMatches').hidden)$('videoSearchBack').click();
    else if(!$('addVideo').hidden)$('cancelAdd').click();
    else if(!$('queueSearchBox').hidden)$('searchToggle').click();
    else showQueue(false,true);

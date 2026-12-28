@@ -76,8 +76,8 @@
   margin:0;width:var(--people-width);max-width:none;padding:0;overflow:hidden;
   max-height:min(296px,calc(100dvh - var(--people-top,0px) - max(12px,env(safe-area-inset-bottom))));
   color:#fff;border:0;border-radius:14px;
-  background:#0a12208c;backdrop-filter:blur(17px) saturate(114%);
-  box-shadow:0 4px 16px #04091221;
+  background:rgb(0 0 0 / 10%);backdrop-filter:blur(2.5px);
+  box-shadow:0 2px 9px #0001;
   transform-origin:80% top;transition:opacity .15s,transform .18s cubic-bezier(.2,.75,.24,1)
 }
 .studio #rosterDialog[open]{display:flex;flex-direction:column}
@@ -96,11 +96,14 @@
   display:grid;grid-template-columns:minmax(0,1fr);gap:0;
 }
 .studio #rosterDialog #participants .person{height:36px;gap:8px}
-.studio #rosterDialog #participants .person>div{flex-direction:row;align-items:center;justify-content:space-between;gap:6px}
+.studio #rosterDialog #participants .person>div{
+  flex-direction:row;align-items:center;justify-content:space-between;gap:6px;
+  text-shadow:0 1px 2px #000c,0 0 5px #0009;
+}
 .studio #rosterDialog #participants .avatar{width:24px;height:24px}
 .studio #rosterDialog #participants .member-name{white-space:nowrap;font-size:13px;font-weight:500}
 .studio #rosterDialog #participants .watch-level:not([hidden]){display:block;width:auto;flex:none;white-space:nowrap}
-.studio #rosterDialog #participants .level-caption :is(span,b){font-size:11px;color:#fffc}
+.studio #rosterDialog #participants .level-caption :is(span,b){font-size:11px;color:#fffe}
 @media(prefers-reduced-motion:no-preference){
  .studio:not([data-repo-portal-visible=false]) :is(#rosterDialog[open],#roomRoster) .watch-ring{
    animation:orbit-in 1.65s cubic-bezier(.2,.65,.24,1);

@@ -84,7 +84,7 @@ function provider() {
 async function test(browser) {
   const page = await browser.newPage({viewport:{width:1280,height:720}});
   page.setDefaultTimeout(5000);
-  const errors = [];
+  const errors = [], searches = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -96,6 +96,16 @@ async function test(browser) {
       body:'(' + fixture.toString() + ')();(' + provider.toString() + ')();'});
     if (url.pathname === '/api/reparty-profiles') return route.fulfill({json:{profiles:[]}});
     if (url.pathname === '/api/reparty-video') return route.fulfill({json:{title:'Another video'}});
+    if (url.pathname === '/reparty/search') {
+      if (!route.request().headers().authorization) return route.fulfill({status:401,json:{}});
+      if (!url.searchParams.has('q')) return route.fulfill({json:{enabled:true}});
+      searches.push(url.searchParams.get('q'));
+      const items = Array.from({length:15}, (_, i) => ({
+        id:'film'+String(i).padStart(7,'0'), channel:'River trips', duration:2705,
+        title:'From the mountains to the coast along the river – Part '+(i+1)
+      }));
+      return route.fulfill({json:{items}});
+    }
     const file = url.pathname === '/reparty/' ? '/reparty/index.html' : url.pathname;
     for (const dir of [path.join(build, 'optimized'), live]) {
       const source = path.join(dir, file);
@@ -299,6 +309,30 @@ async function test(browser) {
     assert(await retained.evaluate(el => el.isConnected), 'Opening a drawer replaced the video');
   }
   assert.equal(await room.evaluate(() => testRoom.actions.filter(a=>a==='add').length),2);
+  assert.deepEqual(searches, [], 'Pasted links should never consume YouTube search quota');
+  await room.locator('#studioPlaylist').click();
+  await room.locator('#focusAdd').click();
+  const query = room.locator('#videoUrl'), matches = room.locator('#videoMatches .video-match');
+  await query.fill('documentary');
+  assert.deepEqual(searches, []);
+  await query.press('Enter');
+  await matches.first().waitFor();
+  assert.equal(await matches.count(), 15);
+  assert.deepEqual(searches, ['documentary']);
+  await query.press('ArrowDown');
+  assert(await matches.first().evaluate(el => el === document.activeElement));
+  await page.keyboard.press('Escape');
+  await room.locator('#videoMatches').waitFor({state:'hidden'});
+  assert(await query.evaluate(el => el === document.activeElement && el.selectionEnd === el.value.length));
+  await query.fill('river trip');
+  await room.locator('#addButton').click();
+  await matches.nth(2).click();
+  await room.locator('#focusAdd').waitFor();
+  assert.equal(await query.inputValue(), '');
+  assert.deepEqual(searches, ['documentary', 'river trip']);
+  assert.equal(await room.evaluate(() => testRoom.actions.filter(a=>a==='add').length),3);
+  assert(await retained.evaluate(el => el.isConnected), 'Searching should preserve the player');
+  await room.locator('#studioClose').click();
   await room.evaluate(() => testRoom.update(s => s.room.playback.video_id = 'vdo:fixture'));
   await cc.waitFor({state:'hidden'});
   assert(await quality.isHidden());

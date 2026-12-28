@@ -2,8 +2,8 @@
 // Preserve the reviewed 0.1.42 and Studio assets for open sessions. This
 // release also handles the phone entry and authenticated Craftydd playtime.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
-const [portalDir,playerDir,previous,destination,refresh,scenic,quality,ambient,clean,dock,align] = process.argv.slice(2).map(p=>path.resolve(p));
-if (!destination || [portalDir,playerDir,previous,refresh,scenic,quality,ambient,clean,dock,align].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release] [quality release] [ambient release] [clean release] [dock release] [align release]');
+const [portalDir,playerDir,previous,destination,refresh,scenic,quality,ambient,clean,dock,align,winter] = process.argv.slice(2).map(p=>path.resolve(p));
+if (!destination || [portalDir,playerDir,previous,refresh,scenic,quality,ambient,clean,dock,align,winter].includes(destination)) throw Error('Usage: node studio-build.cjs <portal-optimized> <reparty-publish> <previous Studio release> <new directory> [Studio refresh] [scenic release] [quality release] [ambient release] [clean release] [dock release] [align release] [winter release]');
 const roomSrc=path.resolve(__dirname,'../../reparty/tools');
 const read=file=>fs.readFileSync(file,'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -54,6 +54,7 @@ if(align){
  retain('portal/site.mjs','assets','ec411404d14ba1762a792a92529b3cfdfffc32262f08d6f807c95b2434f0b4f4',assets,align);
  retain('player/room-worker.mjs','lowPowerAssets','dff6d828c1ad4a0b929c97e88d90ec9321ca9296db86358b24cb290524875e7b',scripts,align);
 }
+if(winter)retain('player/room-worker.mjs','lowPowerAssets','608f240c971e89d509a676068e386b17e67d4ac15c6bce8325ce769c0b6de806',scripts,winter);
 const report={portal:{},reparty:{}};
 function asset(side,file,contents) {
  const digest=hash(contents);
@@ -107,12 +108,36 @@ app=once(app,'li.append(cover, copy, options);','li.append(cover, copy, options)
 app=once(app,'if (playbackChanged) applyPlayback().catch(error => notify(friendly(error)));','if (playbackChanged) applyPlayback().catch(error => notify(friendly(error)));\n  window.repoStudio?.sync(room);');
 app=once(app,'roomId = null; room = null; playerVideo = null; blocked = false;','roomId = null; room = null; playerVideo = null; blocked = false;\n  window.repoStudio?.sync(null);');
 app=require(path.join(roomSrc,'viewer-controls.cjs'))(app);
-const theme=asset('reparty','room.css',['studio.css','home.css','levels.css','viewer-controls.css'].map(file=>source(roomSrc,file)).join('\n'));
+const search=asset('reparty','video-search.mjs',source(roomSrc,'video-search.mjs'));
+app="import { installVideoSearch } from '"+search+"';\n"+app;
+// Use the room's current session and existing add path, including room
+// permissions, active playlist selection and server-side queue validation.
+app=once(app,"onForm('addVideo', async () => {",`
+const videoSearch = installVideoSearch({
+  token: () => accessToken, parseVideo,
+  add: item => addToQueue(item), error: e => notify(friendly(e))
+});
+onForm('addVideo', () => addToQueue());
+async function addToQueue(selection) {`);
+app=once(app,"const input = $('videoUrl').value.trim();",`const input = selection?.id || $('videoUrl').value.trim();
+  if (!selection && await videoSearch.submit(input)) return;`);
+app=once(app,'} else title = await metadata(id);','} else title = selection?.title || await metadata(id);');
+app=once(app,"notify('Added to your shared playlist.');\n});","notify('Added to your shared playlist.');\n}");
+app=once(app,'window.repoStudio?.sync(null);','window.repoStudio?.sync(null);\n  videoSearch.reset();');
+const theme=asset('reparty','room.css',['studio.css','home.css','levels.css','viewer-controls.css','video-search.css'].map(file=>source(roomSrc,file)).join('\n'));
 const behavior=asset('reparty','room.js',source(roomSrc,'studio.js')+'\n'+source(roomSrc,'home.js'));
 const moduleName=asset('reparty','app.js',app);
 html=once(html,'</head>','  <link rel="stylesheet" href="'+theme+'">\n</head>');
 html=once(html,'<script type="module" src="'+path.basename(baseline)+'">','<script defer src="'+behavior+'"></script><script type="module" src="'+moduleName+'">');
-const nextPlayer=edit(edit(player,'guestEntry',html),'lowPowerAssets',scripts);
+const {url,key}=JSON.parse(source(__dirname,'../../dashboard-config.json'));
+const nextPlayer=once(edit(edit(player,'guestEntry',html),'lowPowerAssets',scripts),
+ 'export default {fetch:guestPlayer};',source(roomSrc,'search-api.mjs')+`
+export default { fetch(request,env) {
+ if (new URL(request.url).pathname === '/reparty/search') {
+   return searchYouTube(request,env,${JSON.stringify({url,key})});
+ }
+ return guestPlayer(request);
+} };`);
 write('player/room-worker.mjs',nextPlayer);
 write('player/wrangler.json',read(path.join(playerDir,'wrangler.json')));
 write('optimized/reparty/index.html',html);
