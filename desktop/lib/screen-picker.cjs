@@ -12,7 +12,7 @@ function createScreenPicker({BrowserWindow,desktopCapturer,ipcMain,getWindow,hid
    if(!valid()||!sources.length)return null;
    return await new Promise(resolve=>{
     const parent=getWindow();if(!parent||parent.isDestroyed()){resolve(null);return;}
-    const window=new BrowserWindow({parent,modal:true,show:false,width:720,height:570,minWidth:480,minHeight:400,title:'Share a screen or window',autoHideMenuBar:true,backgroundColor:'#171c19',webPreferences:{preload:path.join(__dirname,'../renderer/screen-picker-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});picker=window;
+    const window=new BrowserWindow({parent,modal:true,show:false,width:720,height:570,minWidth:480,minHeight:400,title:'Share a screen or window',autoHideMenuBar:true,backgroundColor:'#101713',webPreferences:{preload:path.join(__dirname,'../renderer/screen-picker-preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});picker=window;
     let settled=false;const done=source=>{if(settled)return;settled=true;clearTimeout(timer);ipcMain.removeHandler('launcher:screen-sources');ipcMain.removeHandler('launcher:screen-choose');cancel=null;picker=null;if(!window.isDestroyed())window.destroy();resolve(valid()?source:null);};
     cancel=()=>done(null);const timer=setTimeout(cancel,60000);
     const trusted=event=>!window.isDestroyed()&&event.sender===window.webContents&&event.senderFrame===window.webContents.mainFrame&&valid();

@@ -100,7 +100,7 @@ const state = () => ({
   connectivity: { online: account?.state.status !== 'offline' },
   library: library?.snapshot() || {}, catalog: publicCatalog(), running: [...games.keys(), ...(embeddedDemo ? [embeddedDemo.id] : [])],
   activeGame: currentGame() ? { id: currentGame().__gameId, name: activeGameInfo(currentGame().__gameId).name, loading: !!currentGame().loading, introId: currentGame().introId, introLoops: currentGame().introLoops, closing: !!currentGame().__closing } : null,
-  gameVisible: !!currentGame() && !currentGame().loading && !messageOverlay && !updateLocked(), messageOverlay, portalVisible: isPortalVisible(), social: { ...socialState }, media: companionState, fullscreen: !!(mainWindow?.isFullScreen?.() || currentGame()?.htmlFullscreen),
+  gameVisible: !!currentGame() && !currentGame().loading && !messageOverlay && !updateLocked(), messageOverlay, portalVisible: isPortalVisible(), social: { ...socialState }, media: companionState, fullscreen: !!(mainWindow?.isFullScreen?.() || currentGame()?.htmlFullscreen), maximized: !!mainWindow?.isMaximized?.(),
   entryVisible: updateLocked() || !portalViewVisible && (!currentGame() || !!currentGame().loading),
   requiredUpdate: requiredUpdate.snapshot(),
   launcherUpdate: launcherUpdateState(), preferences: preferences?.snapshot() || { automaticGameUpdates: true, discordPresence: true }, discordPresence: discordPresence?.snapshot(), externalActivity: externalActivity?.snapshot(), portalError, portalReady
@@ -908,7 +908,7 @@ async function launch() {
   });
   mainWindow = new BrowserWindow({
     width: 1480, height: 940, minWidth: 1100, minHeight: 720, frame: false, show: false,
-    title: 'Repo Company', backgroundColor: '#101411', autoHideMenuBar: true,
+    title: 'Repo Company', backgroundColor: '#101713', autoHideMenuBar: true,
     icon: path.join(desktopRoot, 'renderer/assets/app.ico'),
     webPreferences: { preload: path.join(desktopRoot, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true }
   });
@@ -943,6 +943,7 @@ async function launch() {
   ipcMain.handle('launcher:game', gameCommand);
   Menu.setApplicationMenu(null);
   mainWindow.on('resize', bounds);
+  for (const change of ['maximize', 'unmaximize']) mainWindow.on(change, broadcast);
   mainWindow.on('focus', () => { if (currentGame() && !messageOverlay && !updateLocked()) { gameContents(currentGame())?.focus(); discordPresence?.gameFocused(currentGame().__gameId); } else if (embeddedDemo && !updateLocked()) discordPresence?.gameFocused(embeddedDemo.id); notifyPortalVisibility(); });
   watchWindowVisibility(mainWindow);
   mainWindow.on('enter-full-screen', () => { bounds(); broadcast(); });

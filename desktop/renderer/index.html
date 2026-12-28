@@ -13,28 +13,24 @@
 </head>
 <body data-locked="true">
   <header class="titlebar">
-    <div class="titlebar-brand">
-      <img class="repo-mark" width="44" height="44" src="assets/repo-company-mark.png" alt="Repo Company">
-    </div>
     <div id="game-toolbar" class="game-toolbar" hidden>
-      <span class="toolbar-divider" aria-hidden="true"></span>
       <span id="game-title" class="game-title" aria-live="polite"></span>
       <button id="back-to-game" class="toolbar-button" hidden>Back to game</button>
       <button id="game-messages" class="toolbar-button icon-button" aria-label="Open messages"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="m3 6 7 5 7-5"/></svg><span id="game-messages-label" hidden>Messages</span><span id="message-count" class="message-count" hidden></span></button>
-      <button id="game-fullscreen" class="toolbar-button icon-button" data-window="fullscreen" aria-label="Enter fullscreen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4H4v3m9-3h3v3M4 13v3h3m9-3v3h-3"/></svg></button>
+      <button id="game-fullscreen" class="toolbar-button icon-button" data-window="fullscreen" aria-label="Enter fullscreen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/></svg></button>
       <button id="exit-game" class="toolbar-button exit-game">Exit game</button>
     </div>
+    <p id="shell-notice" class="shell-notice" role="alert" hidden><span></span></p>
     <div id="download-status" class="download-status" role="status" aria-live="polite" hidden>
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3-3 3 3 3-3M4 13v4h12v-4"/></svg>
-      <span id="download-label"></span>
+      <span id="download-label"></span><span id="download-percent"></span>
     </div>
     <div class="window-controls" aria-label="Window controls">
       <button data-window="minimize" aria-label="Minimize"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg></button>
-      <button data-window="maximize" aria-label="Maximize or restore"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10"/></svg></button>
+      <button data-window="maximize" id="maximize" aria-label="Maximize"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5h10v10H5Z"/></svg></button>
       <button data-window="close" class="close-window" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button>
     </div>
   </header>
-  <p id="shell-notice" class="shell-notice" role="alert" hidden></p>
   <!-- The native website view occupies this entire space once connected. -->
   <main class="website-fallback" aria-labelledby="connection-title" data-phase="loading">
     <div class="entry-atmosphere" aria-hidden="true"></div>
@@ -48,7 +44,7 @@
         <div class="update-meter"><progress id="update-progress" max="1" aria-label="Launcher update progress"></progress></div>
         <div class="update-meta"><span id="update-stage"></span><span id="update-percent"></span></div>
         <p id="update-note"></p>
-        <button id="update-retry" class="secondary-button" hidden>Try again</button>
+        <button id="update-retry" class="primary-button" hidden>Try again</button>
       </section>
       <h1 id="connection-title">Opening Repo Company</h1>
       <p id="connection-message" role="status">Connecting to your collection.</p>

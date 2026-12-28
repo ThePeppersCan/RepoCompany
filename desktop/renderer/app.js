@@ -5,7 +5,12 @@
   const activeDownloads = new Set(['queued', 'downloading', 'updating', 'verifying']);
   let state = {}, reconnecting = false, connectionError = '', unsubscribe, leaving = false, openingMessages = false, toolbarError = '';
   let authenticating = false, authError = '', previousPhase = '';
-  let countdownTimer = null, updateRetrying = false;
+  let countdownTimer = null, updateRetrying = false, noticeTimer = null;
+  const readable = (error, fallback) => String(error?.message || fallback).replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, '');
+  function showCountdown(restartAt) {
+    const left = Math.max(0, Math.ceil((restartAt - Date.now()) / 1000));
+    $('#update-stage').textContent = `Restarting in ${left} second${left === 1 ? '' : 's'}`;
+  }
 
   function renderUpdate() {
     const gate = state.requiredUpdate;
@@ -14,25 +19,26 @@
     const phase = gate.phase, update = state.launcherUpdate || {};
     const failed = phase === 'error' || phase === 'save-error';
     const ready = phase === 'countdown';
+    $('#update-panel').dataset.failed = String(failed);
     $('.website-fallback').hidden = false;
     $('.website-fallback').dataset.phase = 'updating'; document.body.dataset.locked = 'true';
     $('.connection-card').setAttribute('aria-busy', String(!failed));
     for (const id of ['sign-in-form','connection-actions','connection-note']) $('#' + id).hidden = true;
     $('#shell-notice').hidden = true;
     $('#update-title').textContent = failed ? phase === 'save-error' ? 'Let’s finish saving' : 'Update paused' : phase === 'checking' ? 'Checking for updates' : phase === 'restarting' ? 'Restarting Repo Company' : 'Updating Repo Company';
-    $('#update-message').textContent = failed ? gate.error || 'We couldn’t verify the latest version. Check your connection and try again.' : ready ? 'Your client will close and reopen automatically.' : phase === 'saving' ? 'Saving your game before restarting.' : phase === 'restarting' ? 'Installing the update. We’ll bring you straight back.' : phase === 'checking' ? 'Making sure you have the latest version.' : 'The client will restart when your update is ready.';
+    $('#update-message').textContent = failed ? gate.error || 'We couldn’t verify the latest version. Check your connection and try again.' : ready ? 'Repo Company will close and reopen on its own.' : phase === 'saving' ? 'Saving your game before restarting.' : phase === 'restarting' ? 'Installing the update. We’ll bring you straight back.' : phase === 'checking' ? 'Making sure you have the latest version.' : 'Repo Company will restart when the update is ready.';
     const progress = $('#update-progress');
     if (ready || ['saving','restarting','verifying'].includes(phase)) progress.value = 1;
     else if (phase === 'downloading' && Number.isFinite(update.progress)) progress.value = Math.max(0, Math.min(1, update.progress));
     else progress.removeAttribute('value');
     $('.update-meter').hidden = failed;
     $('#update-percent').textContent = phase === 'downloading' && Number.isFinite(update.progress) ? Math.floor(progress.value * 100) + '%' : ready || phase === 'verifying' ? '100%' : '';
-    $('#update-stage').textContent = failed ? 'Update required to continue' : phase === 'checking' ? 'Connecting securely' : phase === 'downloading' ? 'Downloading' : phase === 'verifying' ? 'Verifying update' : phase === 'saving' ? 'Saving progress' : phase === 'restarting' ? 'Closing client' : '';
+    $('#update-stage').textContent = failed ? 'Update required to continue' : phase === 'checking' ? 'Connecting securely' : phase === 'downloading' ? 'Downloading' : phase === 'verifying' ? 'Verifying update' : phase === 'saving' ? 'Saving progress' : phase === 'restarting' ? 'Closing Repo Company' : '';
     $('#update-note').textContent = state.activeGame?.id === 'kure' ? 'Use Save Game in the KURE pause menu before the update.' : state.activeGame?.id === 'comp-run' ? 'This update ends your unfinished run. Completed runs and settings stay on this device.' : state.activeGame?.id === 'morogue' ? 'This update ends your current run. Completed achievements and scores are kept.' : state.activeGame ? 'Your game will save before the client closes.' : '';
     $('#update-retry').hidden = !failed; $('#update-retry').disabled = updateRetrying;
     if (ready) {
-      const tick = () => { $('#update-stage').textContent = 'Restarting in ' + Math.max(0, Math.ceil((gate.restartAt - Date.now()) / 1000)) + ' seconds'; };
-      tick(); if (!countdownTimer) countdownTimer = setInterval(() => { if (state.requiredUpdate?.phase === 'countdown') $('#update-stage').textContent = 'Restarting in ' + Math.max(0, Math.ceil((state.requiredUpdate.restartAt - Date.now()) / 1000)) + ' seconds'; }, 250);
+      showCountdown(gate.restartAt);
+      countdownTimer ??= setInterval(() => { if (state.requiredUpdate?.phase === 'countdown') showCountdown(state.requiredUpdate.restartAt); }, 250);
     } else { clearInterval(countdownTimer); countdownTimer = null; }
     window.repoBrandMotion?.setIntro(null);
     window.repoBrandMotion?.setVariant('default');
@@ -42,23 +48,26 @@
 
   function downloads() {
     const entries = Object.values(state.library || {}).filter(item => activeDownloads.has(item.status));
-    let text = '';
+    let text = '', percent = '';
+    const share = value => Math.floor(Math.max(0, Math.min(1, value)) * 100) + '%';
     if (entries.length) {
       const names = new Map((state.catalog?.games || []).map(game => [game.id, game.name]));
       const item = entries[0];
       if (entries.length > 1) text = `${entries.length} games downloading`;
       else if (item.status === 'verifying') text = `Verifying ${names.get(item.id) || 'game files'}`;
       else {
-        const percent = item.totalBytes > 0 ? Math.min(100, Math.max(0, Math.floor(item.bytes / item.totalBytes * 100))) : null;
-        text = `${item.status === 'updating' ? 'Updating' : 'Downloading'} ${names.get(item.id) || 'game'}${percent === null ? '' : ` · ${percent}%`}`;
+        text = `${item.status === 'updating' ? 'Updating' : 'Downloading'} ${names.get(item.id) || 'game'}`;
+        if (item.totalBytes > 0) percent = share(item.bytes / item.totalBytes);
       }
     } else if (state.launcherUpdate?.status === 'downloading') {
       const progress = state.launcherUpdate.progress;
-      text = 'Updating Repo Company' + (Number.isFinite(progress) ? ' · ' + Math.round(Math.max(0, Math.min(1, progress)) * 100) + '%' : '');
+      text = 'Updating Repo Company';
+      if (Number.isFinite(progress)) percent = share(progress);
     } else if (state.launcherUpdate?.status === 'verifying') text = 'Verifying launcher update';
     else if (state.launcherUpdate?.status === 'ready') text = 'Launcher update ready';
     if ($('#download-status').hidden !== !text) $('#download-status').hidden = !text;
     if ($('#download-label').textContent !== text) $('#download-label').textContent = text;
+    if ($('#download-percent').textContent !== percent) $('#download-percent').textContent = percent;
   }
 
   function renderConnection() {
@@ -106,7 +115,13 @@
     state = next || {};
     if (state.account?.status === 'online') { $('#sign-in-password').value = ''; authError = ''; }
     if (!state.portalError) connectionError = '';
-    downloads(); renderConnection(); renderGame();
+    downloads(); renderConnection(); renderGame(); renderWindow();
+  }
+  function renderWindow() {
+    const button = $('#maximize'), label = state.maximized ? 'Restore' : 'Maximize';
+    if (button.getAttribute('aria-label') === label) return;
+    button.setAttribute('aria-label', label);
+    button.querySelector('path').setAttribute('d', state.maximized ? 'M5 7.5h7.5V15H5ZM7.5 7.5V5H15v7.5h-2.5' : 'M5 5h10v10H5Z');
   }
   function renderGame() {
     const game = state.activeGame;
@@ -115,6 +130,7 @@
     if (!game) return;
     $('#game-title').textContent = toolbarError || game.name + (game.loading ? ' · Opening…' : '');
     $('#game-title').title = toolbarError || game.name;
+    $('#game-title').classList.toggle('is-notice', !!toolbarError);
     $('#back-to-game').hidden = !state.messageOverlay;
     $('#exit-game').disabled = leaving || game.closing;
     $('#exit-game').textContent = game.closing ? 'Saving…' : leaving ? 'Leaving…' : 'Exit game';
@@ -126,7 +142,14 @@
     $('#game-fullscreen').setAttribute('aria-label', state.fullscreen ? 'Leave fullscreen' : 'Enter fullscreen');
     $('#game-fullscreen').setAttribute('aria-pressed', String(!!state.fullscreen));
   }
-  function notice(error) { const message = error?.message || 'Please try again.'; if (state.activeGame) { toolbarError = message; renderGame(); } else { $('#shell-notice').textContent = message; $('#shell-notice').hidden = false; } }
+  function notice(error) {
+    const message = readable(error, 'Please try again.');
+    clearTimeout(noticeTimer);
+    if (state.activeGame) { toolbarError = message; renderGame(); }
+    else { $('#shell-notice span').textContent = $('#shell-notice').title = message; $('#shell-notice').hidden = false; }
+    noticeTimer = setTimeout(() => { toolbarError = ''; $('#shell-notice').hidden = true; renderGame(); }, 8000);
+  }
+  window.addEventListener('repo-launcher-notice', event => notice(event.detail));
   $('#exit-game').addEventListener('click', async () => {
     if (!bridge || leaving) return;
     leaving = true; toolbarError = ''; $('#shell-notice').hidden = true; renderGame();
@@ -174,7 +197,7 @@
     if (!bridge || authenticating) return;
     authenticating = true; authError = ''; renderConnection();
     try { receive(await bridge.signIn($('#sign-in-username').value.trim(), $('#sign-in-password').value)); }
-    catch (error) { authError = String(error?.message || 'Unable to sign in. Please try again.').replace(/^Error invoking remote method '[^']+': Error: /, ''); }
+    catch (error) { authError = readable(error, 'Unable to sign in. Please try again.'); }
     finally { authenticating = false; clearPassword(); renderConnection(); }
   });
   function clearPassword() {

@@ -1,1 +1,19 @@
-*{box-sizing:border-box}html,body{margin:0;background:transparent;color:#e9e9df;font:13px "Segoe UI",sans-serif}body{padding:4px 8px}#preview{display:flex;align-items:center;width:320px;height:76px;border:1px solid #adceff38;border-radius:10px;background:#192231;box-shadow:0 4px 10px #0004;animation:arrive .3s cubic-bezier(.2,.8,.2,1) both}button{color:inherit;border:0;background:none;cursor:pointer}#open{display:flex;gap:12px;align-items:center;text-align:left;flex:1;min-width:0;padding:14px}svg{width:21px;height:21px;fill:none;stroke:#d6e7ff;stroke-width:1.5;flex:none}#open>span{min-width:0}b{font-size:12px;font-weight:600;display:block;margin-bottom:4px}#text{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#b4c1d3;font-size:12px}#dismiss{align-self:flex-start;margin:5px 5px 0 0;font-size:20px;color:#a2afc2}button:focus-visible{outline:1px solid #d6d4b7;outline-offset:-3px}#preview.leaving{animation:leave .22s ease-in both}@keyframes arrive{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:translateY(0)}}@keyframes leave{to{opacity:0;transform:translateY(-4px)}}@media(prefers-reduced-motion:reduce){#preview,#preview.leaving{animation:none}}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent;color:#eceade;font:13px "Segoe UI Variable Text","Segoe UI",sans-serif}
+body{padding:4px 8px}
+#preview{display:flex;align-items:center;width:320px;height:76px;border:1px solid #d1d7bd2e;border-radius:10px;background:#19221c;box-shadow:0 4px 10px #0005;animation:arrive .3s cubic-bezier(.2,.8,.2,1) both}
+button{border:0;background:none;color:inherit;cursor:pointer}
+svg{flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+#open{display:flex;align-items:center;gap:13px;flex:1;min-width:0;height:100%;padding:0 4px 0 15px;border-radius:9px;text-align:left}
+#open svg{width:21px;height:21px;color:#b9d798;stroke-width:1.5}
+#open>span{min-width:0}
+b{display:block;margin-bottom:3px;overflow:hidden;font-size:13px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
+#text{display:block;overflow:hidden;color:#a6b0a5;font-size:12px;white-space:nowrap;text-overflow:ellipsis}
+#dismiss{display:grid;place-items:center;align-self:flex-start;width:26px;height:26px;margin:6px 6px 0 0;padding:0;border-radius:6px;color:#8b978c;transition:background .12s,color .12s}
+#dismiss:hover{background:#ffffff12;color:#eceade}
+#dismiss svg{width:14px;height:14px;stroke-width:2}
+button:focus-visible{outline:2px solid #e9e8d2;outline-offset:-3px}
+#preview.leaving{animation:leave .22s ease-in both}
+@keyframes arrive{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes leave{to{opacity:0;transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){#preview,#preview.leaving{animation:none}}

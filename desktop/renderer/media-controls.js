@@ -1,14 +1,15 @@
 (() => {
  'use strict';const bridge=window.repoLauncher;if(!bridge)return;
  const dock=document.createElement('nav');dock.className='companion-toolbar';dock.setAttribute('aria-label','Launcher navigation and media controls');dock.hidden=true;document.querySelector('.window-controls').before(dock);
- const icons={pause:'<path d="M7 5v14M17 5v14"/>',play:'<path d="m8 5 11 7-11 7V5Z"/>',sound:'<path d="m11 4-6 5H2v6h3l6 5V4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',headphones:'<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 12h4v9H5a2 2 0 0 1-2-2v-7Zm18 0h-4v9h2a2 2 0 0 0 2-2v-7Z"/>',leave:'<path d="M3 15c4-6 14-6 18 0l-2 4-5-2v-3h-4v3l-5 2-2-4Z"/>'};
+ const icons={pause:'<path d="M7 5v14M17 5v14"/>',play:'<path d="m8 5 11 7-11 7V5Z"/>',sound:'<path d="m11 4-6 5H2v6h3l6 5V4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',headphones:'<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 12h4v9H5a2 2 0 0 1-2-2v-7Zm18 0h-4v9h2a2 2 0 0 0 2-2v-7Z"/>',leave:'<path d="M12 8c-4 0-7.4 1.5-9.6 4-.6.7-.6 1.7 0 2.4l1.7 2c.5.6 1.4.7 2 .3l2.3-1.5c.5-.3.8-.9.8-1.5v-1.9a11 11 0 0 1 5.6 0v1.9c0 .6.3 1.2.8 1.5l2.3 1.5c.6.4 1.5.3 2-.3l1.7-2c.6-.7.6-1.7 0-2.4C19.4 9.5 16 8 12 8Z"/>'};
  function icon(b,name){
   if(b.dataset.icon===name)return;
   b.dataset.icon=name;
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
  }
  function label(b,text){if(b.title!==text){b.title=text;b.setAttribute('aria-label',text);}}
- function report(error){const n=document.querySelector('#shell-notice');n.hidden=false;n.textContent=String(error?.message||'Audio controls are temporarily unavailable.');}
+ function report(error){dispatchEvent(new CustomEvent('repo-launcher-notice',{detail:error?.message?error:Error('Audio controls are temporarily unavailable.')}));}
+ function level(){volume.style.setProperty('--level',volume.value+'%');}
  function button(text,action,glyph){const b=document.createElement('button');b.className='toolbar-button icon-button';b.type='button';label(b,text);if(glyph)icon(b,glyph);b.onclick=()=>Promise.resolve(action()).catch(report);dock.append(b);return b;}
  icons.home='<path d="M3 10.25 12 3l9 7.25V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>';
  icons.profile='<circle cx="12" cy="7" r="4"/><path d="M3 22v-3a9 9 0 0 1 18 0v3H3Z"/>';
@@ -18,7 +19,7 @@
  const rp=button('Open Reparty',()=>bridge.openReparty());rp.innerHTML='<img src="assets/reparty-tv.svg" alt="">';
  icons.next='<path d="m5 5 11 7-11 7V5ZM19 5v14"/>';icons.exit='<path d="M9 4H4v16h5M9 12h12m-5-5 5 5-5 5"/>';
  const play=button('Pause Reparty for me',()=>bridge.mediaControl('reparty-pause'),'pause'),next=button('Skip track for everyone',()=>bridge.mediaControl('reparty-next'),'next'),mute=button('Mute Reparty',()=>bridge.mediaControl('reparty-mute'),'sound');
- const volume=document.createElement('input');volume.type='range';volume.min=0;volume.max=100;volume.value=70;volume.setAttribute('aria-label','Reparty volume');volume.title='Reparty volume';volume.oninput=()=>bridge.mediaControl('reparty-volume',Number(volume.value)).catch(report);dock.append(volume);
+ const volume=document.createElement('input');volume.type='range';volume.min=0;volume.max=100;volume.value=70;volume.setAttribute('aria-label','Reparty volume');volume.title='Reparty volume';volume.oninput=()=>{level();bridge.mediaControl('reparty-volume',Number(volume.value)).catch(report);};dock.append(volume);
  const leaveRoom=button('Leave Reparty room',()=>bridge.mediaControl('reparty-leave'),'exit');
  const divider=document.createElement('span');divider.className='toolbar-divider';dock.append(divider);
  const wibs=button('Open Wibs',()=>bridge.openMessages());wibs.innerHTML='<img src="assets/wibs-icon.svg" alt="">';const unread=document.createElement('span');unread.className='companion-unread';unread.setAttribute('aria-hidden','true');unread.hidden=true;wibs.append(unread);
@@ -53,6 +54,7 @@
   volume.disabled=!p.canVolume;
   volume.title=p.canVolume?'Reparty volume':'Use the volume in the Suno player';
   if(document.activeElement!==volume)volume.value=p.volume??70;
+  level();
   wibs.classList.toggle('is-active',!!v.active);
   mic.hidden=deafen.hidden=leave.hidden=!v.active;
   mic.disabled=!v.canMute;

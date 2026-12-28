@@ -17,6 +17,8 @@ const root = path.resolve(__dirname, '..');
     cdp.on('Page.screencastFrame', frame => void cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => {}));
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 20, maxWidth: 640, maxHeight: 360 });
     await shell.locator('#sign-in-form').waitFor({ state: 'visible' });
+    const controlsGap = () => shell.locator('.window-controls').evaluate(e => Math.round(innerWidth - e.getBoundingClientRect().right));
+    assert.equal(await controlsGap(), 0, 'window buttons sit at the right while signed out');
     await shell.locator('#sign-in-username').fill('LauncherTest'); await shell.locator('#sign-in-password').fill('fixture-password'); await shell.locator('#sign-in-submit').click();
     await shell.waitForFunction(async () => (await repoLauncher.getState()).account.status === 'online');
     await app.evaluate(({ app, BrowserWindow, webContents }) => {
@@ -44,6 +46,7 @@ const root = path.resolve(__dirname, '..');
     await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setSize(1480, 940); globalThis.enableRequiredFixture = true; });
     await shell.evaluate(() => repoLauncher.checkLauncherUpdates());
     await shell.locator('#update-panel').waitFor({ state: 'visible' });
+    assert.equal(await controlsGap(), 0, 'window buttons sit at the right during an update');
     assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children[0].getVisible()), false);
     await shell.keyboard.press('Escape');
     assert.match(await shell.evaluate(async () => { try { await repoLauncher.navigate('home'); return 'bypassed'; } catch (e) { return e.message; } }), /updating/);
@@ -61,7 +64,9 @@ const root = path.resolve(__dirname, '..');
       }
       await fs.writeFile(path.join(output, 'frames.json'), JSON.stringify(frames));
     }
-    await shell.emulateMedia({ reducedMotion: 'reduce' }); await shell.waitForTimeout(100);
+    await shell.emulateMedia({ reducedMotion: 'reduce' });
+    // Stops within a frame or two, but a busy machine can deliver the change late. It must then stay stopped.
+    await shell.waitForFunction(() => !document.querySelector('.website-fallback .rc-playing'), null, { polling: 20, timeout: 2000 }); await shell.waitForTimeout(300);
     assert.equal(await shell.locator('.website-fallback .rc-playing').count(), 0);
     await shell.emulateMedia({ reducedMotion: 'no-preference' });
     await app.evaluate(() => { globalThis.fixtureUpdate = { status: 'error' }; }); await shell.evaluate(() => repoLauncher.checkLauncherUpdates());
