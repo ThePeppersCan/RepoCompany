@@ -2,11 +2,15 @@
   'use strict';
   const dashboard = document.getElementById('dashboard');
   const mute = dashboard?.querySelector('.repo-header-controls > button[data-audio]');
-  if (!mute || document.getElementById('studio-snow-toggle')) return;
+  if (!mute || window.repoWinter) return;
 
   const preference = 'repo-dashboard-snow';
-  let enabled = true;
-  try { enabled = localStorage.getItem(preference) !== 'false'; } catch {}
+  const extra = 'repo-dashboard-snow-offseason';
+  let winterOn = true, extraYear = null, seasonal, enabled;
+  try {
+    winterOn = localStorage.getItem(preference) !== 'false';
+    extraYear = localStorage.getItem(extra);
+  } catch {}
 
   // Paint one seamless repeat per depth. Only the two layer transforms animate.
   function layer(width, height, count, near) {
@@ -66,59 +70,100 @@
     <path d="${branch}" transform="rotate(120 12 12)"/><path class="snow-off" d="M3 3l18 18"/>
   </svg>`;
 
-  function update() {
-    const {repoPortalVisible, repoAuth} = document.documentElement.dataset;
-    const visible = enabled && !document.hidden && repoPortalVisible !== 'false' &&
-      (!repoAuth || repoAuth === 'ready') && dashboard.matches('.home-mode:not(.opening):not([inert]):not([data-launching])') &&
+  // Blur makes the desktop launcher report the portal as hidden even while
+  // it's on screen. Keep the same tiles and anchor their CSS animations to
+  // the document clock, including after a suspended tab or a closed dialog.
+  function syncMotion() {
+    if (!snow.isConnected || snow.hidden) return;
+    for (const animation of snow.getAnimations({subtree:true})) {
+      if (animation.animationName === 'studio-snow-fall' && animation.startTime !== 0) {
+        animation.startTime = 0;
+      }
+    }
+  }
+  function updateView() {
+    const {repoAuth} = document.documentElement.dataset;
+    const visible = enabled && (!repoAuth || repoAuth === 'ready') &&
+      dashboard.matches('.home-mode:not(.opening):not([inert]):not([hidden]):not([data-launching])') &&
       !document.fullscreenElement && !document.querySelector('dialog[open]');
     if (visible && !snow.childElementCount) {
       const far = layer(1360, 496, 95, false);
       const near = layer(1496, 648, 46, true);
       if (far && near) snow.append(far, near);
     }
-    snow.hidden = !visible;
-    toggle.setAttribute('aria-pressed', String(enabled));
-    toggle.title = enabled ? 'Hide snow' : 'Show snow';
+    if (snow.hidden === visible) snow.hidden = !visible;
+    if (visible) syncMotion();
   }
-  toggle.addEventListener('click', () => {
-    enabled = !enabled;
-    try { localStorage.setItem(preference, String(enabled)); } catch {}
-    update();
-  });
-  addEventListener('storage', event => {
-    if (event.key === preference || event.key === null) {
-      enabled = event.newValue !== 'false';
-      if (toggle.isConnected) update();
+
+  const observer = new MutationObserver(updateView);
+  const inSeason = now => now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() === 1);
+  function syncState(now) {
+    const winter = inSeason(now);
+    const on = winter ? winterOn : extraYear === String(now.getFullYear());
+    if (winter === seasonal && enabled === on) return;
+    seasonal = winter;
+    enabled = on;
+    if (seasonal) {
+      if (!toggle.isConnected) mute.before(toggle);
+      toggle.setAttribute('aria-pressed', String(enabled));
+      toggle.title = enabled ? 'Hide snow' : 'Show snow';
+    } else toggle.remove();
+    if (!enabled && !seasonal) snow.remove();
+    else if (!snow.isConnected) dashboard.querySelector('#atmosphere').after(snow);
+    if (enabled) {
+      observer.observe(document.documentElement, {attributeFilter: ['data-repo-auth']});
+      observer.observe(document.body, {subtree: true, attributeFilter: ['open']});
+      observer.observe(dashboard, {attributeFilter: ['class', 'inert', 'hidden', 'data-launching']});
+    } else observer.disconnect();
+    updateView();
+    dispatchEvent(new CustomEvent('repo-winter-change', {detail:{enabled, seasonal}}));
+  }
+  function setEnabled(value) {
+    if (typeof value !== 'boolean') return;
+    const now = new Date();
+    if (inSeason(now)) {
+      winterOn = value;
+      try { localStorage.setItem(preference, String(value)); } catch {}
+    } else {
+      // Explicit off-season snow lasts until December. The next January 2
+      // starts with snow off, independently of the usual winter preference.
+      extraYear = value ? String(now.getFullYear()) : null;
+      try {
+        if (value) localStorage.setItem(extra, extraYear);
+        else localStorage.removeItem(extra);
+      } catch {}
     }
+    syncState(now);
+  }
+  window.repoWinter = Object.freeze({
+    get enabled() { return enabled; },
+    get seasonal() { return seasonal; },
+    setEnabled
+  });
+  toggle.addEventListener('click', () => setEnabled(!enabled));
+  addEventListener('storage', event => {
+    if (event.key !== preference && event.key !== extra && event.key !== null) return;
+    if (event.key !== extra) winterOn = event.newValue !== 'false';
+    if (event.key !== preference) extraYear = event.newValue;
+    syncState(new Date());
   });
 
   // A launcher can stay open across both local season boundaries.
-  const observer = new MutationObserver(update);
   let midnight;
   function checkSeason() {
     const now = new Date();
-    const winter = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() === 1);
-    if (winter && !toggle.isConnected) {
-      mute.before(toggle);
-      dashboard.querySelector('#atmosphere').after(snow);
-      observer.observe(document.documentElement, {attributeFilter: ['data-repo-portal-visible', 'data-repo-auth']});
-      observer.observe(document.body, {subtree: true, attributeFilter: ['open']});
-      observer.observe(dashboard, {attributeFilter: ['class', 'inert', 'data-launching']});
-      document.addEventListener('fullscreenchange', update);
-    } else if (!winter && toggle.isConnected) {
-      observer.disconnect();
-      document.removeEventListener('fullscreenchange', update);
-      toggle.remove();
-      snow.remove();
-      snow.replaceChildren();
-    }
-    if (winter) update();
+    syncState(now);
+    syncMotion();
     clearTimeout(midnight);
     const tomorrow = new Date(now);
     tomorrow.setHours(24, 0, 0, 0);
     midnight = setTimeout(checkSeason, tomorrow - now);
   }
   document.addEventListener('visibilitychange', checkSeason);
+  document.addEventListener('fullscreenchange', updateView);
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', syncMotion);
+  addEventListener('repo-launcher-portal-visibility', syncMotion);
+  addEventListener('focus', checkSeason);
   addEventListener('pageshow', checkSeason);
   checkSeason();
 })();

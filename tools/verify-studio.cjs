@@ -39,6 +39,7 @@ async function run(){
     const digest=hash(Buffer.from(await r.arrayBuffer()));
     assert.equal(r.status,200);
     if(key.includes('-shelf-craftydd-'))assert.match(r.headers.get('content-type')||'',/^image\/webp\b/);
+    if(key.endsWith('-shelf-winter-ambience.mp3'))assert.match(r.headers.get('content-type')||'',/^audio\/mpeg\b/);
     if(key==='/reparty/index.html?embedded=1')assert.equal(r.url,'https://repocompany.uk/reparty/?embedded=1');
     assert(allowed.includes(digest),'unexpected file '+digest);
     if(cache)assert(r.headers.get('cache-control')?.includes(cache),'cache policy');

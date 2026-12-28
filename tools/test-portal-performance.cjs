@@ -30,7 +30,7 @@ async function run(){
       if(name==='/'||name.startsWith('/rc041-')){
         const res=await worker.fetch(new Request(origin+name+u.search),{
           HOME:{fetch:async()=>new Response(inputs[0].before,{headers:{'content-type':'text/html'}})},
-          SHELF:{fetch:async request=>new Response(fs.readFileSync(pathFor(path.join(path.dirname(file),'shelf'),new URL(request.url).pathname)),{headers:{'content-type':'image/webp'}})}
+          SHELF:{fetch:async request=>new Response(fs.readFileSync(pathFor(path.join(path.dirname(file),'shelf'),new URL(request.url).pathname)),{headers:{'content-type':name.endsWith('.mp3')?'audio/mpeg':'image/webp'}})}
         });
         const data=Buffer.from(await res.arrayBuffer());
         files.set(name,data.length);
@@ -59,6 +59,50 @@ async function run(){
     await page.goto(fixture.base+'/');
     if(signedIn)await page.waitForSelector('.case-select');else await page.waitForSelector('#reparty-guest');
     return {context,page,files,missing,rpc};
+  }
+  async function winterTheme(){
+    const {context,page:p}=await open(optimized);
+    try{
+      await p.clock.setFixedTime(new Date(2026,11,28,12));
+      await p.addInitScript(()=>{
+        window.menuSounds=[];
+        window.Audio=new Proxy(Audio,{construct(target,args){
+          const track=Reflect.construct(target,args);
+          menuSounds.push(track);
+          return track;
+        }});
+      });
+      await p.reload();
+      await p.waitForSelector('#studio-snow-toggle[aria-pressed=true]');
+      const playing=suffix=>p.waitForFunction(suffix=>{
+        const music=menuSounds.filter(el=>el.dataset.sound==='music');
+        return music.length===1&&music[0].loop&&!music[0].paused&&
+          music[0].currentSrc.endsWith(suffix)&&music[0].currentTime>0&&music[0].volume>0;
+      },suffix);
+      const track='-shelf-winter-ambience.mp3';
+      assert.equal(await p.evaluate(()=>menuSounds.every(el=>el.paused)),true);
+      await p.keyboard.press('Shift');
+      await playing(track);
+      await p.locator('#studio-snow-toggle').click();
+      await playing('/audio/ambient-music.mp3');
+      // A quick reversal must cancel the pending fade and leave one track playing.
+      await p.evaluate(()=>{repoWinter.setEnabled(true);repoWinter.setEnabled(false)});
+      await p.waitForTimeout(250);
+      await playing('/audio/ambient-music.mp3');
+      await p.locator('#studio-snow-toggle').click();
+      await playing(track);
+      await p.clock.setFixedTime(new Date(2027,0,2,12));
+      await p.evaluate(()=>dispatchEvent(new Event('focus')));
+      await playing('/audio/ambient-music.mp3');
+      assert.equal(await p.locator('#studio-snow-toggle').count(),0);
+      await p.evaluate(()=>accountMenu.open({tab:'settings'}));
+      await p.locator('#repo-christmas-theme[aria-checked=false]').click();
+      await playing(track);
+      await p.goto(fixture.base+'/');
+      await p.waitForFunction(()=>window.repoWinter?.enabled);
+      assert.equal(await p.locator('#studio-snow-toggle').count(),0);
+      console.log('PASS seasonal sound, quick toggles, January reset and Settings opt-in');
+    }finally{await context.close();}
   }
   async function measure(file,label,i){
     const {context,page:p,files,missing,rpc}=await open(file);
@@ -118,7 +162,11 @@ async function run(){
       await p.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='false';dispatchEvent(new CustomEvent('repo-launcher-portal-visibility',{detail:{visible:false}}));});
       await p.waitForTimeout(600);
       entry.covered=await sample(1400);
-      if(label==='after'){assert.equal(entry.covered.clears,0);assert.equal(entry.covered.running.length,0);}
+      if(label==='after'){
+        assert.equal(entry.covered.clears,0);
+        // Plain launcher blur sends the same event. Only the home snow may continue.
+        assert.deepEqual(entry.covered.running,entry.idle.running);
+      }
       await p.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='true';dispatchEvent(new CustomEvent('repo-launcher-portal-visibility',{detail:{visible:true}}));});
       await p.getByRole('button',{name:'Select Morogue',exact:true}).focus();
       await p.locator('#open-selected').click();
@@ -266,6 +314,7 @@ async function run(){
       return;
     }
     if(process.env.PORTAL_REPARTY)await combined(process.env.PORTAL_REPARTY);
+    await winterTheme();
     for(let i=0;i<Number(runs);i++){
       const cases=[[base,'before'],[optimized,'after']];
       for(const [file,label] of i%2?cases.reverse():cases)await measure(file,label,i);

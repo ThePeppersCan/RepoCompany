@@ -9,6 +9,7 @@
     wibsworthComplete: '/audio/wibsworth-answer-complete.mp3',
     spin: 'audio/disc-spin-balanced.wav'
   };
+  const winterMusic = 'audio/atlasaudio-winter-ambience-625744.mp3';
   // The very quiet spin recording has a derived PCM copy with 15.88x gain and a safe .85 peak.
   const levels = {music: .085, hover: .38, open: .30, screenshot: .26, spin: .06, wibsworthComplete: .4};
   const mix={music:1,effects:1,disc:1};
@@ -76,6 +77,32 @@
       fade(tracks.spin, levels.spin * mix.disc, 350);
     } else fade(tracks.spin, 0, 500, true);
   }
+  // Keep one looping element, so the normal volume, mute, game launch and
+  // Reparty pause rules also apply to the seasonal recording.
+  let musicChange;
+  function selectMusic(source) {
+    clearTimeout(musicChange);
+    const music = tracks.music;
+    if (music.getAttribute('src') === source) {
+      sync();
+      return;
+    }
+    function swap() {
+      fade(music, 0, 0, true);
+      music.src = source;
+      sync();
+    }
+    if (music.paused || !music.volume || !available()) return swap();
+    fade(music, 0, 120);
+    musicChange = setTimeout(swap, 125);
+  }
+  function syncTheme() {
+    selectMusic(window.repoWinter?.enabled ? winterMusic : files.music);
+  }
+  addEventListener('repo-winter-change', syncTheme);
+  tracks.music.addEventListener('error', () => {
+    if (tracks.music.error && tracks.music.getAttribute('src') === winterMusic) selectMusic(files.music);
+  });
   function unlock(event) {
     if (!event.isTrusted || unlocked || event.target.closest?.('[data-audio]')) return;
     // Browsers require a click/key before sound. Hover alone deliberately stays silent.
@@ -148,5 +175,5 @@
   });
   addEventListener('pagehide', () => Object.values(tracks).forEach(audio => fade(audio, 0, 0, true)));
   addEventListener('pageshow', event => { if (event.persisted) window.dashboardAudio.reset(); });
-  sync();
+  syncTheme();
 })();
