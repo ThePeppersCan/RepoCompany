@@ -48,6 +48,7 @@ const root = path.resolve(__dirname, '..');
     await shell.keyboard.press('Escape');
     assert.match(await shell.evaluate(async () => { try { await repoLauncher.navigate('home'); return 'bypassed'; } catch (e) { return e.message; } }), /updating/);
     assert.equal(await shell.locator('#update-progress').getAttribute('value'), '0.63');
+    await shell.waitForFunction(() => { const v = document.querySelector('.website-fallback .rc-playing video'); return v && v.currentTime > .2; }, null, { polling: 100, timeout: 8000 });
     await shell.screenshot({ path: path.join(output, 'updating.png') });
     // Capture one complete motion loop for a contact sheet and reviewable GIF.
     if (process.env.REPO_CAPTURE_MOTION === '1') {
@@ -61,7 +62,7 @@ const root = path.resolve(__dirname, '..');
       await fs.writeFile(path.join(output, 'frames.json'), JSON.stringify(frames));
     }
     await shell.emulateMedia({ reducedMotion: 'reduce' }); await shell.waitForTimeout(100);
-    assert.equal(await shell.locator('.motion-rest').getAttribute('opacity'), '1'); assert.equal(await shell.locator('.motion-core').getAttribute('opacity'), '0');
+    assert.equal(await shell.locator('.website-fallback .rc-playing').count(), 0);
     await shell.emulateMedia({ reducedMotion: 'no-preference' });
     await app.evaluate(() => { globalThis.fixtureUpdate = { status: 'error' }; }); await shell.evaluate(() => repoLauncher.checkLauncherUpdates());
     await shell.locator('#update-retry').waitFor({ state: 'visible' }); assert.equal(await shell.locator('#sign-in-form').isVisible(), false);

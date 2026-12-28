@@ -7,39 +7,60 @@
   const visible = () => !document.hidden && document.documentElement.dataset.repoPortalVisible !== 'false';
   const duration = 2400;
   function create(host, speed = 1) {
+    // The clip is only a frame source. Browsers shrink <video> with a fast
+    // filter that leaves small marks jagged, so each frame is resampled here.
     const video = document.createElement('video');
-    video.className = 'rc-glass-clip';
-    video.setAttribute('aria-hidden','true');
+    const canvas = document.createElement('canvas');
+    const paint = canvas.getContext('2d', {willReadFrequently: true});
+    video.className = 'rc-glass-source';
+    canvas.className = 'rc-glass-clip';
+    for (const node of [video, canvas]) node.setAttribute('aria-hidden','true');
     video.disablePictureInPicture = video.muted = video.defaultMuted = video.loop = video.playsInline = true;
     video.preload = 'none';
     video.setAttribute('disableRemotePlayback','');
     const events = new AbortController();
     const opts = {signal: events.signal};
-    let active = false, running = false, intro, remaining = 0, timer, since, rewind;
+    let active = false, running = false, opaque = false, intro, remaining = 0, timer, since;
     function finish() {
       if (!intro || intro.done) return;
       intro.done = true;
       const done = intro.donePlaying;
       done();
     }
+    const nextFrame = () => video.requestVideoFrameCallback ? video.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
+    function draw() {
+      if (!running) return;
+      nextFrame();
+      if (video.readyState < 2) return;
+      // Match the pixels on screen, including any scaling of the page around it.
+      const box = host.getBoundingClientRect();
+      const size = Math.min(704, Math.round(Math.max(box.width, box.height) * devicePixelRatio));
+      if (!size) return;
+      if (canvas.width !== size) canvas.width = canvas.height = size;
+      else paint.clearRect(0, 0, size, size);
+      paint.imageSmoothingQuality = 'high';
+      paint.drawImage(video, 0, 0, size, size);
+      if (host.classList.contains('rc-playing')) return;
+      // A decoder without alpha would show a black tile. Keep the still instead.
+      if (paint.getImageData(0, 0, 1, 1).data[3] > 8) { opaque = true; rest(); return; }
+      host.classList.add('rc-playing');
+    }
     function start() {
-      clearTimeout(rewind);
+      if (opaque) return;
       if (!video.src) {
         video.src = 'assets/rc-glass.webm';
-        host.append(video);
+        host.append(video, canvas);
       }
+      running = true;
       video.playbackRate = speed;
+      nextFrame();
       video.play().catch(() => {}); // Static artwork stays visible if unsupported.
     }
-    function pause() {
+    function rest() {
+      running = false;
       video.pause();
-      if (!active || reduced.matches) {
-        host.classList.remove('rc-playing');
-        clearTimeout(rewind);
-        rewind = setTimeout(() => {
-          if (!running && video.readyState) video.currentTime = 0;
-        }, reduced.matches ? 0 : 170);
-      }
+      host.classList.remove('rc-playing');
+      if (video.readyState) video.currentTime = 0;
     }
     function sync() {
       if (timer) {
@@ -49,18 +70,21 @@
       }
       const enabled = active && visible();
       const play = enabled && !reduced.matches;
-      if (running !== play) {
-        running = play;
-        if (play) start(); else pause();
-      } else if (!play && (!active || reduced.matches) && host.classList.contains('rc-playing')) pause();
+      if (play) {
+        video.loop = true;
+        if (!running) start();
+      } else if (active && !reduced.matches) {
+        running = false;
+        video.pause();
+      } else if (running && visible() && !reduced.matches && host.checkVisibility?.()) {
+        video.loop = false; // Finish the turn. Its last frame is the still mark.
+      } else if (video.src) rest();
       if (enabled && intro && !intro.done) {
         since = performance.now();
         timer = setTimeout(finish, reduced.matches ? 0 : Math.max(0, remaining));
       }
     }
-    video.addEventListener('playing', () => {
-      if (running) host.classList.add('rc-playing');
-    },opts);
+    video.addEventListener('ended',rest,opts);
     video.addEventListener('error', () => host.classList.remove('rc-playing'),opts);
     reduced.addEventListener('change',sync,opts);
     document.addEventListener('visibilitychange',sync,opts);
@@ -77,14 +101,14 @@
         sync();
       },
       destroy() {
-        active=false;
+        active=running=false;
         events.abort();
-        clearTimeout(rewind);
         clearTimeout(timer);
         video.pause();
         video.removeAttribute('src');
         video.load();
         video.remove();
+        canvas.remove();
         host.classList.remove('rc-playing');
       }
     });

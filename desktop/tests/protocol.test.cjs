@@ -140,3 +140,18 @@ test('hosted KURE loads directly, preserves API writes and reports a failed game
   failEntry = true;
   assert.equal((await handler(new Request(origin))).type, 'error');
 });
+
+test('every bundled shell asset is served with a real type, including the logo animation', async () => {
+  const renderer = path.resolve(__dirname, '../renderer');
+  const files = (await fs.readdir(path.join(renderer, 'assets'), { recursive: true, withFileTypes: true })).filter(entry => entry.isFile());
+  assert(files.length > 5);
+  for (const file of files) {
+    const name = path.relative(path.join(renderer, 'assets'), path.join(file.parentPath, file.name)).replaceAll(path.sep, '/');
+    const response = await serveFile(new Request('repo-launcher://app/assets/' + name), renderer, '/assets/' + name);
+    assert.equal(response.status, 200, name + ' must load in the launcher window');
+    await response.body?.cancel();
+  }
+  const clip = await serveFile(new Request('repo-launcher://app/assets/rc-glass.webm', { headers: { Range: 'bytes=0-3' } }), renderer, '/assets/rc-glass.webm');
+  assert.equal(clip.status, 206); assert.equal(clip.headers.get('Content-Type'), 'video/webm');
+  assert.deepEqual([...new Uint8Array(await clip.arrayBuffer())], [0x1a, 0x45, 0xdf, 0xa3]);
+});

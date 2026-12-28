@@ -77,7 +77,9 @@
     window.repoBrandMotion?.setIntro(introId, state.activeGame?.introLoops || 2, () => {
       bridge.completeGameIntro(introId).then(receive).catch(() => { connectionError = 'Your game could not open. Return to your library and try again.'; renderConnection(); });
     });
-    window.repoBrandMotion?.setActive(state.entryVisible !== false && ['loading', 'signing-in'].includes(phase));
+    // The client keeps retrying a lost connection by itself, so show it working.
+    const retrying = phase === 'error' && (account.status === 'offline' || !!state.portalError);
+    window.repoBrandMotion?.setActive(state.entryVisible !== false && (retrying || ['loading', 'signing-in'].includes(phase)));
     document.body.dataset.locked = String(account.status !== 'online' || busy);
     $('.connection-card').setAttribute('aria-busy', String(['loading', 'signing-in'].includes(phase)));
     $('#connection-title').textContent = busy ? 'Signing in' : gameLoading ? 'Opening ' + state.activeGame.name : reconnecting ? 'Reconnecting' : error ? 'Let’s reconnect' : showForm ? 'Welcome home.' : 'Opening Repo Company';
