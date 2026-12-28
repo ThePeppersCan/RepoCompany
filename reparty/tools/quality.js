@@ -17,7 +17,7 @@ const videoQuality = (() => {
   tip.setAttribute('aria-label', 'Video quality');
   tip.innerHTML = '<output aria-live="polite"></output>' +
     '<span><strong>⚙ Settings → Quality</strong><span class="quality-detail"> in the video</span>' +
-    '<small>Your choice carries over on this device<span class="quality-detail">. Quality can adapt to the video and connection.</span></small></span>' +
+    '<small>Your choice carries over on this device.</small></span>' +
     '<button type="button" aria-label="Close quality help">Done</button>';
   $('studioCaptions').after(button);
   $('television').append(tip);
@@ -33,15 +33,22 @@ const videoQuality = (() => {
     button.setAttribute('aria-label', button.title);
     output.textContent = label || 'Quality';
   }
-  function show(open, focus = true) {
+  function show(open, interactive = true) {
+    if (open === !tip.hidden) return;
     if (open && (button.hidden || viewing.active())) return;
     tip.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
-    if (focus) (open ? done : button).focus({preventScroll:true});
+    // controls is an initialization option. Only an explicit mode change
+    // remounts the local embed. Source changes already run applyPlayback.
+    if (interactive) {
+      run(() => applyPlayback());
+      (open ? done : button).focus({preventScroll:true});
+    }
   }
   function source(id) {
     if (id === videoId) return;
     videoId = id;
+    retryVideo.hidden = true;
     show(false, false);
     button.hidden = !id;
     root.classList.toggle('studio-youtube', !!id);
@@ -60,7 +67,7 @@ const videoQuality = (() => {
     }
   }, true);
   new MutationObserver(() => {
-    if (!tip.hidden && viewing.active()) show(false, false);
+    if (!tip.hidden && viewing.active()) show(false);
   }).observe(root, {attributes:true, attributeFilter:['class']});
-  return {source, report};
+  return {source, report, native: () => !tip.hidden};
 })();

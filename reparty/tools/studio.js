@@ -193,15 +193,7 @@
   const marker=JSON.stringify([pb?.video_id,current?.id,current?.video_id,current?.title,current?.added_by,pos,tracks.length,next?.id,next?.title,next?.video_id,next?.duration]);
   if(signature===marker)return;
   signature=marker;
-  const incoming=pb?.video_id||'';
-  // Use only the thumbnail already used for this queue entry. This layer is
-  // behind the room, independent of the cross-origin player and its controls.
-  if(incoming!==media){
-   const surface=tv.closest('.app');
-   if(/^[\w-]{11}$/.test(incoming))surface.style.setProperty('--room-poster','url("'+posterURL(incoming)+'")');
-   else surface.style.removeProperty('--room-poster');
-  }
-  media=incoming;
+  media=pb?.video_id||'';
   const externalPlayer=media.startsWith('vdo:')||media.startsWith('suno:');
   root.classList.toggle('studio-provider',externalPlayer);
   feature.hidden=!current||externalPlayer;
@@ -235,6 +227,7 @@
   const delay=deadline-performance.now();
   if(delay>10){timer=setTimeout(sleep,delay);return}
   if(!play.disabled&&play.dataset.playing==='true'&&$('enablePlayback').hidden&&$('emptyScreen').hidden&&
+    !root.dataset.studioPanel&&$('studioQualityOptions')?.hidden!==false&&$('studioRetry')?.hidden!==false&&
     !document.querySelector('dialog[open]')&&!controls.matches(':hover')&&!bar.matches(':hover')&&
     !document.activeElement?.matches('button:focus-visible,input:focus-visible')) root.classList.add('studio-idle');
  }
@@ -244,6 +237,10 @@
   if(!timer&&play.dataset.playing==='true')timer=setTimeout(sleep,2800);
  }
  on(document,'pointermove',wake);on(document,'pointerdown',wake);on(document,'keydown',wake);on(document,'focusin',wake);
+ // Pointer motion inside a cross-origin video never reaches this document.
+ // Restart the idle timer on entry, including when leaving a hovered button.
+ on($('screen'),'pointerenter',wake);
+ on(controls,'pointerleave',wake);on(bar,'pointerleave',wake);
  attr(play,['data-playing','disabled'],wake);
  attr($('enablePlayback'),['hidden'],wake);
  attr($('emptyScreen'),['hidden'],wake);

@@ -5,70 +5,65 @@
   content:"";position:absolute;bottom:5px;width:18px;height:2px;border-radius:1px;background:currentColor
 }
 
-/* Keep the native stream menu inside the running player. Dock the shared
-   transport below the video so the provider settings remain clickable. */
+/* One unframed picture. YouTube draws the picture, Reparty owns the
+   transport unless the viewer explicitly opens the provider settings. */
 html.studio.studio-youtube {
-  --studio-dock:clamp(68px,7.4dvh,80px);--studio-head:clamp(60px,6.4dvh,72px);
-  --studio-pad:clamp(12px,3.6vw,78px);--studio-size:clamp(38px,4.6dvh,48px);
-  --glass-top:linear-gradient(180deg,#05080b99,transparent);
-  --glass-base:linear-gradient(0deg,#03060aac,transparent);
+  --studio-dock:54px;--studio-head:54px;--studio-pad:clamp(12px,2.6vw,56px);
+  --studio-size:36px;--reveal:180ms cubic-bezier(.24,.64,.3,1);
 }
-/* Diffuse one small still behind the entire room. Rendering the blur at
-   quarter scale keeps it off the video surface and out of the frame loop. */
-.studio.studio-youtube:not(.video-fullscreen) .app {
-  isolation:isolate;overflow:clip;background:radial-gradient(ellipse at 15% 0%,#384848,transparent 72%),
-    radial-gradient(ellipse at 90% 95%,#49423b,transparent 70%),#101820;
-}
-.studio.studio-youtube:not(.video-fullscreen) .app:before {
-  content:"";position:absolute;inset:-6% auto auto -6%;z-index:-1;pointer-events:none;
-  width:28%;height:28%;transform-origin:0 0;transform:scale(4);
-  background:var(--room-poster,none) center / cover no-repeat;
-  filter:blur(9px) saturate(1.5) brightness(.88);opacity:.84;
-}
-.studio.studio-youtube:not(.video-fullscreen) .app:after {
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:var(--glass-top) top / 100% calc(2 * var(--studio-head)) no-repeat,
-    var(--glass-base) bottom / 100% calc(2 * var(--studio-dock)) no-repeat,
-    linear-gradient(90deg,#080b1033,transparent 28% 72%,#080b1033),
-    linear-gradient(0deg,transparent 0%,#03060988 43%,#03060933 68%,transparent 100%);
-}
+.studio.studio-youtube :is(.app,#television,#television #screen){background:#000}
 .studio.studio-youtube #television:before,
 .studio.studio-youtube #television :is(#screenShield,#studioFeature) {display:none!important}
 .studio.studio-youtube:not(.video-fullscreen) .app .ws-room-bar {
   top:0;height:var(--studio-head);opacity:1;pointer-events:auto;visibility:visible;
-  background:transparent;text-shadow:0 1px 6px #000a;
+  background:transparent;text-shadow:0 1px 5px #000;
 }
-.studio.studio-youtube #roomBrand{font-size:clamp(21px,1.6vw,28px)}
-.studio.studio-youtube:not(.video-fullscreen) .watch-column{top:var(--studio-head)}
-.studio.studio-youtube:not(.video-fullscreen) #television{background:transparent}
-.studio.studio-youtube #television #screen {padding:0;border:0;min-height:0;border-radius:0}
-.studio.studio-youtube:not(.video-fullscreen) #television #screen {
-  width:100%;max-width:max(200px,calc((100dvh - var(--studio-head) - var(--studio-dock)) * 16 / 9));
-  align-self:center;box-shadow:0 0 46px 4px #0006;
+.studio.studio-youtube #roomBrand{font-size:clamp(21px,1.4vw,26px)}
+.studio.studio-youtube:not(.video-fullscreen) .watch-column{top:var(--studio-head);transition:top var(--reveal),right var(--studio-slide)}
+.studio.studio-youtube #television #screen {
+  position:absolute;inset:0 0 var(--studio-dock);width:100%;height:auto;max-width:none;
+  padding:0;border:0;min-height:0;border-radius:0;box-shadow:none;
+  transition:bottom var(--reveal);
 }
 .studio.studio-youtube #television #youtubePlayer {pointer-events:auto}
-.studio.studio-youtube:not(.video-fullscreen) #television .playback-controls {
-  position:relative;inset:auto;margin:0;padding:14px var(--studio-pad) 0;
-  gap:clamp(4px,1.45cqw,26px);flex:0 0 var(--studio-dock);
-  opacity:1;pointer-events:auto;transform:none;
-  border:0;background:transparent;text-shadow:0 1px 6px #000a;
+.studio.studio-youtube #television .playback-controls {
+  position:absolute;inset:auto 0 0;margin:0;padding:0 var(--studio-pad);height:var(--studio-dock);
+  gap:clamp(4px,1.45cqw,26px);opacity:1;pointer-events:auto;transform:none;
+  border:0;background:transparent;
 }
-/* The iframe owns pointer movement over the picture. Keep both bars
-   discoverable when idle, with the same hit areas and no change in layout. */
+.studio.studio-youtube #television .timeline{
+  position:static;flex:1;min-width:32px;display:flex;align-items:center;height:32px
+}
+.studio.studio-youtube #television .timeline input{min-width:0;width:100%;height:32px;--bar:3px;--dot:11px}
+.studio #television #studioRetry[hidden],
+.studio #television .timeline:has(#studioRetry:not([hidden])) #seek{display:none}
+.studio #television #studioRetry:not([hidden]){
+  width:auto;margin:auto;padding:0 10px;height:32px;color:var(--accent);font-size:13px;background:#f3d49b16
+}
+@container(max-width:460px){
+  .studio #television:has(#studioRetry:not([hidden])) :is(#studioQuality,#studioCaptions){display:none}
+}
+.studio.studio-youtube #television #videoTime{margin-right:0;font-size:13px;letter-spacing:.01em}
+.studio.studio-youtube #television .playback-controls svg{width:22px;height:22px}
+.studio.studio-youtube #television :is(#studioRewind,#studioForward) svg{width:24px;height:24px}
+
+/* While watching, give the space back to the picture. Leave a narrow
+   mouse target at the window edges so the parent can always wake up,
+   even though the video frame receives its own pointer events. */
 @media(hover:hover) and (pointer:fine){
-  .studio.studio-youtube.studio-idle:not(.video-fullscreen):not(:has(#studioQualityOptions:not([hidden])))
-    .app :is(.ws-room-bar,#television .playback-controls):not(:hover,:focus-within){opacity:.48}
+  html.studio.studio-youtube.studio-idle:not(.video-fullscreen) .watch-column{top:6px}
+  html.studio.studio-youtube.studio-idle:not(.video-fullscreen) .app .ws-room-bar,
+  html.studio.studio-youtube.studio-idle:not(.video-fullscreen) #television .playback-controls,
+  html.studio.studio-youtube.video-fullscreen #television.controls-asleep .playback-controls{
+    opacity:0;pointer-events:none;
+  }
+  html.studio.studio-youtube.studio-idle:not(.video-fullscreen) #television #screen,
+  html.studio.studio-youtube.video-fullscreen #television.controls-asleep #screen{bottom:6px}
 }
+.studio.studio-youtube.video-fullscreen #studioQuality{display:none}
 @media(min-width:546px){
   html.studio.studio-youtube.theatre{--studio-head:42px}
 }
-.studio.studio-youtube #television .timeline {
-  position:absolute;inset:0 var(--studio-pad) auto;display:flex;align-items:center;height:18px
-}
-.studio.studio-youtube #television .timeline input{min-width:0;width:100%;height:18px;--bar:3px;--dot:11px}
-.studio.studio-youtube #television #videoTime{margin-right:auto;font-size:13px;letter-spacing:.01em}
-.studio.studio-youtube #television .playback-controls svg{width:23px;height:23px}
-.studio.studio-youtube #television :is(#studioRewind,#studioForward) svg{width:26px;height:26px}
 .studio.studio-youtube #television #studioQuality{
   min-width:50px;width:auto;height:26px;padding:0 6px;
   font:600 12px/1 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;
@@ -87,41 +82,24 @@ html.studio.studio-youtube {
 .studio #studioQualityOptions button{color:var(--ink);border:1px solid #ffffff35;background:#ffffff0a;border-radius:8px;padding:7px 12px}
 .studio #studioQualityOptions button:hover{background:#ffffff18}
 .studio #television:has(#studioQualityOptions:not([hidden])) .playback-controls{visibility:hidden}
-.studio.studio-youtube.video-fullscreen:not(.studio-expanded) #television .playback-controls{display:none!important}
-.studio.studio-youtube.video-fullscreen #screen{height:100%;width:100%}
-/* A browser that refuses native fullscreen also has no exit affordance.
-   Keep the existing button reachable in the expanded in-page fallback. */
-.studio.studio-youtube.video-fullscreen.studio-expanded #television #screen{height:calc(100% - 44px)}
-.studio.studio-youtube.video-fullscreen.studio-expanded #television .playback-controls {
-  inset:auto 0 0;min-height:44px;padding:0 14px;background:#101517;justify-content:flex-end;
-  opacity:1;pointer-events:auto;transform:none;
-}
-.studio.studio-youtube.studio-expanded #television .playback-controls > :not(#fullscreen){display:none!important}
-.studio.studio-youtube.studio-expanded #television #fullscreen {pointer-events:auto;opacity:1}
 @container(max-width:740px){
-  .studio.studio-youtube:not(.video-fullscreen) #television .playback-controls{gap:5px}
-  .studio.studio-youtube #television #videoTime{font-size:11px}
+  .studio.studio-youtube #television .playback-controls{gap:5px}
+  .studio.studio-youtube #television #videoTime{display:none}
 }
 @container(max-width:545px){
-  .studio.studio-youtube:not(.video-fullscreen) #television .playback-controls{gap:3px}
+  .studio.studio-youtube #television .playback-controls{gap:3px}
   .studio.studio-youtube #television #studioQualityOptions{font-size:12px}
   .studio.studio-youtube #studioQualityOptions .quality-detail{display:none}
   .studio.studio-youtube #television #studioQualityOptions button{padding:6px 9px}
 }
-@container(max-width:390px){
-  .studio.studio-youtube #television #videoTime{display:none}
-  .studio.studio-youtube #television #studioCaptions{margin-left:auto}
+@container(max-width:360px){
+  .studio.studio-youtube #television .playback-controls{gap:2px}
+  .studio.studio-youtube #television .timeline{min-width:22px}
 }
 @media(max-height:510px){
-  html.studio.studio-youtube{--studio-head:48px;--studio-dock:56px;--studio-size:32px}
-  .studio.studio-youtube:not(.video-fullscreen) #television .playback-controls{padding-top:10px}
-  .studio.studio-youtube #television .timeline,.studio.studio-youtube #television .timeline input{height:14px}
-  .studio.studio-youtube #television .playback-controls button:not(#togglePlay,#studioQuality){height:34px}
+  html.studio.studio-youtube{--studio-head:48px;--studio-dock:48px;--studio-size:32px}
 }
-@media(max-height:303px){
+@media(max-height:295px){
   html.studio.studio-youtube{--studio-head:0px}
   .studio.studio-youtube .ws-room-bar{display:none}
-}
-@container (max-width:390px) {
-  .studio #television #videoTime{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:10px}
 }

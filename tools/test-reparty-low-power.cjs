@@ -197,12 +197,15 @@ async function run(browser,optimized) {
       const full=frame.locator('#fullscreen');
       assert.equal(await frame.locator('#qualityBar,#studioHeading small').count(),0);
       assert.equal(await frame.locator('#studioCaptions').getAttribute('aria-pressed'),'false');
-      assert.equal(await frame.evaluate(()=>testRoom.playerVars.controls),1);
+      assert.equal(await frame.evaluate(()=>testRoom.playerVars.controls),0);
       assert(await frame.locator('#screenShield').isHidden());
       assert.equal(await frame.locator('#studioQuality').textContent(),'720p');
       await frame.locator('#studioQuality').click();
-      assert.equal(await frame.locator('#studioQualityOptions output').textContent(),'720p');
+      await frame.waitForFunction(()=>testRoom.playerVars.controls===1);
+      assert(await frame.locator('#studioQualityOptions').isVisible());
+      assert(await frame.locator('#togglePlay').isHidden());
       await page.keyboard.press('Escape');
+      await frame.waitForFunction(()=>testRoom.playerVars.controls===0);
       assert(await frame.locator('#studioQualityOptions').isHidden());
       await full.click();
       await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#repo-reparty iframe'));
@@ -210,7 +213,8 @@ async function run(browser,optimized) {
       assert(await frame.locator('.ws-room-bar').isHidden());
       assert(await frame.evaluate(()=>{
         const r=document.getElementById('screen').getBoundingClientRect();
-        return r.x===0 && r.y===0 && r.width===innerWidth && r.height===innerHeight;
+        const controls=document.querySelector('#television .playback-controls').getBoundingClientRect();
+        return r.x===0 && r.y===0 && r.width===innerWidth && r.bottom===controls.top && controls.bottom===innerHeight;
       }));
       await page.keyboard.press('Escape');
       await frame.waitForSelector('html:not(.video-fullscreen)');

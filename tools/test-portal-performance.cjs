@@ -192,7 +192,7 @@ async function run(){
       if(studio) {
         assert.equal(await player.locator('.repo-avatar-frame,.has-avatar-frame').count(),0);
         assert.equal(await player.locator('#studioCaptions').getAttribute('aria-pressed'),'false');
-        assert.equal(await player.evaluate(()=>testRoom.playerVars.controls),1);
+        assert.equal(await player.evaluate(()=>testRoom.playerVars.controls),0);
         assert(await player.locator('#screenShield').isHidden());
         assert.equal(await player.locator('#studioQuality').textContent(),'720p');
       }
