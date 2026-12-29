@@ -1,0 +1,24 @@
+#dashboard.studio .account #repo-new-year {
+  display:inline-flex; align-items:center; justify-content:center; gap:9px; flex:none;
+  /* Keep adjacent controls still as the day count shrinks or the greeting appears. */
+  width:12em;
+  white-space:nowrap; color:#fff8e8e6; text-shadow:0 1px 6px #0009;
+  font:500 15px/1.2 "Segoe UI Variable","Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums; letter-spacing:.03em; user-select:none;
+}
+#dashboard.studio .account #repo-new-year svg {
+  width:18px; height:18px; stroke:none; color:#f5d59b;
+  filter:drop-shadow(0 0 5px #ffbf6060);
+}
+#repo-new-year b { font-size:14px; font-weight:600; color:#f5d59b; letter-spacing:.08em }
+#repo-new-year:not(.celebrate) b { padding-right:10px; border-right:1px solid #ffeac13d }
+#repo-new-year.celebrate b { font-size:inherit; letter-spacing:.04em; color:#ffe4b6 }
+#repo-new-year.celebrate span { display:none }
+#dashboard.studio:not(.home-mode) .account #repo-new-year { display:none }
+@media (orientation:portrait) {
+  #repo-wibsworth-launch { anchor-name:--wibsworth }
+  #dashboard.studio .account #repo-new-year {
+    position:absolute; position-anchor:--wibsworth; bottom:100%; left:35%; left:anchor(center);
+    transform:translateX(-50%); font-size:16px; gap:6px;
+  }
+}

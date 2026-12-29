@@ -40,7 +40,7 @@ const fs=require('fs'),assert=require('assert/strict'),{DatabaseSync}=require('n
  assert.equal((await play('alice','stop',1,false,'broomflight','cccccccc-cccc-4ccc-8ccc-cccccccccccc')).status,200);
  assert.equal(sql.prepare('SELECT played_ms FROM dashboard_game_activity WHERE username=? AND game=?').get('alice','broomflight').played_ms,30000);
  assert.equal(presence().game,'broomflight');assert.equal(presence().running,0);
- for(const [game,session] of [['comp-run','dddddddd-dddd-4ddd-8ddd-dddddddddddd'],['kure','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee']]){
+ for(const [game,session] of [['comp-run','dddddddd-dddd-4ddd-8ddd-dddddddddddd'],['craftydd','ffffffff-ffff-4fff-8fff-ffffffffffff'],['kure','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee']]){
   now+=60000;
   assert.equal((await play('alice','start',0,true,game,session)).status,200);now+=30000;
   assert.equal((await play('alice','stop',1,false,game,session)).status,200);

@@ -30,13 +30,14 @@ async function run(){
       if(name==='/'||name.startsWith('/rc041-')){
         const res=await worker.fetch(new Request(origin+name+u.search),{
           HOME:{fetch:async()=>new Response(inputs[0].before,{headers:{'content-type':'text/html'}})},
-          SHELF:{fetch:async request=>new Response(fs.readFileSync(pathFor(path.join(path.dirname(file),'shelf'),new URL(request.url).pathname)),{headers:{'content-type':'image/webp'}})}
+          SHELF:{fetch:async request=>new Response(fs.readFileSync(pathFor(path.join(path.dirname(file),'shelf'),new URL(request.url).pathname)),{headers:{'content-type':name.endsWith('.mp3')?'audio/mpeg':'image/webp'}})}
         });
         const data=Buffer.from(await res.arrayBuffer());
         files.set(name,data.length);
         return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:data});
       }
-      const source=pathFor(cache,name)||pathFor(root,name);
+      // The reviewed Studio fixture keeps shell artwork beside the URL cache.
+      const source=pathFor(cache,name)||pathFor(path.resolve(cache,'../shelf-inputs'),name)||pathFor(root,name);
       if(source){files.set(name,fs.statSync(source).size);return route.fulfill({path:source});}
       missing.add(name);return route.fulfill({status:404,body:''});
     });
@@ -58,6 +59,68 @@ async function run(){
     await page.goto(fixture.base+'/');
     if(signedIn)await page.waitForSelector('.case-select');else await page.waitForSelector('#reparty-guest');
     return {context,page,files,missing,rpc};
+  }
+  async function winterTheme(){
+    const {context,page:p}=await open(optimized);
+    try{
+      await p.clock.setFixedTime(new Date(2026,11,28,12));
+      await p.addInitScript(()=>{
+        window.menuSounds=[];
+        window.Audio=new Proxy(Audio,{construct(target,args){
+          const track=Reflect.construct(target,args);
+          menuSounds.push(track);
+          return track;
+        }});
+      });
+      await p.reload();
+      await p.waitForSelector('#studio-snow-toggle[aria-pressed=true]');
+      const playing=suffix=>p.waitForFunction(suffix=>{
+        const music=menuSounds.filter(el=>el.dataset.sound==='music');
+        return music.length===1&&music[0].loop&&!music[0].paused&&
+          music[0].currentSrc.endsWith(suffix)&&music[0].currentTime>0&&music[0].volume>0;
+      },suffix);
+      const track='-shelf-winter-ambience.mp3';
+      assert.equal(await p.evaluate(()=>menuSounds.every(el=>el.paused)),true);
+      await p.keyboard.press('Shift');
+      await playing(track);
+      await p.locator('#studio-snow-toggle').click();
+      await playing('/audio/ambient-music.mp3');
+      // A quick reversal must cancel the pending fade and leave one track playing.
+      await p.evaluate(()=>{repoWinter.setEnabled(true);repoWinter.setEnabled(false)});
+      await p.waitForTimeout(250);
+      await playing('/audio/ambient-music.mp3');
+      await p.locator('#studio-snow-toggle').click();
+      await playing(track);
+      const newYearTrack='-shelf-newyear.mp3';
+      await p.clock.setFixedTime(new Date(2027,0,1,0,0,0));
+      await p.evaluate(()=>dispatchEvent(new Event('focus')));
+      await playing(newYearTrack);
+      assert.equal(await p.locator('#repo-new-year b').textContent(),'Happy New Year');
+      assert.equal(await p.locator('#studio-snow:not([hidden])').count(),0);
+      await p.locator('#studio-fireworks canvas:visible').first().waitFor();
+      await p.getByRole('button',{name:'New Year fireworks'}).click();
+      await playing('/audio/ambient-music.mp3');
+      assert.equal(await p.locator('#studio-fireworks').count(),0);
+      await p.getByRole('button',{name:'New Year fireworks'}).click();
+      await playing(newYearTrack);
+      await p.clock.setFixedTime(new Date(2027,0,2,12));
+      await p.evaluate(()=>dispatchEvent(new Event('focus')));
+      await playing('/audio/ambient-music.mp3');
+      assert.equal(await p.locator('#studio-snow-toggle').count(),0);
+      assert.equal(await p.locator('#studio-fireworks, #repo-new-year').count(),0);
+      await p.evaluate(()=>accountMenu.open({tab:'settings'}));
+      await p.locator('#repo-christmas-theme[aria-checked=false]').click();
+      await playing(track);
+      await p.locator('#repo-newyear-theme[aria-checked=false]').click();
+      await playing(newYearTrack);
+      assert.equal(await p.locator('#repo-christmas-theme').getAttribute('aria-checked'),'false');
+      await p.goto(fixture.base+'/');
+      await p.waitForFunction(()=>window.repoWinter?.theme==='newyear');
+      await p.locator('#repo-new-year').waitFor();
+      assert.equal(await p.locator('#repo-new-year b').textContent(),'Happy New Year');
+      assert.equal(await p.locator('#studio-snow-toggle').count(),0);
+      console.log('PASS seasonal music, fireworks, quick toggles, January reset and Settings opt-in');
+    }finally{await context.close();}
   }
   async function measure(file,label,i){
     const {context,page:p,files,missing,rpc}=await open(file);
@@ -84,7 +147,17 @@ async function run(){
         frameRequests:rpc.filter(p=>p.endsWith('frame-rewards')).length};
       entry.idle=await sample(Number(seconds)*1000);
       console.log(JSON.stringify({...entry,phase:'idle'}));
-      if(label==='after'){assert.equal(entry.idle.clears,0);assert.equal(entry.idle.running.length,0);assert.ok(!files.has('/original-case-assets/open-case-stage-v3.png'));}
+      if(label==='after'){
+        assert.equal(entry.idle.clears,0);
+        const snow=await p.locator('#studio-snow:not([hidden])>div').count();
+        assert.ok(snow===0 || snow===2);
+        assert.deepEqual(entry.idle.running,Array(snow).fill('studio-snow-fall'));
+        assert.ok(!files.has('/original-case-assets/open-case-stage-v3.png'));
+      }
+      if(label==='after' && await p.locator('#dashboard.studio').count()) {
+        assert.equal(entry.frameRequests,0);
+        assert.equal(await p.evaluate(()=>typeof window.repoFrames),'undefined');
+      }
       if(label==='after')assert.ok(entry.imageBytes<7000000);
       if(i>0){results.push(entry);return;}
       await p.evaluate(()=>window.repoReparty.open());
@@ -107,7 +180,11 @@ async function run(){
       await p.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='false';dispatchEvent(new CustomEvent('repo-launcher-portal-visibility',{detail:{visible:false}}));});
       await p.waitForTimeout(600);
       entry.covered=await sample(1400);
-      if(label==='after'){assert.equal(entry.covered.clears,0);assert.equal(entry.covered.running.length,0);}
+      if(label==='after'){
+        assert.equal(entry.covered.clears,0);
+        // Plain launcher blur sends the same event. Only the home snow may continue.
+        assert.deepEqual(entry.covered.running,entry.idle.running);
+      }
       await p.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='true';dispatchEvent(new CustomEvent('repo-launcher-portal-visibility',{detail:{visible:true}}));});
       await p.getByRole('button',{name:'Select Morogue',exact:true}).focus();
       await p.locator('#open-selected').click();
@@ -180,7 +257,17 @@ async function run(){
       await page.evaluate(()=>repoReparty.open());
       const f=await page.locator('#repo-reparty iframe').elementHandle();
       const player=await f.contentFrame();
-      await player.waitForFunction(()=>window.repoRepartyPlayer?.getState().listening&&document.querySelectorAll('.person .repo-avatar-frame img').length===4);
+      await player.waitForFunction(()=>window.repoRepartyPlayer?.getState().listening);
+      const studio=file===optimized && await player.locator('html.studio').count()>0;
+      await player.waitForFunction(selector=>document.querySelectorAll(selector).length===4,
+        studio?'#participants .watch-ring:not([hidden])':'.person .repo-avatar-frame img');
+      if(studio) {
+        assert.equal(await player.locator('.repo-avatar-frame,.has-avatar-frame').count(),0);
+        assert.equal(await player.locator('#studioCaptions').getAttribute('aria-pressed'),'false');
+        assert.equal(await player.evaluate(()=>testRoom.playerVars.controls),0);
+        assert(await player.locator('#screenShield').isHidden());
+        assert.equal(await player.locator('#studioQuality').textContent(),'720p');
+      }
       await page.waitForFunction(()=>repoReparty.getState().active);
       await page.waitForSelector('.repo-reparty-opening',{state:'detached'});
       if(processReport){
@@ -196,11 +283,22 @@ async function run(){
       await player.waitForFunction(()=>document.documentElement.dataset.repoPortalVisible==='true');
       await page.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='false';});
       await player.waitForFunction(()=>document.documentElement.dataset.repoPortalVisible==='false');
+      if(studio) {
+        await player.waitForFunction(()=>document.getAnimations().every(a=>
+          a.playState!=='running' || a.effect.getTiming().iterations!==Infinity));
+      }
       await page.evaluate(()=>repoReparty.command('mute'));
       await page.waitForFunction(()=>repoReparty.getState().muted);
       await page.evaluate(()=>{document.documentElement.dataset.repoPortalVisible='true';repoReparty.command('leave');});
       await page.waitForFunction(()=>!repoReparty.getState().active);
       await page.evaluate(()=>repoReparty.close());
+      if(studio) {
+        assert.equal(await page.locator('.repo-avatar-frame,.has-avatar-frame').count(),0);
+        assert.equal(await page.evaluate(()=>typeof window.repoFrames),'undefined');
+        console.log('PASS integrated player, four watch rings, viewer controls, close, resume, launcher visibility, mute and leave');
+        return;
+      }
+      // Older collection builds still display frames and expose their preview.
       await page.evaluate(()=>{
         const box=document.createElement('div');
         box.id='frame-preview-test';
@@ -234,6 +332,7 @@ async function run(){
       return;
     }
     if(process.env.PORTAL_REPARTY)await combined(process.env.PORTAL_REPARTY);
+    await winterTheme();
     for(let i=0;i<Number(runs);i++){
       const cases=[[base,'before'],[optimized,'after']];
       for(const [file,label] of i%2?cases.reverse():cases)await measure(file,label,i);

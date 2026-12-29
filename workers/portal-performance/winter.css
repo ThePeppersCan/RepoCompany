@@ -1,0 +1,60 @@
+/* Snow sits in the lit space behind the game cases and lettering. */
+#studio-snow {
+  position:absolute;
+  inset:0;
+  z-index:2;
+  contain:strict;
+  overflow:hidden;
+  pointer-events:none;
+  mask-image:linear-gradient(#0009, #000 22%, #000 73%, transparent 99%);
+}
+#studio-snow>div {
+  position:absolute;
+  inset:calc(-1 * var(--fall)) -48px 0;
+  animation:studio-snow-fall 36s linear infinite;
+}
+#studio-snow>div+div { animation-duration:20s; animation-delay:-8s; --wind:-1; }
+@keyframes studio-snow-fall {
+  0% { transform:translate3d(0,0,0) }
+  24% { transform:translate3d(calc(23px * var(--wind,1)),calc(.24 * var(--fall)),0) }
+  58% { transform:translate3d(calc(-15px * var(--wind,1)),calc(.58 * var(--fall)),0) }
+  82% { transform:translate3d(calc(8px * var(--wind,1)),calc(.82 * var(--fall)),0) }
+  100% { transform:translate3d(0,var(--fall),0) }
+}
+@media (prefers-reduced-motion:reduce) {
+  #studio-snow>div { animation:none }
+}
+#dashboard:not(.home-mode) #studio-snow-toggle,
+#studio-snow-toggle[aria-pressed="true"] .snow-off { display:none }
+#studio-snow-toggle svg { width:28px; height:28px; stroke-linejoin:round; stroke-linecap:round }
+#studio-snow-toggle[aria-pressed="true"] { color:#dbf2ff }
+#studio-snow-toggle.newyear[aria-pressed="true"] { color:#f6dcae }
+#studio-fireworks {
+  position:absolute;
+  inset:0 var(--side, 0px);
+  pointer-events:none;
+  contain:strict;
+  overflow:hidden;
+  z-index:2;
+  mask-image:linear-gradient(transparent, #0007 7%, #000 15%, #000 55%, transparent 87%);
+}
+#studio-fireworks canvas {
+  position:absolute;
+  width:420px;
+  height:520px;
+  transform:translate(-50%,-190px);
+}
+@media (orientation:portrait) {
+  #studio-fireworks { mask-image:linear-gradient(transparent, #000 9%, #000 53%, transparent 67%) }
+}
+#studio-snow-toggle[aria-pressed="false"] svg path:not(.snow-off) { opacity:.52 }
+@media (orientation:portrait) {
+  #dashboard.studio.home-mode>.account:has(#studio-snow-toggle) { gap:6px }
+  /* With a live call or playback controls, leave room by using just the brand mark. */
+  #dashboard.studio.home-mode:has(#studio-snow-toggle):has(>.account>:is(.repo-call-chip,.repo-playback-launch):not([hidden]))>.brand {
+    width:54px;
+  }
+  #dashboard.studio.home-mode:has(#studio-snow-toggle):has(>.account>:is(.repo-call-chip,.repo-playback-launch):not([hidden]))>.brand:after {
+    display:none;
+  }
+}
