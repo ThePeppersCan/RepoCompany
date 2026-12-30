@@ -6,6 +6,7 @@ const fs=require('fs'),assert=require('assert/strict'),{DatabaseSync}=require('n
  const {onRequest}=await import('data:text/javascript;base64,'+Buffer.from(prepared).toString('base64'));
  const sql=new DatabaseSync(':memory:');sql.exec(fs.readFileSync('dashboard-social-schema.sql','utf8'));sql.exec(fs.readFileSync('dashboard-playtime-schema.sql','utf8'));sql.exec(fs.readFileSync('dashboard-avatar-schema.sql','utf8')+fs.readFileSync('dashboard-frames-schema.sql','utf8'));sql.exec(fs.readFileSync('dashboard-privacy-schema.sql','utf8'));sql.exec(fs.readFileSync('dashboard-profile-pictures-schema.sql','utf8'));
  sql.exec(fs.readFileSync('dashboard-play-rewards-schema.sql','utf8')+fs.readFileSync('dashboard-comp-run-schema.sql','utf8'));
+ sql.exec(fs.readFileSync('dashboard-game-presence-schema.sql','utf8'));
  const prepare=(query,values=[])=>({bind(...args){return prepare(query,args);},async first(){return sql.prepare(query).get(...values)||null;},async all(){return {results:sql.prepare(query).all(...values)};},async run(){return sql.prepare(query).run(...values);}});
  const env={DASHBOARD_DB:{prepare,async batch(statements){sql.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}}};
  const users={alice:'Alice',bob:'Bob',mallory:'Mallory'};let upstreamCalls=0;
@@ -61,7 +62,8 @@ const fs=require('fs'),assert=require('assert/strict'),{DatabaseSync}=require('n
  await call('alice','friends',{action:'request',username:'bob'});await call('bob','friends',{action:'accept',username:'alice'});
  const session='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  await call('alice','presence',{online:true});
- await call('alice','play',{action:'start',game:'morogue',session,sequence:0,active:true});
+ assert.equal((await call('alice','play',{action:'start',game:'morogue',session,sequence:0,active:true})).status,200);
+ assert.equal(sql.prepare('SELECT running FROM dashboard_game_presence WHERE username=? AND session_id=?').get('alice',session).running,1);
  now+=30000;
  await call('alice','presence',{online:false});
  friend=(await call('bob','state')).body.friends[0];assert.equal(friend.online,1);assert.equal(friend.current_game,'morogue');

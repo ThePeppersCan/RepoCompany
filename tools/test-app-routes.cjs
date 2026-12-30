@@ -38,7 +38,7 @@ const player='<!doctype html><title>Persistent player fixture</title><script>win
   await page.goBack();assert.equal(new URL(page.url()).pathname,'/');assert.equal(await page.locator('#repo-messages').evaluate(e=>e.open),false);
   await page.goForward();await page.waitForFunction(()=>document.getElementById('repo-messages').open);assert.equal(new URL(page.url()).pathname,'/Wibs');
   await page.reload();await page.waitForFunction(()=>document.getElementById('repo-messages')?.open);assert.equal(new URL(page.url()).pathname,'/Wibs');
-  await page.goto(fixture.base+'/Reparty?room=abcdef123456');await page.waitForFunction(()=>repoReparty.getState().open);assert.match(await page.locator('#repo-reparty iframe').getAttribute('src'),/room=abcdef123456/);assert.equal(new URL(page.url()).hash,'');
+  await page.goto(fixture.base+'/Reparty?room=abcdef123456');await page.waitForFunction(()=>window.repoReparty?.getState().open);assert.match(await page.locator('#repo-reparty iframe').getAttribute('src'),/room=abcdef123456/);assert.equal(new URL(page.url()).hash,'');
   // Account and game changes stay in the same document and keep music alive.
   await page.evaluate(()=>{repoReparty.close();accountMenu.open();});assert.equal(page.url(),fixture.base+'/Account');
   await page.locator('#account-tab-friends').click();assert.equal(page.url(),fixture.base+'/Account/Friends');
@@ -79,14 +79,14 @@ const player='<!doctype html><title>Persistent player fixture</title><script>win
   for(const name of ['Wibs','Reparty','Account/Friends','Morogue','Demos']){
    const loggedOut=await context(false),p=await loggedOut.newPage();await p.goto(fixture.base+'/'+name);
    const login=p.locator('#repo-login');await login.locator('#sign-in-form').waitFor({state:'visible'});
-   assert.equal(await p.locator('#repo-messages').evaluate(e=>e.open),false);assert.equal(await p.locator('#repo-reparty iframe').count(),0);
+   assert.equal(await p.locator('#repo-messages').count(),0);assert.equal(await p.locator('#repo-reparty iframe').count(),0);
    await login.locator('#sign-in-username').fill('alice');await login.locator('#sign-in-password').fill('fixture-password');await login.locator('#sign-in-submit').click();
-   if(['Wibs','Reparty'].includes(name))await p.waitForFunction(name=>document.getElementById(name==='Wibs'?'repo-messages':'repo-reparty').open,name);
+   if(['Wibs','Reparty'].includes(name))await p.waitForFunction(name=>document.getElementById(name==='Wibs'?'repo-messages':'repo-reparty')?.open,name);
    else await ready(p,name==='Account/Friends'?'account/friends':name.toLowerCase());
    assert.equal(new URL(p.url()).pathname,'/'+name);assert.equal(await login.evaluate(e=>e.open),false);
    await p.evaluate(()=>repoAccount.signOut());await login.locator('#sign-in-form').waitFor({state:'visible'});await loggedOut.close();
   }
-  const launcher=await context(true,true),nativePage=await launcher.newPage();await nativePage.goto(fixture.base);await nativePage.waitForFunction(()=>repoAccount.state.user);
+  const launcher=await context(true,true),nativePage=await launcher.newPage();await nativePage.goto(fixture.base);await nativePage.waitForFunction(()=>repoAccount.state.user&&window.repoMessaging&&window.repoReparty);
   await nativePage.evaluate(()=>repoMessaging.open());assert.equal(new URL(nativePage.url()).pathname,'/');await nativePage.evaluate(()=>repoReparty.open());assert.equal(new URL(nativePage.url()).pathname,'/');
   await nativePage.evaluate(()=>{repoReparty.close();accountMenu.open({tab:'friends'});});assert.equal(new URL(nativePage.url()).hash,'#account/friends');
   assert.deepEqual(errors,[]);console.log('PASS: clean Account/game/Wibs/Reparty paths, nested Account sections, legacy links, direct links and refresh, deferred login, Back/Forward, collection return, mounted game/player/audio stream, and unchanged native launcher routing.');

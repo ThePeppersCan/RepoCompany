@@ -30,7 +30,7 @@ async function run(){
       if(name==='/'||name.startsWith('/rc041-')){
         const res=await worker.fetch(new Request(origin+name+u.search),{
           HOME:{fetch:async()=>new Response(inputs[0].before,{headers:{'content-type':'text/html'}})},
-          SHELF:{fetch:async request=>new Response(fs.readFileSync(pathFor(path.join(path.dirname(file),'shelf'),new URL(request.url).pathname)),{headers:{'content-type':name.endsWith('.mp3')?'audio/mpeg':'image/webp'}})}
+          SHELF:{fetch:async request=>new Response(fs.readFileSync(pathFor(path.join(path.dirname(file),'shelf'),new URL(request.url).pathname)),{headers:{'content-type':name.endsWith('.mp3')?'audio/mpeg':name.endsWith('.svg')?'image/svg+xml':'image/webp'}})}
         });
         const data=Buffer.from(await res.arrayBuffer());
         files.set(name,data.length);

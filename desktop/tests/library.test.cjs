@@ -10,7 +10,7 @@ const { Library, safeRemove } = require('../lib/library.cjs');
 const ORIGIN = 'https://morogue.repocompany.uk';
 const digest = buffer => crypto.createHash('sha256').update(buffer).digest('hex');
 
-async function fixture(t) {
+async function fixture(t, { conditional = false } = {}) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'repo-library-test-'));
   t.after(async () => { await fs.rm(directory, { recursive: true, force: true }); });
   const content = Buffer.from('<!doctype html><title>Fixture game</title>');
@@ -20,7 +20,12 @@ async function fixture(t) {
   const game = { id: 'morogue', origin: ORIGIN, entry: 'index.html', manifestUrl: ORIGIN + '/releases/manifest.json' };
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
-    if (url === game.manifestUrl) return new Response(JSON.stringify(manifest));
+    if (url === game.manifestUrl) {
+      if (!conditional) return new Response(JSON.stringify(manifest));
+      const etag = 'W/"' + digest(JSON.stringify(manifest)) + '"';
+      if (options.headers?.['If-None-Match'] === etag) return new Response(null, { status: 304 });
+      return Response.json(manifest, { headers: { ETag: etag, 'Cache-Control': 'no-store' } });
+    }
     return body(url, options);
   };
   const root = path.join(directory, 'library');
@@ -28,6 +33,60 @@ async function fixture(t) {
   await library.init();
   return { directory, root, library, game, fetchImpl, content, calls, setManifest: value => { manifest = value; }, setBody: fn => { body = fn; }, manifest: () => structuredClone(manifest) };
 }
+
+test('only installed games trigger update checks and weak ETags survive a restart', async t => {
+  const f = await fixture(t, { conditional: true });
+  const other = { ...f.game, id: 'manager', manifestUrl: ORIGIN + '/manager/manifest.json' };
+  const catalog = { games: [f.game, other] };
+  const library = new Library({ root: f.root, catalog, fetchImpl: f.fetchImpl });
+  await library.checkUpdates();
+  assert.equal(f.calls.length, 0);
+  await library.install('morogue');
+  const restarted = new Library({ root: f.root, catalog, fetchImpl: f.fetchImpl });
+  f.calls.length = 0;
+  const summary = await restarted.checkUpdates();
+  assert.deepEqual(f.calls.map(c => c.url), [f.game.manifestUrl]);
+  assert.match(f.calls[0].options.headers['If-None-Match'], /^W\//);
+  assert.equal(summary.morogue.error, null);
+  assert.equal(summary.morogue.availableVersion, '1.0.0');
+  assert.equal(summary.manager.availableVersion, null);
+  f.setManifest({ ...f.manifest(), version: '2.0.0' });
+  assert.equal((await restarted.checkUpdates()).morogue.availableVersion, '2.0.0');
+  assert.equal((await restarted.checkUpdates()).morogue.availableVersion, '2.0.0');
+  assert.notEqual(f.calls[1].options.headers['If-None-Match'], f.calls[2].options.headers['If-None-Match']);
+  await restarted.update('morogue');
+  await restarted.install('morogue');
+  // A 304 is sufficient to advertise a version, never to activate or repair one.
+  assert.equal(f.calls.length, 5);
+  for (const call of f.calls.slice(3)) assert.equal(call.options.headers['If-None-Match'], undefined);
+  await restarted.uninstall('morogue');
+  assert.equal((await restarted.checkUpdates()).morogue.availableVersion, null);
+  assert.equal(f.calls.length, 5);
+});
+
+test('never trusts a 304 for a fresh install or caches an invalid manifest', async t => {
+  const f = await fixture(t, { conditional: true });
+  const fetch = f.library.fetchImpl;
+  f.library.fetchImpl = async () => new Response(null, { status: 304 });
+  await assert.rejects(f.library.install('morogue'), /HTTP 304/);
+  f.library.fetchImpl = fetch;
+  await f.library.install('morogue');
+  f.setManifest({ ...f.manifest(), gameId: 'manager' });
+  const failed = await f.library.checkUpdates();
+  assert.match(failed.morogue.error, /manifest does not match/);
+  assert.match((await f.library.checkUpdates()).morogue.error, /manifest does not match/);
+});
+
+test('a check that finishes after uninstall leaves the game uninstalled', async t => {
+  const f = await fixture(t);
+  await f.library.install('morogue');
+  let finish;
+  f.library.fetchImpl = () => new Promise(resolve => { finish = resolve; });
+  const check = f.library.checkUpdates();
+  await f.library.uninstall('morogue');
+  finish(Response.json({ ...f.manifest(), version: '2.0.0' }));
+  assert.equal((await check).morogue.availableVersion, null);
+});
 
 test('installs verified bytes, survives restart, and uninstall preserves account data outside game files', async t => {
   const f = await fixture(t);
@@ -44,15 +103,19 @@ test('installs verified bytes, survives restart, and uninstall preserves account
   assert.equal(await fs.readFile(path.join(saves, 'preferences.json'), 'utf8'), '{}');
 });
 
-test('parallel downloads are bounded and a failed stream settles every writer before cleanup', async t => {
+test('parallel downloads are bounded and a failed stream settles every writer before cleanup', {timeout:15000}, async t => {
   const f = await fixture(t), manifest = f.manifest();
   manifest.files = Array.from({ length: 9 }, (_, i) => ({ ...manifest.files[0], path: i ? `assets/${i}.js` : 'index.html' }));
   f.setManifest(manifest);
   let active = 0, peak = 0, completed = 0;
+  // Synchronize writers explicitly. File verification can take longer than a
+  // fixed delay on Windows, especially when other tests are using the disk.
+  const initialBatch = Promise.withResolvers();
   f.setBody((_url, { signal }) => ({ ok: true, body: (async function* () {
     active++; peak = Math.max(peak, active);
     try {
-      await new Promise(resolve => setTimeout(resolve, 15));
+      if (active === 4) initialBatch.resolve();
+      await initialBatch.promise;
       if (signal.aborted) throw Object.assign(Error('cancelled'), { name: 'AbortError' });
       yield f.content;
       completed++;
@@ -61,12 +124,16 @@ test('parallel downloads are bounded and a failed stream settles every writer be
   await f.library.install('morogue');
   assert.equal(completed, 9); assert.equal(peak, 4); assert.equal(active, 0);
   const previous = f.library.getInstalled('morogue');
-  manifest.version = '2.0.0'; f.setManifest(manifest);
+  manifest.version = '2.0.0';
+  for (const file of manifest.files) file.sha256 = digest(Buffer.alloc(file.size, 99));
+  f.setManifest(manifest);
   let started = 0, settled = 0;
+  const updateBatch = Promise.withResolvers();
   f.setBody((_url, { signal }) => ({ ok: true, body: (async function* () {
     const index = started++;
+    if (started === 4) updateBatch.resolve();
     try {
-      if (index === 0) { await new Promise(resolve => setTimeout(resolve, 10)); yield Buffer.alloc(f.content.length, 88); }
+      if (index === 0) { await updateBatch.promise; yield Buffer.alloc(f.content.length, 88); }
       else { await new Promise(resolve => { if (signal.aborted) resolve(); else signal.addEventListener('abort', resolve, { once: true }); }); throw Object.assign(Error('cancelled'), { name: 'AbortError' }); }
     } finally { await new Promise(resolve => setTimeout(resolve, 10)); settled++; }
   })() }));
@@ -78,11 +145,40 @@ test('parallel downloads are bounded and a failed stream settles every writer be
 
 test('a checksum failure during an update leaves the previous active version playable', async t => {
   const f = await fixture(t); await f.library.install('morogue'); const previous = f.library.getInstalled('morogue');
-  const next = f.manifest(); next.version = '2.0.0'; f.setManifest(next); f.setBody(() => new Response(Buffer.alloc(f.content.length, 88)));
+  const next = f.manifest(); next.version = '2.0.0'; next.files[0].sha256 = digest(Buffer.alloc(f.content.length, 99));
+  f.setManifest(next); f.setBody(() => new Response(Buffer.alloc(f.content.length, 88)));
   await assert.rejects(f.library.update('morogue'), /checksum/);
   assert.deepEqual(f.library.getInstalled('morogue'), previous);
   const pointer = JSON.parse(await fs.readFile(path.join(f.root, 'games/morogue/active.json'), 'utf8')); assert.equal(pointer.version, '1.0.0');
   assert.equal((await fs.readdir(path.join(f.root, 'games/morogue/versions'))).length, 1);
+});
+
+test('a one-file change fetches one payload and same-version repair replaces only missing or corrupt files', async t => {
+  const f = await fixture(t), next = f.manifest();
+  const bytes = Buffer.alloc(1024, 65), changed = Buffer.alloc(1024, 66);
+  next.files = Array.from({ length: 100 }, (_, i) => ({
+    path: i ? 'assets/' + i + '.txt' : 'index.html', size: bytes.length, sha256: digest(bytes)
+  }));
+  f.setManifest(next); f.setBody(() => new Response(bytes));
+  const previous = await f.library.install('morogue');
+  f.calls.length = 0;
+  next.version = '2.0.0'; next.files[0].sha256 = digest(changed);
+  f.setManifest(next); f.setBody(() => new Response(changed));
+  const updated = await f.library.update('morogue');
+  assert.deepEqual(f.calls.map(c => c.url), [f.game.manifestUrl, ORIGIN + '/releases/index.html']);
+  assert.deepEqual(await fs.readFile(path.join(updated.directory, 'index.html')), changed);
+  assert.deepEqual(await fs.readFile(path.join(previous.directory, 'index.html')), bytes);
+  assert.equal(f.library.snapshot().morogue.bytes, bytes.length * 100);
+  await fs.writeFile(path.join(updated.directory, 'assets/1.txt'), changed);
+  await fs.unlink(path.join(updated.directory, 'assets/2.txt'));
+  assert.deepEqual(await fs.readFile(path.join(previous.directory, 'assets/1.txt')), bytes, 'no hard links to rollback files');
+  f.calls.length = 0;
+  f.setBody(() => new Response(bytes));
+  const repaired = await f.library.install('morogue');
+  assert.deepEqual(f.calls.slice(1).map(c => c.url).sort(), [1,2].map(n => ORIGIN + '/releases/assets/' + n + '.txt'));
+  for (const n of [1,2]) assert.deepEqual(await fs.readFile(path.join(repaired.directory, 'assets/' + n + '.txt')), bytes);
+  assert.deepEqual(await fs.readFile(path.join(repaired.directory, 'index.html')), changed);
+  assert.equal(f.library.snapshot().morogue.bytes, bytes.length * 100);
 });
 
 test('successful updates activate an immutable new directory and keep previous files intact', async t => {
@@ -105,12 +201,33 @@ test('explicit reinstall repairs corrupt files even when the published version i
 });
 
 test('failed same-version repair preserves the original active release without replacing any files', async t => {
-  const f = await fixture(t); await f.library.install('morogue'); const previous = f.library.getInstalled('morogue');
+  const f = await fixture(t), manifest = f.manifest();
+  manifest.files.push({ ...manifest.files[0], path: 'missing.txt' });
+  f.setManifest(manifest);
+  const previous = await f.library.install('morogue');
+  await fs.unlink(path.join(previous.directory, 'missing.txt'));
   const pointerPath = path.join(f.root, 'games/morogue/active.json'); const before = await fs.readFile(pointerPath, 'utf8');
   f.setBody(() => new Response(Buffer.alloc(f.content.length, 88)));
   await assert.rejects(f.library.install('morogue'), /checksum/);
   assert.deepEqual(f.library.getInstalled('morogue'), previous); assert.equal(await fs.readFile(pointerPath, 'utf8'), before);
   assert.equal(await fs.readFile(path.join(previous.directory, 'index.html'), 'utf8'), f.content.toString());
+});
+
+test('a junction inside an old install is never followed when reusing files', async t => {
+  const f = await fixture(t);
+  const previous = await f.library.install('morogue');
+  const outside = path.join(f.directory, 'outside');
+  await fs.mkdir(outside); await fs.writeFile(path.join(outside, 'item.txt'), f.content);
+  const link = path.join(previous.directory, 'assets');
+  try { await fs.symlink(outside, link, process.platform === 'win32' ? 'junction' : 'dir'); }
+  catch (error) { if (error.code === 'EPERM') { t.skip('Creating links is not permitted on this host.'); return; } throw error; }
+  const manifest = f.manifest();
+  manifest.version = '2.0.0'; manifest.files.push({ ...manifest.files[0], path: 'assets/item.txt' });
+  f.setManifest(manifest);
+  await assert.rejects(f.library.update('morogue'), /Linked/);
+  assert.deepEqual(f.library.getInstalled('morogue'), previous);
+  assert.deepEqual(await fs.readFile(path.join(outside, 'item.txt')), f.content);
+  await fs.unlink(link);
 });
 
 test('cancels streaming work, removes staging, and never marks partial data installed', async t => {

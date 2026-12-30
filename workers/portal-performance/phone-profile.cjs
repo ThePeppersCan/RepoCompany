@@ -50,11 +50,11 @@ module.exports = function phoneProfile({documents,assets,asset,once}) {
   after = once(after,'</head>','<link rel="stylesheet" href="'+asset('portal','phone-profile.css',craftyddCSS)+'"></head>');
   script('repo-routes.js?v=526c0ea0617e',part('portal-shell.js','repo-routes.js'));
   script('account-profile.js?v=b464fa08ee0c',part('account-views.js','account-profile.js'));
-  script('repo-messaging.js?v=6a1047f1ea4b',part('community-ui.js','repo-messaging.js'));
+  script('repo-messaging.js?v=6a1047f1ea4b',require('./inbox-build.cjs').messaging(part('community-ui.js','repo-messaging.js')));
   // Phone's own service and community code differ from the portal bundles.
   script('dashboard-service.js?v=28d64e0cdd73',accountService(pinned('phone-service-before.js',
     '28d64e0cdd73d3d1a230b27f250f1dad8aaec68eb826e4b294ec3d6cc3572edd')));
   script('repo-community.js?v=04a457d07e1d',community(pinned('../../repo-community.js',
-    '04a457d07e1dfa8d88ffee0c6ee8f0badd3fa26e6ce4a3f360f1d1a0e73b921a')));
+    'ae23928b4f50c96019be0061e51210292dc0015de65b59967742c46b7aa1bf55')));
   documents.push({before,after});
 };

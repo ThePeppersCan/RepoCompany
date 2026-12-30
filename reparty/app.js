@@ -5,6 +5,7 @@ import { createProfiles } from './profiles.js';
 import { parseVideo, parseSunoLink, isSuno, sunoQueueDuration, playbackPosition, formatTime, validRoom } from './core.mjs';
 
 import { createFullscreen } from './fullscreen.mjs';
+import { createQueueFilter } from './queue-filter.mjs';
 import { celebrate, createWatchClock, levelMeter, paintLevel, watchLevel } from './watch-levels.mjs';
 
 const $ = id => document.getElementById(id);
@@ -29,6 +30,7 @@ let queueSignature = '', membersSignature = '', messageSignature = '', lastMessa
 let lastCorrection = 0, editAction = null;
 let connectionReady = false, generation = 0, authUserId = null, accessToken = null;
 let queueFilter = '', renderedPlaying = null, centreOnPlaying = true;
+const queueView = createQueueFilter($('queue'), text => `Nothing in “${playlist().name}” matches “${text}”.`);
 const UNPLAYABLE = [2, 100, 101, 150];
 const profiles = createProfiles(() => accessToken);
 let latestMembers = [];
@@ -337,7 +339,7 @@ function actionButton(label, key, aria, onClick, disabled = false) {
 }
 function renderPlaylists() {
   const settings = room.settings || null;
-  const signature = JSON.stringify([room.playlists, selectedPlaylist, room.playback.item_id, settings?.next_id, !!settings, queueFilter]);
+  const signature = JSON.stringify([room.playlists, selectedPlaylist, room.playback.item_id, settings?.next_id, !!settings]);
   if (signature === queueSignature) return;
   queueSignature = signature;
   $('playlistSelect').replaceChildren(...room.playlists.map(p => { const o = node('option', p.name); o.value = p.id; return o; }));
@@ -350,7 +352,7 @@ function renderPlaylists() {
   const list = $('queue');
   const scrollTop = list.scrollTop;
   const focusKey = list.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-  const followPlaying = renderedPlaying !== room.playback.item_id && isRowVisible(list.querySelector('.is-playing'));
+  const followPlaying = renderedPlaying !== room.playback.item_id && isRowVisible(list.querySelector('.is-playing:not([hidden])'));
   list.replaceChildren();
   if (!p?.items.length) {
     const empty = node('li', undefined, 'empty-list');
@@ -358,16 +360,8 @@ function renderPlaylists() {
     list.append(empty);
     return;
   }
-  const query = queueFilter.trim().toLowerCase();
-  const rows = p.items.map((item, index) => ({ item, index })).filter(({ item }) => matchesFilter(item, query));
-  if (!rows.length) {
-    const empty = node('li', undefined, 'empty-list');
-    empty.append(node('span', '⌕'), node('strong', 'No matches.'), node('p', `Nothing in “${p.name}” matches “${queueFilter.trim()}”.`));
-    list.append(empty);
-    return;
-  }
   const fragment = document.createDocumentFragment();
-  rows.forEach(({ item, index }) => {
+  p.items.forEach((item, index) => {
     const isPlaying = room.playback.item_id === item.id;
     const isNext = !isPlaying && settings?.next_id === item.id;
     const li = node('li', undefined, `queue-item${isPlaying ? ' is-playing' : ''}${item.unavailable ? ' is-unavailable' : ''}`);
@@ -401,17 +395,17 @@ function renderPlaylists() {
       notify(`Up next: ${item.title}`);
     })));
     if (settings) actions.append(actionButton('⤒', `${item.id}:top`, `Move ${item.title} to the top`, move('top'), index === 0));
-    if (!query) {
-      actions.append(actionButton('↑', `${item.id}:up`, `Move ${item.title} up`, move('up'), index === 0));
-      actions.append(actionButton('↓', `${item.id}:down`, `Move ${item.title} down`, move('down'), index === p.items.length - 1));
-    }
+    actions.append(actionButton('↑', `${item.id}:up`, `Move ${item.title} up`, move('up'), index === 0));
+    actions.append(actionButton('↓', `${item.id}:down`, `Move ${item.title} down`, move('down'), index === p.items.length - 1));
     actions.append(actionButton('×', `${item.id}:remove`, `Remove ${item.title}`, () => run(() => mutate('remove', { playlist_id: p.id, item_id: item.id }))));
     menu.append(actions);li.append(img, copy, menu);
+    queueView.add(li, item);
     fragment.append(li);
   });
   list.append(fragment);
+  queueView.apply(queueFilter);
   list.scrollTop = scrollTop;
-  const playingRow = list.querySelector('.is-playing');
+  const playingRow = list.querySelector('.is-playing:not([hidden])');
   if (centreOnPlaying && playingRow) { scrollQueueTo(playingRow, true); centreOnPlaying = false; }
   else if (followPlaying && playingRow) scrollQueueTo(playingRow, false);
   renderedPlaying = room.playback.item_id;
@@ -423,7 +417,10 @@ function jumpToNowPlaying() {
   if (!current) { notify('Nothing is playing yet.'); return; }
   showTab('playlist');
   if (selectedPlaylist !== current.playlist.id) selectedPlaylist = current.playlist.id;
-  if (!matchesFilter(current.item, queueFilter.trim().toLowerCase())) { queueFilter = ''; $('queueSearch').value = ''; }
+  if (!matchesFilter(current.item, queueFilter.trim().toLowerCase())) {
+    queueFilter = ''; $('queueSearch').value = '';
+    queueView.apply(queueFilter);
+  }
   renderPlaylists();
   const row = $('queue').querySelector('.is-playing');
   if (row) { scrollQueueTo(row, true); row.querySelector('.queue-title')?.focus({ preventScroll: true }); }
@@ -791,9 +788,8 @@ function showTab(tab) {
   if (chat) { unread = 0; $('unread').hidden = true; $('messages').scrollTop = $('messages').scrollHeight; }
 }
 ['playlist', 'chat', 'people'].forEach(name => { $(`${name}Tab`).onclick = () => showTab(name); $(`${name}Tab`).onkeydown = e => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); const tabs=$('peopleTab').hidden?['playlist','chat']:['playlist','chat','people']; const target=tabs[(tabs.indexOf(name)+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length]; showTab(target); $(`${target}Tab`).focus(); } }; });
-$('queueSearch').addEventListener('input', () => { queueFilter = $('queueSearch').value; renderPlaylistsIfRoom(); });
-$('queueSearch').addEventListener('keydown', e => { if (e.key === 'Escape' && $('queueSearch').value) { e.preventDefault(); $('queueSearch').value = ''; queueFilter = ''; renderPlaylistsIfRoom(); } });
-function renderPlaylistsIfRoom() { if (room) renderPlaylists(); }
+$('queueSearch').addEventListener('input', () => { queueFilter = $('queueSearch').value; queueView.apply(queueFilter); });
+$('queueSearch').addEventListener('keydown', e => { if (e.key === 'Escape' && $('queueSearch').value) { e.preventDefault(); $('queueSearch').value = ''; queueFilter = ''; queueView.apply(queueFilter); } });
 $('jumpNow').onclick = jumpToNowPlaying;
 $('repeatMode').onclick = () => run(async () => {
   const on = room.settings.repeat === false;

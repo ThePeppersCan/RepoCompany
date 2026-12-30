@@ -14,11 +14,11 @@ const root=path.resolve(__dirname,'..');
       app=await _electron.launch({executablePath:require('electron'),args:[root,'--disable-renderer-backgrounding','--disable-background-timer-throttling'],env});
       const shell=await app.firstWindow();await shell.waitForFunction(async()=>window.repoLauncher&&(await repoLauncher.getState()).portalReady&&(await repoLauncher.getState()).account.status==='signed-out',null,{timeout:60000});
       assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].contentView.children[0].getVisible()),false);
-      for(const action of ['navigate','setAutomaticGameUpdates','setDiscordPresence']){
+      for(const action of ['navigate','setAutomaticGameUpdates','setDiscordPresence','setFastLaunch']){
         const error=await shell.evaluate(async action=>{try{await repoLauncher[action](action==='navigate'?'account':false);return 'bypassed';}catch(error){return error.message;}},action);
         assert.match(error,/sign in/i);
       }
-      assert.deepEqual(await shell.evaluate(async()=>(await repoLauncher.getState()).preferences),{automaticGameUpdates:true,discordPresence:true});
+      assert.deepEqual(await shell.evaluate(async()=>(await repoLauncher.getState()).preferences),{automaticGameUpdates:true,discordPresence:true,fastLaunch:false});
       console.log('PASS live anonymous login and settings gate'+(restarted?' after restart':''));
       await app.close();app=null;
     }

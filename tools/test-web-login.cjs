@@ -10,6 +10,7 @@ const root=path.resolve(__dirname,'..'),dist=path.join(root,'dist'),config=JSON.
   const token=Buffer.from('{"alg":"HS256"}').toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:user.id,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'})).toString('base64url')+'.fixture';
   const session={access_token:token,token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,refresh_token:'test-refresh',user};
   let hold=false,releaseLogin,signup=0;
+  const requests=[],received='Your request has been received. You will receive an email if approved.';
   const send=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
   await context.route('**/*',async route=>{
    const u=new URL(route.request().url());
@@ -22,11 +23,16 @@ const root=path.resolve(__dirname,'..'),dist=path.join(root,'dist'),config=JSON.
     if(rpc==='get_my_avatar_frames')return send(route,[{owned:[]}]);
     return send(route,[]);
    }
+   if(u.origin===base&&u.pathname==='/api/accounts/request'){
+    requests.push({method:route.request().method(),body:route.request().postDataJSON()});
+    return send(route,{ok:true,message:received});
+   }
    if(u.origin===base&&u.pathname.startsWith('/api/'))return send(route,u.pathname.endsWith('/state')?{profile:{display_name:'LoginTest'},friends:[],blocks:[],activity:[]}:{ok:true});
    if(u.origin!==base)return send(route,{});
-   const file=path.resolve(dist,'.'+(/^\/(?:Account(?:\/.*)?)?$/.test(u.pathname)?'/index.html':decodeURIComponent(u.pathname)));
+   const pathname=u.pathname==='/account-access/'?'/account-access/index.html':u.pathname;
+   const file=path.resolve(dist,'.'+(/^\/(?:Account(?:\/.*)?)?$/.test(pathname)?'/index.html':decodeURIComponent(pathname)));
    if(!file.startsWith(dist+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:'Not found'});
-   const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.json':'application/json','.mp3':'audio/mpeg'};
+   const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.webm':'video/webm','.json':'application/json','.mp3':'audio/mpeg'};
    return route.fulfill({path:file,contentType:types[path.extname(file)]||'application/octet-stream'});
   });
   await page.goto(base+'/#account/friends');const login=page.locator('#repo-login'),form=login.locator('#sign-in-form');await form.waitFor({state:'visible'});
@@ -36,13 +42,36 @@ const root=path.resolve(__dirname,'..'),dist=path.join(root,'dist'),config=JSON.
   const out=path.resolve(root,'../web-login-qa');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'desktop.png')});
   await page.setViewportSize({width:390,height:844});assert.ok(await login.locator('#sign-in-mode').evaluate(e=>e.getBoundingClientRect().right<=390));await page.screenshot({path:path.join(out,'mobile.png')});await page.setViewportSize({width:1480,height:896});
   await login.locator('#sign-in-username').fill('LoginTest');await login.locator('#sign-in-password').fill('wrong-password');await login.locator('#sign-in-submit').click();await login.locator('#sign-in-error').waitFor({state:'visible'});assert.equal(await login.locator('#sign-in-password').inputValue(),'');assert.equal(await page.locator('#viewport').isVisible(),false);
-  hold=true;await login.locator('#sign-in-password').fill('fixture-password');await login.locator('#sign-in-submit').click();await page.waitForFunction(()=>document.querySelector('#repo-login>div').shadowRoot.querySelector('main').dataset.phase==='signing-in');assert.equal(await form.isVisible(),false);assert.equal(await login.locator('.motion-rest').getAttribute('opacity'),'1');
+  hold=true;await login.locator('#sign-in-password').fill('fixture-password');await login.locator('#sign-in-submit').click();await page.waitForFunction(()=>document.querySelector('#repo-login>div').shadowRoot.querySelector('main').dataset.phase==='signing-in');assert.equal(await form.isVisible(),false);
+  // The glass loader uses its still artwork under reduced motion, even if a
+  // previous phase created the video before the preference changed.
+  const mark=login.locator('.brand-motion');
+  await mark.waitFor({state:'visible'});
+  assert.equal(await mark.evaluate(async node=>{
+   const still=getComputedStyle(node,'::before'),url=still.backgroundImage.match(/^url\("([^"]+)"\)$/)?.[1];
+   if(!url||still.opacity!=='1'||node.classList.contains('rc-playing'))return false;
+   const image=new Image();image.src=url;await image.decode();
+   return image.naturalWidth>0&&[...node.querySelectorAll('video')].every(v=>v.paused)&&
+    [...node.querySelectorAll('.rc-glass-clip')].every(canvas=>getComputedStyle(canvas).display==='none');
+  }),true,'Reduced motion shows decoded artwork without an active video');
   while(!releaseLogin)await new Promise(r=>setTimeout(r,10));hold=false;releaseLogin();await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await page.locator('#viewport').isVisible(),true);
   await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await login.evaluate(e=>e.open),false);
   await page.evaluate(()=>repoAccount.signOut());await form.waitFor({state:'visible'});assert.equal(await page.locator('#viewport').isVisible(),false);
-  await login.locator('#sign-in-mode').click();assert.equal(await login.locator('#sign-in-submit').innerText(),'Create account');await login.locator('#sign-in-username').fill('LoginTest');await login.locator('#sign-in-password').fill('fixture-password');await login.locator('#sign-in-submit').click();await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(signup,1);
-  await page.evaluate(()=>repoAccount.signOut());await form.waitFor({state:'visible'});await page.evaluate(()=>document.documentElement.dataset.repoLauncher='true');await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await login.evaluate(e=>e.open),false);
-  assert.deepEqual(errors,[]);console.log('PASS: logged-out gate, deep links, Escape, failed login, loading, remembered login, logout, signup, mobile, reduced motion and native launcher compatibility.');
+  await login.getByRole('button',{name:'Request an account'}).click();
+  await page.getByRole('heading',{name:'Join Repo Company'}).waitFor();
+  assert.equal(new URL(page.url()).pathname,'/account-access/');
+  assert.equal(await page.locator('input[type=password]').count(),0);
+  await page.getByLabel('Username').fill('RequestTest');
+  await page.getByLabel('Email').fill('request@example.test');
+  await page.getByLabel('A short note').fill('Fixture request');
+  await page.getByRole('button',{name:'Request an account'}).click();
+  await page.getByText(received,{exact:true}).waitFor();
+  assert.deepEqual(requests,[{method:'POST',body:{username:'RequestTest',email:'request@example.test',note:'Fixture request',website:''}}]);
+  assert.equal(signup,0,'An approval request must never create a session through direct signup');
+  await page.getByRole('link',{name:'Back to sign in'}).click();
+  await form.waitFor({state:'visible'});assert.equal(await page.locator('#viewport').isVisible(),false);
+  await page.evaluate(()=>document.documentElement.dataset.repoLauncher='true');await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await login.evaluate(e=>e.open),false);
+  assert.deepEqual(errors,[]);console.log('PASS: logged-out gate, deep links, Escape, failed login, loading, remembered login, logout, account approval requests, mobile, reduced motion and native launcher compatibility.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 

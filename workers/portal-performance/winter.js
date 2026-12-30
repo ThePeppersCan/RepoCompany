@@ -14,47 +14,13 @@
     choice = localStorage.getItem(selection);
   } catch {}
 
-  // Paint one seamless repeat per depth. Only the two layer transforms animate.
-  function layer(width, height, count, near) {
-    const tile = document.createElement('canvas');
-    tile.width = width * 1.5;
-    tile.height = height * 1.5;
-    const ctx = tile.getContext('2d');
-    if (!ctx) return null;
-    ctx.scale(1.5, 1.5);
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#eefaff';
-    for (let i = 0; i < count; i++) {
-      ctx.save();
-      ctx.translate(10 + Math.random() * (width - 20), 10 + Math.random() * (height - 20));
-      ctx.globalAlpha = (near ? .37 : .22) + Math.random() * .38;
-      if (near && i < 8) {
-        ctx.rotate(Math.random() * Math.PI);
-        const r = 4 + Math.random() * 3;
-        ctx.beginPath();
-        for (let arm = 0; arm < 6; arm++) {
-          ctx.moveTo(0, 0);
-          ctx.lineTo(0, r);
-          ctx.moveTo(-r * .24, r * .8);
-          ctx.lineTo(0, r * .56);
-          ctx.lineTo(r * .24, r * .8);
-          ctx.rotate(Math.PI / 3);
-        }
-        ctx.stroke();
-      } else {
-        const r = (near ? 2.1 : 1.05) * (1 + Math.random());
-        const light = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-        light.addColorStop(0, '#fff');
-        light.addColorStop(.42, '#e2f3ffda');
-        light.addColorStop(1, '#d4eaff00');
-        ctx.fillStyle = light;
-        ctx.fillRect(-r, -r, r * 2, r * 2);
-      }
-      ctx.restore();
-    }
+  // studio-build supplies the two immutable tile URLs. Only request them
+  // when the Christmas collection is visible for the first time.
+  const snowTiles = /* snow-tiles */ [];
+  function layer({width, height, url}) {
     const sheet = document.createElement('div');
     sheet.style.setProperty('--fall', height + 'px');
-    sheet.style.backgroundImage = 'url(' + tile.toDataURL() + ')';
+    sheet.style.backgroundImage = 'url(' + url + ')';
     sheet.style.backgroundSize = width + 'px ' + height + 'px';
     return sheet;
   }
@@ -95,9 +61,7 @@
       !document.fullscreenElement && !document.querySelector('dialog[open]');
     const showSnow = visible && theme === 'christmas';
     if (showSnow && !snow.childElementCount) {
-      const far = layer(1360, 496, 95, false);
-      const near = layer(1496, 648, 46, true);
-      if (far && near) snow.append(far, near);
+      snow.append(...snowTiles.map(layer));
     }
     if (snow.hidden === showSnow) snow.hidden = !showSnow;
     if (showSnow) syncMotion();

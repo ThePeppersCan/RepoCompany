@@ -14,12 +14,22 @@ async function fixture(t) {
 }
 test('automatic game updates default on and a device opt-out survives restarting the launcher', async t => {
   const { file, preferences } = await fixture(t);
-  assert.deepEqual(preferences.snapshot(), { automaticGameUpdates: true, discordPresence: true });
+  assert.deepEqual(preferences.snapshot(), { automaticGameUpdates: true, discordPresence: true, fastLaunch: false });
   await preferences.setAutomaticGameUpdates(false);
-  assert.deepEqual((await new Preferences(file).init()).snapshot(), { automaticGameUpdates: false, discordPresence: true });
+  assert.deepEqual((await new Preferences(file).init()).snapshot(), { automaticGameUpdates: false, discordPresence: true, fastLaunch: false });
   await preferences.setAutomaticGameUpdates(true);
-  assert.deepEqual((await new Preferences(file).init()).snapshot(), { automaticGameUpdates: true, discordPresence: true });
-  assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')), { version: 1, automaticGameUpdates: true, discordPresence: true });
+  assert.deepEqual((await new Preferences(file).init()).snapshot(), { automaticGameUpdates: true, discordPresence: true, fastLaunch: false });
+  assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')), { version: 1, automaticGameUpdates: true, discordPresence: true, fastLaunch: false });
+});
+test('fast launch is opt-in and persists independently across restarts', async t => {
+  const {file,preferences}=await fixture(t);
+  for (const invalid of [null, 'true', 1, {}]) await assert.rejects(preferences.setFastLaunch(invalid), /on or off/);
+  await preferences.setFastLaunch(true);
+  await preferences.setDiscordPresence(false);
+  const restored=await new Preferences(file).init();
+  assert.deepEqual(restored.snapshot(),{fastLaunch:true,automaticGameUpdates:true,discordPresence:false});
+  await restored.setFastLaunch(false);
+  assert.equal((await new Preferences(file).init()).snapshot().fastLaunch,false);
 });
 test('invalid settings cannot persist paths or account data, and snapshots cannot mutate the preference', async t => {
   const { file, preferences } = await fixture(t);
@@ -52,10 +62,10 @@ test('Discord opt-out persists independently and older update preferences migrat
   const { file } = await fixture(t);
   await fs.writeFile(file, JSON.stringify({ version: 1, automaticGameUpdates: false }));
   const preferences = await new Preferences(file).init();
-  assert.deepEqual(preferences.snapshot(), { automaticGameUpdates: false, discordPresence: true });
+  assert.deepEqual(preferences.snapshot(), { automaticGameUpdates: false, discordPresence: true, fastLaunch: false });
   await preferences.setDiscordPresence(false);
   await preferences.setAutomaticGameUpdates(true);
-  assert.deepEqual((await new Preferences(file).init()).snapshot(), { automaticGameUpdates: true, discordPresence: false });
+  assert.deepEqual((await new Preferences(file).init()).snapshot(), { automaticGameUpdates: true, discordPresence: false, fastLaunch: false });
   for (const value of ['false', 0, null, {}]) await assert.rejects(preferences.setDiscordPresence(value), /on or off/);
 });
 

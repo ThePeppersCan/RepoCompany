@@ -286,9 +286,18 @@
   try{const result=await api('read',{channel:selected,through});if(auth!==epoch)return;inboxRevision++;const current=channelInbox.get(selected);if(current){current.readThrough=Math.max(current.readThrough,result.readThrough);if(!current.lastMessage||current.lastMessage.id<=current.readThrough)current.unread=0;}publishUnread();lastInbox=0;}catch{}finally{if(auth===epoch)readingChannel=false;}
  }
  async function pollInbox(){
-  if(inboxPolling||!user||pageSuspended||Date.now()-lastInbox<5000)return;
+  if(inboxPolling||!user||pageSuspended)return;
+  const take=window.repoMessaging?.takeCommunityInbox;
+  const pending=take?.(user);
+  if(take ? !pending : Date.now()-lastInbox<5000)return;
   inboxPolling=true;lastInbox=Date.now();const auth=epoch,revision=inboxRevision;
-  try{const result=await api('inbox');if(auth!==epoch||pageSuspended)return;if(revision!==inboxRevision){lastInbox=0;return;}
+  try{
+   // Older servers ignore the optional community flag. Keep their independent
+   // endpoint, but never retry a stale or rejected identity.
+   const shared=await pending;
+   if(shared===false||auth!==epoch||pageSuspended||revision!==inboxRevision)return;
+   const result=shared??await api('inbox');
+   if(auth!==epoch||pageSuspended)return;if(revision!==inboxRevision){lastInbox=0;return;}
    channelInbox=new Map(result.channels.map(c=>[c.id,c]));
    for(const c of result.channels){const m=c.lastMessage,previous=latestMessages.get(c.id);if(m){if(inboxInitialized&&m.id>(previous||0))window.repoMessaging?.notifyCommunity({username:m.sender,display:m.display,channel:c.id,channelName:c.name,lastMessage:m});latestMessages.set(c.id,Math.max(previous||0,m.id));}}
    inboxInitialized=true;publishUnread();markChannelRead();
@@ -351,5 +360,5 @@
  addEventListener('repo-voice-state',paintVoice);addEventListener('repo-voice-speaking',paintSpeaking);addEventListener('repo-messaging-state',()=>{if(drawer.open)poll();});
  document.addEventListener('visibilitychange',()=>{drawer.classList.toggle('rc-ambient-paused',document.hidden);if(!document.hidden)poll(true);});addEventListener('repo-launcher-portal-visibility',e=>{portalVisible=e.detail?.visible!==false;drawer.classList.toggle('rc-ambient-paused',!portalVisible||document.hidden);if(portalVisible)poll(true);});
  addEventListener('repo-profile-picture',()=>{if(user&&drawer.open)loadState().catch(()=>{});});
- window.repoCommunity=Object.freeze({show,voiceName,openChannel,isReading,refresh:()=>poll(true)});paintVoice();show('community');setInterval(poll,1000);setInterval(pollInbox,1000);pollInbox();setInterval(()=>{if(drawer.open&&!document.hidden)paintActivityClocks();},1000);
+ window.repoCommunity=Object.freeze({show,voiceName,openChannel,isReading,pollInbox,refresh:()=>poll(true)});paintVoice();show('community');setInterval(poll,1000);setInterval(pollInbox,1000);pollInbox();setInterval(()=>{if(drawer.open&&!document.hidden)paintActivityClocks();},1000);
 })();

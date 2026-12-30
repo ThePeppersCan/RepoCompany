@@ -79,7 +79,8 @@ function updateWorkspace(bundle) {
 require('./no-frames.cjs')({documents,assets,asset,once,updateWorkspace});
 const css=asset('portal','collection.css',['studio.css','studio-room.css','winter.css','winter-settings.css','newyear.css'].map(file=>source(__dirname,file)).join('\n'));
 const themeCode=['fireworks.js','winter.js','winter-settings.js','newyear.js'].map(file=>source(__dirname,file)).join('\n;\n');
-const js=asset('portal','collection.js',source(__dirname,'studio.js')+'\n;(() => {\n'+themeCode+'\n})();\n');
+const snowTiles=require('./snow-tiles.cjs')({hash,write});
+const js=asset('portal','collection.js',source(__dirname,'studio.js')+'\n;(() => {\n'+once(themeCode,'/* snow-tiles */ []',JSON.stringify(snowTiles))+'\n})();\n');
 for(const doc of documents){
  doc.after=once(doc.after,'</head>','<link rel="stylesheet" href="'+css+'"></head>');
  doc.after=once(doc.after,'</body>','<script defer src="'+js+'"></script></body>');
@@ -100,12 +101,13 @@ for(const [recording,name] of [['audio/atlasaudio-winter-ambience-625744.mp3','w
  mixer=once(mixer,recording,musicUrl);
 }
 const marker='].includes(url.pathname)) {\n      const image=await env.SHELF.fetch(request);';
-const withAudio=once(gallery,marker,','+musicUrls.map(url=>JSON.stringify(url)).join(',')+marker);
+const withAudio=once(gallery,marker,','+[...musicUrls,...snowTiles.map(tile=>tile.url)].map(url=>JSON.stringify(url)).join(',')+marker);
 const shell=Object.keys(assets).find(key=>key.endsWith('-portal-shell.js') && documents[0].after.includes(key));
 const oldMixer=assets[shell].split('// dashboard-audio.js\n')[1]?.split('\n;\n// repo-game-loader.js')[0];
 assert(oldMixer && !oldMixer.includes('// repo-game-loader.js'),'Missing dashboard mixer');
 const updated=asset('portal','portal-shell.js',once(assets[shell],oldMixer,mixer));
 for(const doc of documents.slice(0,2)) doc.after=once(doc.after,shell,updated);
+require('./startup-build.cjs')({documents:documents.slice(0,2),assets,asset,once});
 const nextPortal=require('./craftydd-playtime.cjs')(edit(edit(withAudio,'assets',assets),'documents',documents),config,once);
 write('portal/site.mjs',nextPortal);
 write('portal/wrangler.json',JSON.stringify(config,null,2)+'\n');
@@ -151,6 +153,7 @@ app=once(app,"notify('Added to your shared playlist.');\n});","notify('Added to 
 app=once(app,'window.repoStudio?.sync(null);','window.repoStudio?.sync(null);\n  videoSearch.reset();');
 const theme=asset('reparty','room.css',['studio.css','home.css','levels.css','viewer-controls.css','video-search.css'].map(file=>source(roomSrc,file)).join('\n'));
 const behavior=asset('reparty','room.js',source(roomSrc,'studio.js')+'\n'+source(roomSrc,'home.js'));
+app=require(path.join(roomSrc,'queue-filter.cjs'))(app);
 const moduleName=asset('reparty','app.js',app);
 html=once(html,'</head>','  <link rel="stylesheet" href="'+theme+'">\n</head>');
 html=once(html,'<script type="module" src="'+path.basename(baseline)+'">','<script defer src="'+behavior+'"></script><script type="module" src="'+moduleName+'">');

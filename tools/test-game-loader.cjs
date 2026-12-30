@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist');
 const output = path.resolve(root, '../web-game-loader-qa');
 const origin = 'https://repocompany.uk';
 const scripts = new Set(['dashboard-layout.js', 'dashboard-audio.js', 'dashboard-motion.js', 'game-scenes.js', 'homepage.js', 'repo-game-loader.js', 'repo-login-template.js', 'repo-web-game.js']);
-const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.webp': 'image/webp', '.webm': 'video/webm', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
 (async () => {
   await fs.mkdir(output, { recursive: true });
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
@@ -38,8 +38,7 @@ const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/htm
       window.demoLibrary = { open() {}, close() {} };
       window.accountMenu = { open() {}, close() {} };
     });
-    const selectors = { morogue: '.motion-uncrowned', moratales: '.motion-moratales', manager: '.motion-manager' };
-    for (const [id, selector] of Object.entries(selectors)) {
+    for (const id of ['morogue', 'moratales', 'manager']) {
       await page.goto(origin + '/#' + id);
       await page.reload();
       await page.waitForFunction(() => window.mountRepoGameLoader && window.mountRepoLogin);
@@ -56,30 +55,35 @@ const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/htm
       const introAt = await page.evaluate(() => window.__introAt); assert.ok(introAt - start >= 1850);
       assert.equal(await page.locator('#launch-curtain').evaluate(el => getComputedStyle(el).opacity), '1');
       await page.waitForTimeout(1100);
-      assert.equal(await loader.locator(selector).getAttribute('opacity'), '1');
+      assert.equal(await loader.locator('.brand-motion').getAttribute('data-game'),id);
+      await loader.locator('.brand-motion.rc-playing .rc-glass-clip').waitFor({state:'visible'});
       assert.equal(await page.evaluate(() => window.__loginMotion === window.repoBrandMotion), true);
       await page.screenshot({ path: path.join(output, id + '.png') });
       await page.locator('#repo-web-game[open] iframe').waitFor();
       assert.equal(await page.locator('#repo-web-game iframe').getAttribute('src'),'https://' + id + '.repocompany.uk/');
       assert.equal(new URL(page.url()).hostname,'repocompany.uk','Game keeps the social shell available');
       const elapsed = Date.now() - start, logoElapsed = Date.now() - introAt;
-      assert.ok(logoElapsed >= 5500 && logoElapsed < 8500, `${id} intro: ${logoElapsed}ms`);
+      const duration = await page.evaluate(() => window.repoGlass.duration * 2);
+      assert.ok(logoElapsed >= duration - 50 && logoElapsed < duration + 3000, `${id} intro: ${logoElapsed}ms`);
       results.push({ id, elapsed, logoElapsed, disc });
       await page.getByRole('button',{name:'Exit game',exact:true}).click();
     }
     // The same responsive presentation is centered on a narrow phone viewport.
     await page.setViewportSize({ width: 390, height: 844 }); await page.goto(origin + '/#manager');
-    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.locator('[data-note="Play"]').click(); await page.locator('.game-intro').waitFor();
     const box = await page.locator('.game-intro .brand-loader').boundingBox();
     assert.ok(Math.abs(box.x + box.width / 2 - 195) < 1 && Math.abs(box.y + box.height / 2 - 422) < 1);
-    assert.equal(await page.locator('.game-intro .motion-rest').getAttribute('opacity'), '1');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.locator('#repo-web-game[open] iframe').waitFor();
+    await page.getByRole('button',{name:'Exit game',exact:true}).click();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.locator('[data-note="Play"]').click(); await page.locator('.game-intro').waitFor();
     await page.waitForTimeout(1000); assert.equal(new URL(page.url()).hostname, 'repocompany.uk');
     // Browser Back/BFCache cancels any unfinished intro and restores Play.
     await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
     assert.equal(await page.locator('.game-intro').count(), 0);
     assert.equal(await page.locator('[data-note="Play"]').isEnabled(), true);
-    await page.waitForTimeout(5000); assert.equal(new URL(page.url()).hostname, 'repocompany.uk');
+    await page.waitForTimeout(5000); assert.equal(await page.locator('#repo-web-game[open] iframe').count(),0);
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ passed: true, games: results, mobileReducedMotion: true, cancelledNavigation: true }));
   } finally { await browser.close(); }

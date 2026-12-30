@@ -43,9 +43,14 @@ class Account extends EventEmitter {
       // Both services authenticate the same token independently. Never publish
       // either result before verifying the identity, profile and latest session.
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
-      const profileRequest = this.fetch(this.config.portalOrigin + '/api/dashboard/state', {
+      const readProfile = path => this.fetch(this.config.portalOrigin + '/api/dashboard/' + path, {
         headers: { Authorization: 'Bearer ' + session.access_token }, signal
-      }).then(response => response.ok ? response.json() : null).catch(() => null);
+      });
+      // Older Pages releases return 404 for unrecognized dashboard routes.
+      // Do not retry a rejected session or an account conflict on another route.
+      const profileRequest = readProfile('identity')
+        .then(response => response.status === 404 && !signal.aborted ? readProfile('state') : response)
+        .then(response => response.ok ? response.json() : null).catch(() => null);
       const response = await this.fetch(this.config.authOrigin + '/auth/v1/user', {
         headers: { apikey: this.config.authKey, Authorization: 'Bearer ' + session.access_token },
         signal

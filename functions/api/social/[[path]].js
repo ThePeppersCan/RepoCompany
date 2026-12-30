@@ -1,4 +1,5 @@
 import {writeTyping,readTyping} from '../../../lib/chat-typing.mjs';
+import {communityInbox} from '../../../lib/community-inbox.mjs';
 import {validateMessageImage,attachMessageImage} from '../../../lib/chat-images.mjs';
 import config from '../../../dashboard-config.json';
 
@@ -132,7 +133,14 @@ export async function onRequest({ request, env, params }) {
       const conversations = rows.results.slice(0, limit).map(row => ({ id: row.id, username: row.peer_name, displayName: row.peer_name, lastMessage: { id: row.last_id, sender: row.last_sender, clientId: row.last_client, text: row.last_text, createdAt: row.last_created }, unread: row.unread, readThrough: row.a_id === me.id ? row.read_a : row.read_b, peerReadThrough: row.a_id === me.id ? row.read_b : row.read_a }));
       const call = configured(env) ? await db.prepare(`SELECT c.* FROM social_calls c JOIN social_call_slots s ON s.call_id=c.id WHERE s.user_id=? AND c.expires_at>? AND ${callAllowed}`).bind(me.id, now).first() : null;
       const unread = await db.prepare(`SELECT COUNT(*) AS n FROM social_messages m JOIN social_conversations c ON c.id=m.conversation_id WHERE (c.a_id=? OR c.b_id=?) AND m.sender_id!=? AND m.id>CASE WHEN c.a_id=? THEN c.read_a ELSE c.read_b END AND ${conversationAllowed}`).bind(me.id, me.id, me.id, me.id).first();
-      return json({ conversations, totalUnread: unread.n, call: callView(call), serverTime: now, iceConfigured: configured(env), hasMore: rows.results.length > limit, nextCursor: rows.results.slice(0, limit).at(-1)?.last_id || null });
+      const inbox = { conversations, totalUnread: unread.n, call: callView(call), serverTime: now, iceConfigured: configured(env), hasMore: rows.results.length > limit, nextCursor: rows.results.slice(0, limit).at(-1)?.last_id || null };
+      // Share the authenticated primary session and the exact group visibility
+      // rules. History pages and older clients only need direct messages.
+      if (url.searchParams.get('community') === '1' && !url.searchParams.has('before')) {
+        try { inbox.community = await communityInbox(db, me); }
+        catch { /* Keep DMs and calls working if the companion query is unavailable. */ }
+      }
+      return json(inbox);
     }
     if (route.length === 1 && route[0] === 'reactions' && request.method === 'POST') {
       if (!only(body, ['messageId', 'emote']) || !Number.isSafeInteger(body.messageId) || body.messageId <= 0 || (body.emote !== null && !wibsEmote(body.emote))) throw fail('Choose a valid reaction.');

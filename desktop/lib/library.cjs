@@ -10,17 +10,20 @@ const { validateId, validatePath, validateVersion, validateManifest, trustedURL,
 
 const abortError = () => Object.assign(new Error('Download cancelled.'), { name: 'AbortError' });
 function throwIfAborted(signal) { if (signal?.aborted) throw abortError(); }
+// Only send a single, bounded HTTP entity tag back to the release host.
+const validETag = value => typeof value === 'string' && /^(?:W\/)?"[!#-~]{0,256}"$/.test(value);
 
 // Reject junctions and symlinks before touching a managed path, including ancestors.
 // Install roots belong to this app; game content is never allowed to choose them.
 async function assertPlainPath(target, allowMissing = false) {
   const absolute = path.resolve(target), parsed = path.parse(absolute);
-  let current = parsed.root;
+  let current = parsed.root, stat;
   for (const part of absolute.slice(parsed.root.length).split(path.sep).filter(Boolean)) {
     current = path.join(current, part);
-    try { const stat = await fsp.lstat(current); if (stat.isSymbolicLink()) throw new Error('Linked installation paths are not supported.'); }
+    try { stat = await fsp.lstat(current); if (stat.isSymbolicLink()) throw new Error('Linked installation paths are not supported.'); }
     catch (error) { if (allowMissing && error.code === 'ENOENT') return; throw error; }
   }
+  return stat;
 }
 
 async function assertPlainTree(target) {
@@ -57,6 +60,28 @@ async function readResponse(response, limit, signal) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+// Always write an independent staging file, including when reusing local data.
+// A bad local copy can be overwritten from byte zero without touching the active game.
+async function writeVerified(handle, file, body, signal, progress) {
+  const hash = crypto.createHash('sha256'); let count = 0;
+  for await (const part of body) {
+    throwIfAborted(signal);
+    const chunk = Buffer.from(part);
+    if (count + chunk.length > file.size) throw new Error('Download exceeded its declared file size.');
+    hash.update(chunk);
+    let offset = 0;
+    while (offset < chunk.length) {
+      const { bytesWritten } = await handle.write(chunk, offset, chunk.length - offset, count + offset);
+      if (!bytesWritten) throw new Error('Unable to write game data.');
+      offset += bytesWritten;
+    }
+    count += chunk.length;
+    progress?.(chunk.length);
+  }
+  throwIfAborted(signal);
+  return count === file.size && hash.digest('hex') === file.sha256;
+}
+
 class Library extends EventEmitter {
   constructor({ root, catalog, fetchImpl = global.fetch, onProgress } = {}) {
     super();
@@ -64,6 +89,7 @@ class Library extends EventEmitter {
     this.root = path.resolve(root);
     this.fetchImpl = fetchImpl;
     this.games = new Map(); this.states = {}; this.installed = new Map(); this.operations = new Map();
+    this.releaseChecks = new Map();
     this.initialized = false; this.onProgress = onProgress;
     for (const game of catalog?.games || []) {
       validateId(game.id); validatePath(game.entry);
@@ -92,6 +118,9 @@ class Library extends EventEmitter {
         await assertPlainPath(path.join(versionDirectory, pointer.entry));
         if (!(await fsp.stat(path.join(versionDirectory, pointer.entry))).isFile()) throw new Error('Installed entry is missing.');
         this.installed.set(id, { directory: versionDirectory, version: pointer.version, entry: pointer.entry });
+        if (pointer.manifestUrl === game.manifestUrl && validETag(pointer.etag)) {
+          this.releaseChecks.set(id, { version: pointer.version, etag: pointer.etag });
+        }
         this._set(id, { status: 'installed', version: pointer.version, installedPath: versionDirectory });
       } catch (error) {
         if (error.code !== 'ENOENT') this._set(id, { status: 'error', error: 'The installed game needs repair: ' + error.message });
@@ -105,7 +134,7 @@ class Library extends EventEmitter {
   getInstalled(id) { this._game(id); const record = this.installed.get(id); return record ? { ...record } : null; }
   isBusy(id) { this._game(id); return this.operations.has(id); }
 
-  async _manifest(game, signal) {
+  async _manifest(game, signal, known) {
     throwIfAborted(signal);
     if (game.developmentManifest) {
       if (typeof game.developmentManifest !== 'string' || !path.isAbsolute(game.developmentManifest)) throw new Error('Development manifest must be an explicit native path.');
@@ -116,18 +145,32 @@ class Library extends EventEmitter {
     if (!game.manifestUrl) throw new Error('This game does not have a downloadable release yet.');
     const manifestURL = trustedURL(game.manifestUrl, game);
     const requestSignal = AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(30000)]);
-    const response = await this.fetchImpl(manifestURL, { signal: requestSignal, redirect: 'error', credentials: 'omit', cache: 'no-store' });
+    const headers = known ? { 'If-None-Match': known.etag } : {};
+    const response = await this.fetchImpl(manifestURL, { signal: requestSignal, redirect: 'error', credentials: 'omit', cache: 'no-store', headers });
     if (response.url) trustedURL(response.url, game);
+    if (known && response.status === 304) return known;
     const raw = await readResponse(response, MAX_MANIFEST_BYTES, requestSignal);
-    return validateManifest(JSON.parse(raw), game, { manifestURL });
+    const manifest = validateManifest(JSON.parse(raw), game, { manifestURL });
+    const etag = response.headers?.get?.('etag');
+    return validETag(etag) ? Object.freeze({ ...manifest, etag }) : manifest;
   }
 
   async checkUpdates() {
     if (!this.initialized) await this.init();
     for (const [id, game] of this.games) {
-      if (this.operations.has(id) || (!game.manifestUrl && !game.developmentManifest)) continue;
-      try { const manifest = await this._manifest(game); this._set(id, { availableVersion: manifest.version, error: null }); }
-      catch (error) { this._set(id, { error: 'Update check failed: ' + error.message }); }
+      const installed = this.installed.get(id);
+      if (!installed || this.operations.has(id) || (!game.manifestUrl && !game.developmentManifest)) continue;
+      // A manual repair or uninstall can complete while the check is in flight.
+      const current = () => this.installed.get(id) === installed && !this.operations.has(id);
+      try {
+        const { version, etag } = await this._manifest(game, undefined, this.releaseChecks.get(id));
+        if (!current()) continue;
+        if (etag) this.releaseChecks.set(id, { version, etag });
+        else this.releaseChecks.delete(id);
+        this._set(id, { availableVersion: version, error: null });
+      } catch (error) {
+        if (current()) this._set(id, { error: 'Update check failed: ' + error.message });
+      }
     }
     return this.snapshot();
   }
@@ -148,38 +191,50 @@ class Library extends EventEmitter {
     return operation.promise;
   }
 
-  async _download(file, destination, game, signal, progress) {
+  async _downloadBody(file, game, signal) {
     throwIfAborted(signal);
-    let body;
     if (file.source.startsWith('file:')) {
       if (!game.developmentManifest) throw new Error('Local package sources are disabled.');
       const sourcePath = fileURLToPath(file.source);
       await assertPlainPath(sourcePath);
       const stat = await fsp.stat(sourcePath);
       if (!stat.isFile() || stat.size !== file.size) throw new Error('Local release file size does not match its manifest.');
-      body = fs.createReadStream(sourcePath, { signal });
-    } else {
-      const response = await this.fetchImpl(trustedURL(file.source, game), { signal: AbortSignal.any([signal, AbortSignal.timeout(5 * 60 * 1000)]), redirect: 'error', credentials: 'omit', cache: 'no-store' });
-      if (response.url) trustedURL(response.url, game);
-      if (!response.ok || !response.body) throw new Error(`Download returned HTTP ${response.status}.`);
-      body = response.body;
+      return fs.createReadStream(sourcePath, { signal });
     }
+    const response = await this.fetchImpl(trustedURL(file.source, game), { signal: AbortSignal.any([signal, AbortSignal.timeout(5 * 60 * 1000)]), redirect: 'error', credentials: 'omit', cache: 'no-store' });
+    if (response.url) trustedURL(response.url, game);
+    if (!response.ok || !response.body) throw new Error(`Download returned HTTP ${response.status}.`);
+    return response.body;
+  }
+
+  async _reuse(file, source, handle, signal) {
+    try {
+      const stat = await assertPlainPath(source, true);
+      if (!stat?.isFile() || stat.size !== file.size) return false;
+      throwIfAborted(signal);
+      return await writeVerified(handle, file, fs.createReadStream(source, { signal }), signal);
+    } catch (error) {
+      // A previously regular file can be a directory in the next release.
+      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+      throw error;
+    }
+  }
+
+  async _stageFile(file, stage, previous, game, signal, progress) {
+    const parts = file.path.split('/');
+    const destination = path.join(stage, ...parts);
     await assertPlainPath(path.dirname(destination), true);
     await fsp.mkdir(path.dirname(destination), { recursive: true });
     await assertPlainPath(path.dirname(destination));
     const handle = await fsp.open(destination, 'wx', 0o600);
-    const hash = crypto.createHash('sha256'); let count = 0;
     try {
-      for await (const part of body) {
-        throwIfAborted(signal); const chunk = Buffer.from(part); count += chunk.length;
-        if (count > file.size) throw new Error('Download exceeded its declared file size.');
-        hash.update(chunk);
-        let offset = 0;
-        while (offset < chunk.length) { const written = await handle.write(chunk, offset, chunk.length - offset); if (!written.bytesWritten) throw new Error('Unable to write game data.'); offset += written.bytesWritten; }
-        progress(chunk.length);
+      if (previous && await this._reuse(file, path.join(previous.directory, ...parts), handle, signal)) {
+        progress(file.size);
+      } else {
+        const body = await this._downloadBody(file, game, signal);
+        if (!await writeVerified(handle, file, body, signal, progress)) throw new Error('Release checksum verification failed.');
       }
       throwIfAborted(signal);
-      if (count !== file.size || hash.digest('hex') !== file.sha256) throw new Error('Release checksum verification failed.');
       await handle.sync();
     } finally { await handle.close(); }
   }
@@ -202,9 +257,9 @@ class Library extends EventEmitter {
         try { while (nextFile < manifest.files.length) {
           throwIfAborted(downloadSignal);
           const file = manifest.files[nextFile++];
-          await this._download(file, path.join(stage, ...file.path.split('/')), game, downloadSignal, count => {
-          bytes += count;
-          if (Date.now() - lastUpdate >= 100) { lastUpdate = Date.now(); this._set(id, { bytes, progress: manifest.totalBytes ? bytes / manifest.totalBytes : 0 }); }
+          await this._stageFile(file, stage, previous, game, downloadSignal, count => {
+            bytes += count;
+            if (Date.now() - lastUpdate >= 100) { lastUpdate = Date.now(); this._set(id, { bytes, progress: manifest.totalBytes ? bytes / manifest.totalBytes : 0 }); }
           });
         } } catch (error) { if (!downloadFailure) downloadFailure = error; downloads.abort(); }
       };
@@ -217,12 +272,18 @@ class Library extends EventEmitter {
       await assertPlainPath(path.dirname(finalDirectory), true); await fsp.mkdir(path.dirname(finalDirectory), { recursive: true });
       await fsp.rename(stage, finalDirectory);
       const record = { schemaVersion: 1, gameId: id, installId, version: manifest.version, entry: manifest.entry };
+      if (manifest.etag && game.manifestUrl.length <= 512) {
+        record.manifestUrl = game.manifestUrl;
+        record.etag = manifest.etag;
+      }
       const pointerHandle = await fsp.open(pointerTemp, 'wx', 0o600);
       try { await pointerHandle.writeFile(JSON.stringify(record)); await pointerHandle.sync(); } finally { await pointerHandle.close(); }
       throwIfAborted(signal); await assertPlainPath(path.join(directory, 'active.json'), true);
       await fsp.rename(pointerTemp, path.join(directory, 'active.json')); // Atomic activation; the old release remains valid until here.
       committed = true;
       this.installed.set(id, { directory: finalDirectory, version: manifest.version, entry: manifest.entry });
+      if (manifest.etag) this.releaseChecks.set(id, { version: manifest.version, etag: manifest.etag });
+      else this.releaseChecks.delete(id);
       this._set(id, { status: 'installed', version: manifest.version, installedPath: finalDirectory, bytes, totalBytes: bytes, progress: 1, error: null });
       // Keep the previous version for safe rollback; uninstall removes all versions.
       return this.getInstalled(id);
@@ -252,8 +313,9 @@ class Library extends EventEmitter {
     operation.promise = (async () => {
       await safeRemove(this.root, this._directory(id));
       this.installed.delete(id);
+      this.releaseChecks.delete(id);
       delete this.states[id].installedPath;
-      this._set(id, { status: 'not-installed', version: null, bytes: 0, totalBytes: 0, progress: 0, error: null });
+      this._set(id, { status: 'not-installed', version: null, availableVersion: null, bytes: 0, totalBytes: 0, progress: 0, error: null });
       return this.snapshot();
     })().finally(() => this.operations.delete(id));
     return operation.promise;

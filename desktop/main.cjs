@@ -496,6 +496,7 @@ async function reconcileEmbeddedDemo() {
   if (!visible && record === embeddedDemo) closeEmbeddedDemo(record);
 }
 function accountChanged() {
+  if (preparedPlay?.token && (preparedPlay.identity !== account.identity || preparedPlay.token !== account.token)) preparedPlay = null;
   if (previousConnectionStatus === 'offline' && ['online', 'signed-out'].includes(account.state.status)) scheduleLauncherReconnect();
   if (account.state.status === 'online' && ['signed-out', 'offline'].includes(previousConnectionStatus)) void checkAndApplyUpdates();
   previousConnectionStatus = account.state.status;
@@ -580,7 +581,7 @@ function disposeGame(record) {
 async function exitCurrentGame() {
   const record = currentGame();
   if (!record || record.closed) return;
-  if (record.loading && record.introId) { disposeGame(record); return; }
+  if (record.loading && record.cancelWhileLoading) { disposeGame(record); return; }
   if (record.__gameId === 'morogue') { await closeGame(record); return; }
   if (record.__exitPrompt) return record.__exitPrompt;
   record.__exitPrompt = (async () => {
@@ -590,12 +591,26 @@ async function exitCurrentGame() {
   })().catch(error => { if (!quitting) dialog.showErrorBox('Unable to save and close', error.message); throw error; }).finally(() => { record.__exitPrompt = null; });
   return record.__exitPrompt;
 }
+// The portal can show the collection before the chat and room scripts finish.
+// Wait for the whole workspace, including any retry of a failed script.
+function openPortalWorkspace(contents, workspace, username = '') {
+  const target = {messages:'window.repoMessaging', wibsworth:'window.repoWibsworth', reparty:'window.repoReparty'}[workspace];
+  const argument = workspace === 'messages' ? JSON.stringify(username) : '';
+  return contents.executeJavaScript(`(async()=>{
+    const deadline=Date.now()+5000;
+    const ready=()=>!window.repoCommunityPending && ${target}?.open;
+    while(!ready() && Date.now()<deadline) await new Promise(r=>setTimeout(r,100));
+    if(!ready()) throw Error('The workspace is still connecting. Please try again.');
+    await ${target}.open(${argument});
+    window.accountMenu?.close({route:false});
+  })()`);
+}
 async function openReparty() {
   if(currentGame()?.loading)throw Error('Wait for your game to open.');
   const contents=activePortal();if(!contents||!windowContents(mainWindow))throw Error('The launcher is closing.');
   portalNavigation=false;messageOverlay=true;const game=currentGame();if(gameContents(game)){game.view.setVisible(true);mainWindow.contentView.addChildView(portal);}
   setPortalVisible(portalReady);bounds();broadcast();if(!portalReady)await loadPortal();if(contents!==activePortal())return;if(!hiddenTest)contents.focus();
-  await contents.executeJavaScript("(()=>{if(!window.repoReparty?.open)throw Error('Reparty is still connecting. Refresh the client and try again.');window.repoReparty.open();window.accountMenu?.close({route:false});})()");
+  await openPortalWorkspace(contents, 'reparty');
 }
 async function openWibsworth() { return openMessages('', true); }
 async function openMessages(username = '', wibsworth = false) {
@@ -611,8 +626,7 @@ async function openMessages(username = '', wibsworth = false) {
   if (!portalReady) await loadPortal();
   if (contents !== activePortal()) return;
   if (!hiddenTest) contents.focus();
-  if(wibsworth){await contents.executeJavaScript("(()=>{if(!window.repoWibsworth?.open)throw Error('Wibsworth is still connecting. Refresh the client and try again.');window.repoWibsworth.open();window.accountMenu?.close({route:false});})()");return;}
-  await contents.executeJavaScript(`(async()=>{const deadline=Date.now()+5000;while(!window.repoMessaging?.open&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));if(!window.repoMessaging?.open)throw Error('Messages are still connecting. Please try again.');await window.repoMessaging.open(${JSON.stringify(username)});window.accountMenu?.close({route:false});})()`);
+  await openPortalWorkspace(contents, wibsworth ? 'wibsworth' : 'messages', username);
 }
 async function gameCommand(event, action, value) {
   if (quitting || !windowContents(mainWindow)) throw new Error('The launcher is closing.');
@@ -678,7 +692,35 @@ async function playWeb(id) {
     return;
   }
 }
-async function play(id, fromSettings = false) {
+// A prepared check belongs to a single trusted Play click and portal document.
+// Only a short-lived random handle goes back to the isolated preload.
+let preparedPlay;
+async function preparePlay(id) {
+  const game = gameById(id);
+  if (!game.installable && game.delivery !== 'hosted') throw Error('This game is coming to the desktop library.');
+  const check = { id, portal: activePortal(), revision: portalLoadRevision };
+  preparedPlay = check;
+  const identity = await account.requireOnline(id === 'morogue' ? game.origin : undefined);
+  if (preparedPlay !== check || account.identity !== identity) throw Error('Game launch superseded.');
+  check.identity = identity;
+  check.token = account.token;
+  check.ticket = require('node:crypto').randomUUID();
+  check.expires = Date.now() + 6000;
+  const ticket = check.ticket;
+  setTimeout(() => { if (preparedPlay?.ticket === ticket) preparedPlay = null; }, 6000).unref?.();
+  return check.ticket;
+}
+async function consumePlay(id, ticket) {
+  const check = preparedPlay;
+  if (!check || !ticket || ticket !== check.ticket || check.id !== id) throw Error('Game launch expired. Try again.');
+  preparedPlay = null;
+  const latest = await portalSession();
+  if (check.portal !== activePortal() || check.revision !== portalLoadRevision || Date.now() > check.expires ||
+      !check.token || latest?.user?.id !== check.identity || latest.access_token !== check.token ||
+      account.token !== check.token || account.identity !== check.identity) throw Error('Your account changed. Sign in again before playing.');
+  return check.identity;
+}
+async function play(id, fromSettings = false, ticket = null) {
   requireCurrentLauncher();
   const game = fromSettings && id === craftydd.id ? craftydd : gameById(id);
   const hosted = game.delivery === 'hosted';
@@ -691,7 +733,8 @@ async function play(id, fromSettings = false) {
   }
   if (games.has(id)) { focusGame(games.get(id)); return; }
   if (games.size || embeddedDemo) throw new Error('Close your current game before starting another.');
-  const identity = game === craftydd ? account.identity : await account.requireOnline(id === 'morogue' ? game.origin : undefined);
+  const identity = game === craftydd ? account.identity :
+    ticket ? await consumePlay(id, ticket) : await account.requireOnline(id === 'morogue' ? game.origin : undefined);
   if (id === 'morogue') {
     await activePortal()?.executeJavaScript('(async()=>{if(window.repoCharacterSync)await window.repoCharacterSync.ready();})()');
     if ((await portalSession())?.user?.id !== identity) throw new Error('Your account changed. Sign in again before playing.');
@@ -709,9 +752,11 @@ async function play(id, fromSettings = false) {
     webPreferences: { session: sharedSession, ...localBridge, contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, backgroundThrottling: false }
   });
   gameView.setBackgroundColor('#121713');
-  const introLoops = ['morogue', 'moratales', 'manager'].includes(id) ? 1 : 0;
+  const hasIntro = ['morogue', 'moratales', 'manager'].includes(id);
+  const introLoops = hasIntro && !preferences?.snapshot().fastLaunch ? 1 : 0;
   const record = { view: gameView, webContents: gameView.webContents, __accountId: identity, __gameId: id, closed: false, loading: true, introLoops, introId: introLoops ? require('node:crypto').randomUUID() : null, introComplete: !introLoops, documentReady: false };
-  if (introLoops) record.webContents.setAudioMuted(true);
+  record.cancelWhileLoading = hasIntro;
+  if (hasIntro) record.webContents.setAudioMuted(true);
   games.set(id, record); mainWindow.contentView.addChildView(gameView); focusGame(record);
   let presenceStarted = false, presenceEnded = false;
   function startGamePresence() {
@@ -765,11 +810,11 @@ async function portalCommand(event, action, value) {
   if (!contents || event.sender !== contents || !event.senderFrame || event.senderFrame !== contents.mainFrame || !isPortalUrl(event.senderFrame.url)) throw new Error('This action belongs to the Repo Company website.');
   // The isolated portal preload has no public bridge. It accepts real clicks
   // on the website's own controls and exposes no paths, tokens or execution API.
-  if (!['state', 'install', 'update', 'uninstall', 'cancel', 'play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'account-changed', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
+  if (!['state', 'install', 'update', 'uninstall', 'cancel', 'play', 'prepare-play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'account-changed', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'fast-launch', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
   return executeCommand(action, value);
 }
 async function executeCommand(action, value, fromShell = false) {
-  if (['navigate', 'messages', 'reparty', 'wibsworth', 'media-control', 'install', 'update', 'uninstall', 'automatic-game-updates', 'discord-presence', 'activity-add', 'activity-remove'].includes(action)) await account.requireOnline();
+  if (['navigate', 'messages', 'reparty', 'wibsworth', 'media-control', 'install', 'update', 'uninstall', 'automatic-game-updates', 'fast-launch', 'discord-presence', 'activity-add', 'activity-remove'].includes(action)) await account.requireOnline();
   if (!['state', 'window', 'launcher-update', 'launcher-reconnect', 'social-state', 'media-state', 'web-demo-closed'].includes(action)) requireCurrentLauncher();
   switch (action) {
     case 'state': return state();
@@ -827,6 +872,10 @@ async function executeCommand(action, value, fromShell = false) {
     case 'launcher-update': if (requiredUpdate.state.phase === 'save-error') await requiredUpdate.install(); else await checkLauncherUpdates(); return state();
     case 'launcher-reconnect': scheduleLauncherReconnect(); return;
     case 'launcher-restart': requestLauncherRestart(); return;
+    case 'fast-launch':
+      if (typeof value !== 'boolean') throw new TypeError('Fast launch must be on or off.');
+      await preferences.setFastLaunch(value);
+      broadcast(); return state();
     case 'automatic-game-updates':
       if (typeof value !== 'boolean') throw new TypeError('Automatic game updates must be on or off.');
       await preferences.setAutomaticGameUpdates(value);
@@ -850,7 +899,8 @@ async function executeCommand(action, value, fromShell = false) {
       else throw new Error('Unknown window action.');
       return;
     case 'play-craftydd': return play(craftydd.id, true);
-    case 'play': return play(value);
+    case 'prepare-play': return preparePlay(value);
+    case 'play': return typeof value === 'string' ? play(value) : play(value?.id, false, value?.ticket);
     case 'play-web': return playWeb(value);
     case 'web-demo-closed': demoById(value); if (embeddedDemo?.id === value) await reconcileEmbeddedDemo(); return;
     case 'cancel': gameById(value); return library.cancel(value);

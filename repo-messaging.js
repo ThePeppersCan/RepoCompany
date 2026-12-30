@@ -424,8 +424,27 @@
   }
   addEventListener('pointerdown', unlockNotificationAudio, {capture: true});
   addEventListener('keydown', unlockNotificationAudio, {capture: true});
+  // One delivery per poll. A late-loading community bundle can still consume
+  // the first result, but never a result from another account or lifecycle.
+  let pendingCommunity = null;
+  function takeCommunityInbox(id) {
+    const pending = pendingCommunity;
+    if (!pending || id !== userId || pending.epoch !== epoch || pending.poll !== pollRevision) return;
+    pendingCommunity = null;
+    return pending.response;
+  }
   async function refreshInbox() {
-    const revision = epoch, result = await api('inbox?limit=50'); const previous = inbox;
+    const revision = epoch, request = api('inbox?limit=50&community=1');
+    pendingCommunity = {
+      epoch, poll: pollRevision,
+      response: request.then(value => value.community, error =>
+        error.stale || [401, 403, 409].includes(error.status) ? false : null)
+    };
+    // Let both modules finish handling account and page lifecycle events first.
+    queueMicrotask(() => window.repoCommunity?.pollInbox?.());
+    const result = await request;
+    if (revision !== epoch || pageSuspended) return;
+    const previous = inbox;
     const newest = result.conversations || [], newestIds = new Set(newest.map(c => c.id));
     inbox = result.hasMore ? [...newest, ...previous.filter(c => !newestIds.has(c.id) && friend(c.username))] : newest;
     if (result.hasMore && (!initialized || (drawer.open && Date.now() - inboxArchiveAt >= 60000))) {
@@ -699,7 +718,7 @@
     clearInterval(timer); timer = setInterval(tick, 1000); accountChanged();
     if (audioUnlocked) notificationAudio?.resume().catch(() => {});
   });
-  window.repoMessaging = Object.freeze({open, close, getState: messagingState, messageSound: notificationSound, setCommunityUnread: count => {communityUnread=Number.isSafeInteger(count)&&count>0?count:0;announce();}, notifyCommunity: showToast});
+  window.repoMessaging = Object.freeze({open, close, takeCommunityInbox, getState: messagingState, messageSound: notificationSound, setCommunityUnread: count => {communityUnread=Number.isSafeInteger(count)&&count>0?count:0;announce();}, notifyCommunity: showToast});
   addEventListener('repo-voice-state', () => { updatePeer(); announce(); });
   window.repoVoice?.mount({drawer,head,context:()=>({selection,userId})});
   timer = setInterval(tick, 1000); accountChanged();

@@ -72,7 +72,27 @@ const {createFixture} = require('./messaging-test-server.cjs');
       document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.repoLauncher='true';});
       const Native = window.AudioContext;
       window.__chimes = 0;
-      if (Native) window.AudioContext = class extends Native { createOscillator() { window.__chimes++; return super.createOscillator(); } };
+      // The notification now decodes one audio clip. Count starts of that
+      // buffer only, so unrelated dashboard sounds cannot satisfy this check.
+      const clips = new WeakSet();
+      if (Native) window.AudioContext = class extends Native {
+        async decodeAudioData(bytes, ...args) {
+          const buffer = await super.decodeAudioData(bytes, ...args);
+          if (bytes === window.__notificationBytes) clips.add(buffer);
+          return buffer;
+        }
+        createBufferSource() {
+          const source = super.createBufferSource(), start = source.start.bind(source);
+          source.start = (...args) => { if (clips.has(source.buffer)) window.__chimes++; return start(...args); };
+          return source;
+        }
+      };
+      const read = Response.prototype.arrayBuffer;
+      Response.prototype.arrayBuffer = async function () {
+        const bytes = await read.call(this);
+        if (this.url.endsWith('/audio/wibs-message-notification.mp3')) window.__notificationBytes = bytes;
+        return bytes;
+      };
     });
     await Promise.all([alice.goto(fixture.base+'/'),bob.goto(fixture.base+'/')]);
     for (const page of [alice,bob]) await page.waitForFunction(() => window.repoMessaging && repoAccount.state.social?.friends?.length);
@@ -84,12 +104,12 @@ const {createFixture} = require('./messaging-test-server.cjs');
     await alice.getByRole('button',{name:'Send message',exact:true}).click();
     await bob.waitForFunction(() => repoMessaging.getState().unread===1);
     assert.equal(fixture.sql.prepare('SELECT read_b FROM social_conversations').get().read_b,0);
-    assert.equal(await bob.evaluate(() => window.__chimes),2);
+    assert.equal(await bob.evaluate(() => window.__chimes),1);
     await bob.evaluate(() => { window.__testPrefs.muted=true; });
     await alice.getByRole('textbox',{name:'Message',exact:true}).fill('Muted notifications stay silent.');
     await alice.getByRole('button',{name:'Send message',exact:true}).click();
     await bob.waitForFunction(() => repoMessaging.getState().unread===2);
-    assert.equal(await bob.evaluate(() => window.__chimes),2);
+    assert.equal(await bob.evaluate(() => window.__chimes),1);
     await bob.evaluate(() => dispatchEvent(new CustomEvent('repo-launcher-portal-visibility',{detail:{visible:true}})));
     await bob.waitForFunction(() => repoMessaging.getState().unread===0);
     assert(fixture.sql.prepare('SELECT read_b FROM social_conversations').get().read_b>0);

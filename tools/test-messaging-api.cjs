@@ -5,12 +5,14 @@ const { randomUUID } = require('node:crypto');
 const root = path.resolve(__dirname, '..');
 async function loadAPI({ callsEnabled = true } = {}) {
   const source = fs.readFileSync(path.join(root, 'functions/api/social/[[path]].js'), 'utf8').replace("import config from '../../../dashboard-config.json';", "const config=" + JSON.stringify({url:'https://auth.test',key:'test-public-key',socialCallsEnabled:callsEnabled}) + ";");
-  const resolved=source.replace("'../../../lib/chat-images.mjs'",JSON.stringify(require('node:url').pathToFileURL(path.join(root,'lib/chat-images.mjs')).href)).replace("'../../../lib/chat-typing.mjs'",JSON.stringify(require('node:url').pathToFileURL(path.join(root,'lib/chat-typing.mjs')).href));
+  const resolved=source.replace(/'\.\.\/\.\.\/\.\.\/lib\/(chat-images|chat-typing|community-inbox)\.mjs'/g,
+    (_,name)=>JSON.stringify(require('node:url').pathToFileURL(path.join(root,'lib',name+'.mjs')).href));
   return (await import('data:text/javascript;base64,' + Buffer.from(resolved).toString('base64'))).onRequest;
 }
 function makeDatabase() {
   const sql = new DatabaseSync(':memory:');
   for (const file of ['dashboard-social-schema.sql', 'dashboard-messaging-schema.sql', 'dashboard-chat-extras-schema.sql','dashboard-community-schema.sql','dashboard-community-profile-schema.sql','dashboard-chat-images-schema.sql','dashboard-chat-typing-schema.sql']) sql.exec(fs.readFileSync(path.join(root, file), 'utf8'));
+  sql.exec(fs.readFileSync(path.join(root,'dashboard-community-unread-schema.sql'),'utf8'));
   sql.exec(fs.readFileSync(path.join(root,'dashboard-chat-efficiency-schema.sql'),'utf8').replace(/CREATE INDEX IF NOT EXISTS achievement_unlocks_by_achievement[^;]+;/,''));
   const hooks = { beforeQuery: null };
   const prepare = (query, values = []) => {
@@ -50,6 +52,40 @@ async function run() {
   const send = (f, who = 'alice', username = 'bob', text = 'Hello', clientId = randomUUID()) => f.call(who, 'messages', { username, text, clientId });
   const start = (f, who = 'alice', username = 'bob', clientId = randomUUID()) => f.call(who, 'calls', { username, kind: 'audio', clientId });
   const signal = (f, who, callId, type, data, clientId = randomUUID()) => f.call(who, 'calls/' + callId + '/signals', { type, data, clientId });
+  await fixture(async f => {
+    const route = 'inbox?limit=50&community=1';
+    const post = text => f.sql.prepare("INSERT INTO community_messages(channel_id,sender_id,sender_name,client_id,text,created_at) VALUES('general',?,'bob',?,?,?)")
+      .run(f.users.bob, randomUUID(), text, Date.now());
+    post('Old group history');
+    assert.equal((await f.call('alice', route)).body.community.totalUnread, 0);
+    post('New group message');
+    await send(f, 'bob', 'alice', 'Direct message');
+    const call = (await start(f, 'bob', 'alice')).body.call;
+    f.requests.length = 0;
+    const shared = await f.call('alice', route);
+    assert.equal(shared.status, 200);
+    assert.equal(shared.body.call.id, call.id);
+    assert.equal(shared.body.totalUnread, 1);
+    assert.equal(shared.body.community.totalUnread, 1);
+    assert.equal(shared.body.community.channels[0].lastMessage.text, 'New group message');
+    assert.deepEqual(f.requests.map(r => new URL(r.url).pathname), ['/auth/v1/user','/rest/v1/rpc/get_my_character']);
+    assert.equal((await f.call('alice','inbox')).body.community, undefined);
+    assert.equal((await f.call('alice',route+'&before=20')).body.community, undefined);
+    assert.equal((await f.call('invalid', route)).status, 401);
+    assert.equal((await f.call('alice',route,undefined,{headers:{Origin:'https://elsewhere.test'}})).status, 403);
+    f.sql.prepare("INSERT INTO dashboard_blocks VALUES('alice','bob')").run();
+    const blocked = await f.call('alice',route);
+    assert.equal(blocked.body.call, null);
+    assert.equal(blocked.body.totalUnread, 0);
+    assert.equal(blocked.body.community.totalUnread, 0);
+    assert.equal(blocked.body.community.channels[0].lastMessage, null);
+    f.sql.exec('DROP TABLE community_reads');
+    const partial = await f.call('alice',route);
+    assert.equal(partial.status, 200);
+    assert.equal(partial.body.community, undefined);
+    f.sql.prepare("UPDATE social_rate_limits SET count=180,window_start=? WHERE user_id=? AND scope='requests'").run(Math.floor(Date.now()/60000),f.users.alice);
+    assert.equal((await f.call('alice',route)).status, 429);
+  });
   await fixture(async f => {
     const first=(await send(f)).body.message;
     const conversationId=f.sql.prepare('SELECT conversation_id FROM social_messages WHERE id=?').get(first.id).conversation_id;

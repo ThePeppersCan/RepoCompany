@@ -9,6 +9,7 @@ class Preferences {
     this.file = file;
     this.automaticGameUpdates = true;
     this.discordPresence = true;
+    this.fastLaunch = false;
     this.writes = Promise.resolve();
   }
   async init() {
@@ -17,13 +18,18 @@ class Preferences {
       if (value?.version === 1) {
         if (typeof value.automaticGameUpdates === 'boolean') this.automaticGameUpdates = value.automaticGameUpdates;
         if (typeof value.discordPresence === 'boolean') this.discordPresence = value.discordPresence;
+        if (typeof value.fastLaunch === 'boolean') this.fastLaunch = value.fastLaunch;
       }
     } catch (error) {
       if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
     }
     return this;
   }
-  snapshot() { return { automaticGameUpdates: this.automaticGameUpdates, discordPresence: this.discordPresence }; }
+  snapshot() { return { automaticGameUpdates: this.automaticGameUpdates, discordPresence: this.discordPresence, fastLaunch: this.fastLaunch }; }
+  setFastLaunch(value) {
+    if (typeof value !== 'boolean') return Promise.reject(new TypeError('Fast launch must be on or off.'));
+    return this._set('fastLaunch', value);
+  }
   setAutomaticGameUpdates(value) {
     if (typeof value !== 'boolean') return Promise.reject(new TypeError('Automatic game updates must be on or off.'));
     return this._set('automaticGameUpdates', value);

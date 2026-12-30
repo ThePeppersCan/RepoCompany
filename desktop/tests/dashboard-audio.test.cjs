@@ -5,10 +5,23 @@ function fixture(visible){
  const events=new Map(),tracks=[],frames=new Map(),storage=new Map();let frame=0;
  const toggle={setAttribute(){},querySelector:()=>({style:{}}),dataset:{},addEventListener:(name,fn)=>events.set('toggle:'+name,fn)};
  const document={hidden:false,documentElement:{dataset:visible===undefined?{}:{repoPortalVisible:String(visible)}},querySelector:()=>toggle,addEventListener:(name,fn)=>events.set(name,fn)};
- const context=vm.createContext({document,Audio:class{constructor(){this.dataset={};this.paused=true;tracks.push(this);}play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>1000},requestAnimationFrame:fn=>{frames.set(++frame,fn);return frame;},cancelAnimationFrame:id=>frames.delete(id),addEventListener:(name,fn)=>events.set(name,fn)});
+ class Audio extends EventTarget {
+   constructor(){super();this.dataset={};this.paused=true;tracks.push(this);}
+   getAttribute(name){return name==='src'?this.src:null;}
+   play(){this.paused=false;return Promise.resolve();}
+   pause(){this.paused=true;}
+ }
+ const context=vm.createContext({document,Audio,setTimeout,clearTimeout,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>1000},requestAnimationFrame:fn=>{frames.set(++frame,fn);return frame;},cancelAnimationFrame:id=>frames.delete(id),addEventListener:(name,fn)=>events.set(name,fn)});
  context.window=context;vm.runInContext(source,context);
  return {audio:context.dashboardAudio,document,storage,tracks,context,emit:name=>events.get(name)?.({isTrusted:true,target:{}}),track:name=>tracks.find(t=>t.dataset.sound===name),visibility:value=>{document.documentElement.dataset.repoPortalVisible=String(value);events.get('repo-launcher-portal-visibility')();}};
 }
+test('an unavailable seasonal track falls back without starting playback while the portal is hidden',()=>{
+ const h=fixture(false), music=h.track('music'), original=music.src;
+ h.context.repoWinter={theme:'christmas'};h.emit('repo-winter-change');
+ assert.notEqual(music.src,original);
+ music.error={code:4};music.dispatchEvent(new Event('error'));
+ assert.equal(music.src,original);assert.equal(music.paused,true);
+});
 test('native game cover stops music and disc immediately even while document stays visible and animation frames stop',()=>{
  const h=fixture(true);h.emit('pointerdown');h.audio.spin(true);assert.equal(h.track('music').paused,false);assert.equal(h.track('spin').paused,false);
  h.visibility(false);assert.equal(h.document.hidden,false);

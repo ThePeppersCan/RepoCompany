@@ -262,6 +262,15 @@ function initialize() {
       row.innerHTML='<div><b>Show games on Discord</b><p id="launcher-discord-description">Let Discord show the game you launch and how long you have been playing. Your account details, saves and scores stay private.</p></div><button id="launcher-discord-toggle" type="button" class="account-switch" role="switch" aria-label="Show games on Discord" aria-describedby="launcher-discord-description launcher-discord-status"><span></span></button>';
       const status=document.createElement('p');status.id='launcher-discord-status';status.setAttribute('role','status');section.append(row,status);
     }
+    if(!section.querySelector('#launcher-fast-launch-toggle')){
+      const row=document.createElement('div');row.className='account-settings-row';
+      row.innerHTML='<div><b>Fast launch</b><p id="launcher-fast-description">Skip the disc and logo animations when opening games on this computer.</p></div><button id="launcher-fast-launch-toggle" type="button" class="account-switch" role="switch" aria-label="Fast launch" aria-describedby="launcher-fast-description"><span></span></button>';
+      section.querySelector('#launcher-update-settings-note').after(row);
+    }
+    const fast=state.preferences?.fastLaunch===true,fastButton=section.querySelector('#launcher-fast-launch-toggle');
+    if(fastButton.getAttribute('aria-checked')!==String(fast))fastButton.setAttribute('aria-checked',String(fast));
+    fastButton.disabled=[...pending].some(key=>key.startsWith('fast-launch:'));
+    actions.set(fastButton,{action:'fast-launch',id:!fast});
     const enabled=state.preferences?.automaticGameUpdates!==false,button=section.querySelector('#launcher-auto-update-toggle');
     if(button.getAttribute('aria-checked')!==String(enabled))button.setAttribute('aria-checked',String(enabled));
     button.disabled=[...pending].some(key=>key.startsWith('automatic-game-updates:'));
@@ -354,13 +363,20 @@ function initialize() {
         setLibrary(false);await invoke('navigate','account');
         const start=Date.now();const openLogin=()=>{const button=document.querySelector('#account-menu [data-login]');if(button&&button.getBoundingClientRect().width>0){button.click();return;}if(Date.now()-start<5000)setTimeout(openLogin,100);};openLogin();
       } else {
-        if(action==='play')await presentGameLaunch(id);
-        const next=await invoke(action,id);if(next&&typeof next==='object'&&next.catalog)receive(next);
+        let value=id;
+        if(action==='play'&&!running(id)&&!state.preferences?.fastLaunch&&document.documentElement.dataset.repoLaunchPresentation==='1'){
+          // Both the isolated click and the completed transition are required.
+          // No account information crosses the preload boundary.
+          const [ticket]=await Promise.all([invoke('prepare-play',id),presentGameLaunch(id)]);
+          value={id,ticket};
+        }
+        const next=await invoke(action,value);if(next&&typeof next==='object'&&next.catalog)receive(next);
         const demo=action==='play-web'?demos().find(demo=>demo.id===id):null;
         if(demo?.embedded)embeddedDemo={id,seen:false,runtime:demo.runtime||'legacy',origin:demo.origin};
         if(action==='refresh')toast('Your games and account have been checked for updates.');
         if(action==='automatic-game-updates')toast(id?'Automatic game updates are on.':'Automatic game updates are off. You can still update games from Library.');
         if(action==='discord-presence')toast(id?'Discord game activity is on.':'Discord game activity is off.');
+        if(action==='fast-launch')toast(id?'Fast launch is on.':'Fast launch is off.');
       }
     } catch(error){toast(error?.message||String(error));}
     finally{if(action==='play')dispatchEvent(new Event('repo-launch-presentation-reset'));pending.delete(token);schedule();}
@@ -368,7 +384,7 @@ function initialize() {
   let mediaWasOnline=false;
   function receive(next){if(!next||typeof next!=='object')return;state={...state,...next};const compRunNative=String(games().some(game=>game.id==='comp-run'&&game.installable));if(document.documentElement.dataset.repoCompRunNative!==compRunNative)document.documentElement.dataset.repoCompRunNative=compRunNative;if(next.externalActivity)dispatchEvent(new CustomEvent('repo-registered-games',{detail:next.externalActivity.registered||[]}));const mediaOnline=next.account?.status==='online';if(mediaOnline&&!mediaWasOnline){mediaWasOnline=true;dispatchEvent(new Event('repo-media-request'));dispatchEvent(new Event('repo-messaging-request'));}else if(!mediaOnline)mediaWasOnline=false;document.documentElement.dataset.repoMessageOverlay=String(!!next.messageOverlay);if(typeof next.portalVisible==='boolean')publishPortalVisibility(next.portalVisible);schedule();}
 
-  // Capture the trusted click, then run the site's disc/sound/curtain before IPC.
+  // Only a trusted click can request a launch or change a native setting.
   addEventListener('click',event=>{
     const element=event.target instanceof Element?event.target.closest('button,a'):null;if(!element)return;
     if(element.dataset.launcherActivityAction){event.preventDefault();event.stopImmediatePropagation();if(!event.isTrusted||element.disabled)return;const action=element.dataset.launcherActivityAction;if(action==='add')void request('activity-add',document.getElementById('rc-registered-game-name')?.value||'');else if(action==='remove')void request('activity-remove',element.dataset.activityGame);return;}

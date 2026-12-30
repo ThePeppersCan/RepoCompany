@@ -867,6 +867,66 @@ test('Morogue exit closes immediately without a warning, saving or retaining a h
   assert.deepEqual(h.activity, ['loaded', 'start:morogue', 'stop:morogue']);
 });
 
+test('fast launch keeps the game muted and hidden until DOM ready, without waiting for an intro', async () => {
+  for(const id of ['moratales','morogue','manager']){
+    const h=nativePresenceHarness({pendingLoad:true,completeManagerIntro:false});
+    h.run('preferences={snapshot:()=>({fastLaunch:true})};portalSession=async()=>({user:{id:account.identity}});');
+    const opening=h.run('play('+JSON.stringify(id)+')');
+    await new Promise(r=>setImmediate(r));
+    const view=h.windows[0];
+    assert.equal(view.visible,false);assert.equal(view.muted,true);
+    assert.equal(h.run('state().activeGame.introId'),null);
+    view.webContents.emit('dom-ready');
+    assert.equal(view.visible,true);assert.equal(view.muted,false);
+    view.finishLoad();await opening;view.close();
+  }
+});
+
+test('fast launch can be cancelled before DOM readiness without prompting for a save', async () => {
+  const h=nativePresenceHarness({pendingLoad:true,completeManagerIntro:false});
+  h.run('preferences={snapshot:()=>({fastLaunch:true})}');
+  h.dialogs.showMessageBox=async()=>{throw Error('Unready games cannot save.');};
+  const opening=h.run('play("manager")');
+  await new Promise(r=>setImmediate(r));
+  const view=h.windows[0];
+  await h.run('exitCurrentGame()');
+  view.finishLoad();await opening;
+  assert.equal(view.destroyed,true);
+  assert.equal(h.run('games.size'),0);
+  assert.deepEqual(h.activity,['loaded','stop:manager']);
+});
+
+test('quick workspace actions wait until the portal finishes loading the community scripts', async () => {
+  for(const [command,name] of [['messages','repoMessaging'],['wibsworth','repoWibsworth'],['reparty','repoReparty']]){
+    const h=nativePresenceHarness(),calls=[];
+    const window={repoCommunityPending:true,[name]:{open:()=>calls.push('open')}};
+    h.contents.executeJavaScript=script=>vm.runInNewContext(script,{window,setTimeout:resume=>{
+      calls.push('wait');window.repoCommunityPending=false;resume();
+    }});
+    await h.run('executeCommand('+JSON.stringify(command)+')');
+    assert.deepEqual(calls,['wait','open']);
+  }
+});
+
+test('a prepared launch checks once, is bound to its game and rejects stale sessions and replays', async () => {
+  const h=nativePresenceHarness(),sender={sender:h.contents,senderFrame:h.frame};
+  let checks=0;
+  h.context.fixture.account.requireOnline=async()=>{checks++;return 'original-account';};
+  h.run('portalSession=async()=>({user:{id:account.identity},access_token:account.token})');
+  await assert.rejects(h.invoke({...sender,senderFrame:{}},'prepare-play','manager'),/belongs to/);
+  const ticket=await h.invoke(sender,'prepare-play','manager');
+  assert.equal(typeof ticket,'string');assert.equal(h.windows.length,0);
+  await assert.rejects(h.invoke(sender,'play',{id:'moratales',ticket}),/expired/);
+  await h.invoke(sender,'play',{id:'manager',ticket});
+  assert.equal(checks,1);assert.equal(h.windows.length,1);
+  h.windows[0].close();
+  await assert.rejects(h.invoke(sender,'play',{id:'manager',ticket}),/expired/);
+  const stale=await h.invoke(sender,'prepare-play','manager');
+  h.run('account.token="rotated"');
+  await assert.rejects(h.invoke(sender,'play',{id:'manager',ticket:stale}),/account changed/);
+  assert.equal(h.windows.length,1);
+});
+
 test('All three games require both their own completed intro and a ready game document', async () => {
   for (const gameId of ['morogue','moratales','manager']) for (const first of ['document','intro']) {
     const h=nativePresenceHarness({pendingLoad:true,completeManagerIntro:false});h.run('portalSession=async()=>({user:{id:"original-account"}});');

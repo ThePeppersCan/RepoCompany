@@ -94,6 +94,7 @@ async function fixtureFetch(input, init = {}) {
   }
   if (url.origin === 'https://repocompany.uk' || url.origin === 'https://www.repocompany.uk') {
     if (url.pathname === '/') return new Response(portal, { headers: { 'Content-Type': 'text/html' } });
+    if (url.pathname === '/api/dashboard/identity') return json({ username: 'LauncherTest', profile: { display_name: 'Launcher Test' } });
     if (url.pathname === '/api/dashboard/state') return json({ username: 'LauncherTest', profile: { display_name: 'Launcher Test', repo_score: stats.achievementFacts.length }, activity: [], friends: [] });
     if (url.pathname === '/api/dashboard/play' || url.pathname === '/api/dashboard/playtime' || url.pathname === '/api/dashboard/presence') return json({ ok: true });
     if (url.pathname === '/api/characters/moratales') {

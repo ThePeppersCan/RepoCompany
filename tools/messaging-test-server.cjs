@@ -62,7 +62,7 @@ async function createFixture(fixtureOptions={}){
   const source=fs.readFileSync(path.join(root,'functions/api/voice/[[path]].js'),'utf8').replace("import config from '../../../dashboard-config.json';",'const config='+JSON.stringify(config)+';');
   onVoiceRequest=(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))).onRequest;
  }
- const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.gif':'image/gif','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.mp3':'audio/mpeg','.woff2':'font/woff2'};
+ const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.gif':'image/gif','.png':'image/png','.webp':'image/webp','.webm':'video/webm','.jpg':'image/jpeg','.svg':'image/svg+xml','.mp3':'audio/mpeg','.woff2':'font/woff2'};
  const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://127.0.0.1');let response;
   if(url.pathname==='/api/profile-picture'){
    const chunks=[];for await(const b of req)chunks.push(b);response=await onPictureRequest({request:new Request(base+req.url,{method:req.method,headers:req.headers,...(req.method==='POST'?{body:Buffer.concat(chunks)}:{})}),env});
@@ -86,7 +86,7 @@ async function createFixture(fixtureOptions={}){
   }else if(url.pathname.startsWith('/api/dashboard/')){
    const who=Object.entries(sessions).find(([,s])=>req.headers.authorization==='Bearer '+s.access_token)?.[0];
    if(!who)response=Response.json({error:'Sign in'},{status:401});
-   else if(['/api/dashboard/state','/api/dashboard/profile','/api/dashboard/avatar'].includes(url.pathname)){const chunks=[];for await(const b of req)chunks.push(b);response=await onDashboardRequest({request:new Request(base+req.url,{method:req.method,headers:req.headers,...(req.method==='POST'?{body:Buffer.concat(chunks)}:{})}),env,params:{path:url.pathname.split('/').at(-1)}});}
+   else if(['/api/dashboard/identity','/api/dashboard/state','/api/dashboard/profile','/api/dashboard/avatar'].includes(url.pathname)){const chunks=[];for await(const b of req)chunks.push(b);response=await onDashboardRequest({request:new Request(base+req.url,{method:req.method,headers:req.headers,...(req.method==='POST'?{body:Buffer.concat(chunks)}:{})}),env,params:{path:url.pathname.split('/').at(-1)}});}
    else if(url.pathname.endsWith('/state')){const friends=sql.prepare("SELECT CASE WHEN player_a=? THEN player_b ELSE player_a END username,status,requester FROM dashboard_friendships WHERE player_a=? OR player_b=?").all(who,who,who).map(f=>({...f,display_name:f.username[0].toUpperCase()+f.username.slice(1),online:1,repo_score:120}));response=Response.json({username:who,profile:{display_name:who[0].toUpperCase()+who.slice(1),bio:'Ready for another adventure.',repo_score:120},friends,blocks:[],activity:[],friend_activity:[]})}
    else if(url.pathname.endsWith('/profile'))response=Response.json({username:'bob',relationship:'accepted',profile:{username:'bob',display_name:'Bob',repo_score:120,online:1},activity:[{game:'morogue',played_ms:3600000,last_played:Date.now()}],mutual_friends:[]});
    else response=Response.json({ok:true});
@@ -96,7 +96,7 @@ async function createFixture(fixtureOptions={}){
    const who=Object.entries(sessions).find(([,s])=>req.headers.authorization==='Bearer '+s.access_token)?.[0];
    response=who?Response.json({verified:true,email:who+'@example.invalid',canApprove:false}):Response.json({error:'Sign in'},{status:401});
   }else if(url.pathname.startsWith('/api/'))response=Response.json({characters:[],slots:[],achievements:[]});
-  else{let file=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));if(!fs.existsSync(file)&&['repo-login-template.js','repo-game-loader.js'].includes(path.basename(file)))file=path.join(root,'dist',path.basename(file));if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});fs.createReadStream(file).pipe(res);return;}
+  else{let file=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));if(!fs.existsSync(file)&&/^\/(?:repo-(?:login-template|game-loader)\.js|assets\/rc-glass-[a-f0-9]{12}\.web[pm])$/.test(url.pathname))file=path.join(root,'dist',url.pathname.slice(1));if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});fs.createReadStream(file).pipe(res);return;}
   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));
  }catch(error){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'Fixture failure: '+error.message}));}});
  let base;await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;

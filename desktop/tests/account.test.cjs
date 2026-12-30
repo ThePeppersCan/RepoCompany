@@ -6,6 +6,21 @@ const config = { authOrigin: 'https://auth.test', portalOrigin: 'https://portal.
 const session = { access_token: 'test-access-token', user: { id: 'player-one' } };
 function setup(handler, getSession = async () => session) { return new Account({ config, getSession, fetchImpl: handler }); }
 const good = async url => new Response(JSON.stringify(url.includes('/auth/v1/user') ? { id: 'player-one' } : url.includes('/api/dashboard') ? { username: 'Tester', profile: { display_name: 'Test player' } } : { id: 'player-one' }));
+test('uses lean profile verification and only falls back on an absent endpoint', async () => {
+  for (const status of [200, 404, 401, 403, 409, 503]) {
+    const urls = [];
+    const account = setup(async url => {
+      if (url.startsWith(config.portalOrigin)) urls.push(new URL(url).pathname);
+      if (url.endsWith('/identity') && status !== 200) return new Response('{}', {status});
+      return good(url);
+    });
+    const state = await account.refresh();
+    assert.deepEqual(urls, status === 404 ? ['/api/dashboard/identity', '/api/dashboard/state'] : ['/api/dashboard/identity']);
+    assert.equal(state.status, [200, 404].includes(status) ? 'online' : 'offline');
+    if (state.status === 'online') assert.equal(state.displayName, 'Test player');
+    else assert.equal(account.token, null);
+  }
+});
 test('verifies existing identity and profile, never publishes tokens in renderer state', async () => {
   const account = setup(good); await account.refresh();
   assert.equal(await account.requireOnline('https://morogue.test'), 'player-one');

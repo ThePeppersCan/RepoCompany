@@ -31,6 +31,10 @@ async function run(){
     await shell.screenshot({path:path.join(output,'sign-in-small.png'),timeout:10000});
     await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1480,940));
     await shell.emulateMedia({reducedMotion:'reduce'});
+    // The matchMedia change handler runs on the renderer's next frame.
+    await shell.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      !document.querySelector('.website-fallback .rc-playing') &&
+      [...document.querySelectorAll('.website-fallback video')].every(video=>video.paused),null,{timeout:3000});
     assert.equal(await shell.locator('.website-fallback .rc-playing').count(), 0);
     assert.equal(await shell.locator('.entry-atmosphere').evaluate(e=>getComputedStyle(e,'::before').animationName),'none');
     await shell.emulateMedia({reducedMotion:'no-preference'});
@@ -50,12 +54,12 @@ async function run(){
     await portalEval('finishLogin();true');await shell.waitForFunction(async()=> (await repoLauncher.getState()).account.status==='online' && !(await repoLauncher.getState()).signingIn);
     assert.equal(await hiddenPortal(),false);assert.equal(await shell.locator('#sign-in-password').inputValue(),'');
     report.checks.push('native sign-in uses existing website session; hides collection while verifying; clears password');
-    await shell.evaluate(async()=>{await repoLauncher.setAutomaticGameUpdates(false);await repoLauncher.setDiscordPresence(false);});
+    await shell.evaluate(async()=>{await repoLauncher.setAutomaticGameUpdates(false);await repoLauncher.setDiscordPresence(false);await repoLauncher.setFastLaunch(true);});
     await app.close();app=null;shell=await start();await shell.waitForFunction(async()=> (await repoLauncher.getState()).account.status==='online');
     await shell.waitForTimeout(300);
     assert.equal(await hiddenPortal(),false);report.checks.push('verified remembered session opens collection without asking again');
-    assert.deepEqual(await shell.evaluate(async()=> (await repoLauncher.getState()).preferences),{automaticGameUpdates:false,discordPresence:false});
-    report.checks.push('authenticated update and Discord settings persist across restart');
+    assert.deepEqual(await shell.evaluate(async()=> (await repoLauncher.getState()).preferences),{automaticGameUpdates:false,discordPresence:false,fastLaunch:true});
+    report.checks.push('authenticated update, Fast launch and Discord settings persist across restart');
     await app.evaluate(()=>{globalThis.__repoLauncherTestServices.stats.offline=true;});
     await shell.evaluate(()=>repoLauncher.refresh());assert.equal(await hiddenPortal(),true);
     await shell.locator('#connection-actions').waitFor({state:'visible'});

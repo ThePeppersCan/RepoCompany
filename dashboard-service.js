@@ -30,7 +30,11 @@
     if(revision!==generation)return;
     if(error||!user){Object.assign(state,{user:null,character:null,bank:null,cards:[],slabs:[],frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null,error:'',collectionError:'',socialError:''});return;}
     if(state.user?.id!==user.id)Object.assign(state,{bank:null,cards:[],slabs:[],frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null});
-    state.user=user;state.character=await rpc('get_my_character');if(!state.character)throw new Error('Your player profile could not be loaded. Please try signing in again.');
+    const character=await rpc('get_my_character');
+    if(revision!==generation)return;
+    if(!character)throw new Error('Your player profile could not be loaded. Please try signing in again.');
+    state.user=user;state.character=character;
+    dispatchEvent(new Event('repo-collection-ready'));
     const results=await Promise.allSettled([rpc('get_my_bank'),rpc('get_my_quidditch_tcg_collection'),rpc('get_my_rcg_slab_binder_view'),rpc('get_my_world_cup_pack_event_state',{p_username:state.character.username})]);
     if(revision!==generation)return;
     state.bank=results[0].status==='fulfilled'?results[0].value:null;

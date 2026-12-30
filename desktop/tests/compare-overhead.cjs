@@ -57,7 +57,7 @@ async function bench(root) {
       await portal.evaluate(()=>dispatchEvent(new Event('repo-account-state')));
       await wait(320);
     }
-    qa.accountChecks=(await requests()).slice(req).filter(url=>url.endsWith('/api/dashboard/state')||url.endsWith('/auth/v1/user')).length;
+    qa.accountChecks=(await requests()).slice(req).filter(url=>url.endsWith('/api/dashboard/identity')||url.endsWith('/api/dashboard/state')||url.endsWith('/auth/v1/user')).length;
     await portal.evaluate(()=>{document.querySelector('#account-menu').showModal();document.querySelector('#launcher-library-tab').click();});
     await portal.waitForFunction(()=>document.querySelectorAll('#launcher-library-panel img').length===6);
     qa.open=await portal.locator('#launcher-library-panel img').count();

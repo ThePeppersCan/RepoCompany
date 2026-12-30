@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS dashboard_friendships (
  PRIMARY KEY(player_a,player_b),
  CHECK(player_a < player_b)
 );
+CREATE INDEX IF NOT EXISTS idx_friend_reverse ON dashboard_friendships(player_b,player_a);
 CREATE TABLE IF NOT EXISTS dashboard_blocks (
  blocker TEXT NOT NULL COLLATE NOCASE,
  blocked TEXT NOT NULL COLLATE NOCASE,

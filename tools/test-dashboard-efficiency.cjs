@@ -9,7 +9,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{DatabaseSync}=
  const sql=new DatabaseSync(':memory:');
  for(const file of ['dashboard-social-schema.sql','dashboard-playtime-schema.sql','dashboard-avatar-schema.sql','dashboard-frames-schema.sql','dashboard-profile-pictures-schema.sql','dashboard-privacy-schema.sql'])sql.exec(fs.readFileSync(file,'utf8'));
  const prepare=(query,values=[])=>({bind(...args){return prepare(query,args);},async first(){return sql.prepare(query).get(...values)||null;},async all(){return {results:sql.prepare(query).all(...values)};},async run(){return sql.prepare(query).run(...values);}});
- const env={DASHBOARD_DB:{prepare}};
+ const queries=[];
+ const env={DASHBOARD_DB:{prepare(query){queries.push(query);return prepare(query);}}};
  const nativeFetch=global.fetch;
  global.fetch=async(url,options)=>{
   const name=options.headers.Authorization.slice(7);
@@ -23,6 +24,18 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{DatabaseSync}=
   return {status:response.status,body:await response.json()};
  };
  try{
+  // Fresh and upgraded databases both support indexed lookups by either player.
+  const verifyIndex=()=>assert.deepEqual(sql.prepare('PRAGMA index_info(idx_friend_reverse)').all().map(row=>row.name),['player_b','player_a']);
+  verifyIndex();
+  sql.exec('DROP INDEX idx_friend_reverse');
+  for(let n=0;n<2;n++)sql.exec(fs.readFileSync('dashboard-friendships-index.sql','utf8'));
+  verifyIndex();
+  assert.equal((await call('launcher','identity')).status,200);
+  sql.prepare('UPDATE dashboard_players SET display_name=? WHERE username=?').run('Player Name','launcher');
+  queries.length=0;
+  assert.deepEqual(await call('launcher','identity'),{status:200,body:{username:'launcher',profile:{display_name:'Player Name'}}});
+  assert.equal(queries.length,1,'Linked launcher accounts only read their own player row');
+  assert.match(queries[0],/^SELECT user_id,display_name FROM dashboard_players/);
   assert.equal((await call('alice','state')).status,200,'New players are registered');
   sql.exec('CREATE TABLE identity_updates(n INTEGER);INSERT INTO identity_updates VALUES(0);CREATE TRIGGER count_identity AFTER UPDATE OF user_id ON dashboard_players BEGIN UPDATE identity_updates SET n=n+1;END;');
   const before=sql.prepare('SELECT total_changes() n').get().n;
@@ -39,6 +52,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{DatabaseSync}=
   assert.equal(sql.prepare('SELECT n FROM identity_updates').get().n,1);
   sql.prepare('INSERT INTO dashboard_players(username,user_id,display_name) VALUES(?,?,?)').run('conflict','another-owner','Existing');
   const conflictBefore=sql.prepare('SELECT total_changes() n').get().n;
+  assert.equal((await call('conflict','identity')).status,409);
   assert.equal((await call('conflict','state')).status,409);
   assert.equal((await call('conflict','presence',{online:true})).status,409);
   assert.equal(sql.prepare('SELECT total_changes() n').get().n,conflictBefore,'Conflicting identities cannot change profile or presence');

@@ -74,6 +74,7 @@
   }
   function openRequested() {
     if (!started || !requested || native() || !window.repoAccount?.state.user || document.documentElement.dataset.repoAuth !== 'ready') return;
+    if (overlay(requested) && window.repoCommunityPending) return;
     const name = requested; requested = '';
     if (name === 'wibsworth') window.repoWibsworth?.open();
     else if (name === 'wibs') window.repoMessaging?.open();
