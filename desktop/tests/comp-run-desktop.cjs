@@ -29,8 +29,12 @@ async function poll(fn,test,timeout=45000){const end=Date.now()+timeout;while(Da
   assert.deepEqual(await music(),{paused:true,volume:0,hidden:false,portalVisible:'false'});
   await portal.evaluate(()=>{dashboardAudio.reset();dashboardAudio.setMix('music',.8);});assert.equal((await music()).paused,true);
   report.checks.push('Real homepage music stops behind COMP-RUN while document.hidden stays false; audio settings cannot restart it');
-  await game.locator('#open-settings').click();await game.locator('#volume').fill('37');await game.locator('#settings-done').click();await game.locator('#choose-run').click();await game.locator('[data-course="uncrowned"]').click();await game.locator('#start-run').click();await game.keyboard.press('Space');
-  await game.waitForTimeout(2000);await game.keyboard.press('Escape');await game.locator('#pause').waitFor({state:'visible'});await game.screenshot({path:path.join(qa,'comp-run-pause.png')});report.checks.push('Opening skip, gameplay mouse capture and Escape pause');
+  await game.locator('#open-settings').click();await game.locator('#volume').fill('37');await game.locator('#settings-done').click();await game.locator('#choose-run').click();await game.locator('[data-course="uncrowned"]').click();await game.locator('#start-run').click();
+  // GPU shader preparation is asynchronous. Skip the intro only once it opens.
+  await game.locator('#opening').waitFor({state:'visible',timeout:90000});
+  await game.keyboard.press('Space');
+  await game.waitForFunction(()=>!document.querySelector('#hud').classList.contains('hidden')&&document.querySelector('#opening').classList.contains('hidden'));
+  await game.keyboard.press('Escape');await game.locator('#pause').waitFor({state:'visible'});await game.screenshot({path:path.join(qa,'comp-run-pause.png')});report.checks.push('Opening skip, gameplay mouse capture and Escape pause');
   const rpc=await game.evaluate(()=>window.repoGameAchievements.request('run-start',{courseId:'uncrowned',mode:'normal',season:'uncrowned-3',version:'2.8.0'}));assert(rpc.run);report.checks.push('Native ranked request through the authenticated main process');
   await game.evaluate(()=>{void window.REPO_LAUNCHER.requestExit();});await poll(()=>shell.evaluate(()=>window.repoLauncher.getState()),s=>!s.running.includes('comp-run'));
   await poll(music,s=>!s.paused&&s.volume>0&&s.portalVisible==='true');report.checks.push('Music resumes on returning to collection');

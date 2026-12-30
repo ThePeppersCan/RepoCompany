@@ -11,7 +11,14 @@ const root = path.resolve(__dirname, '..');
   const app = await _electron.launch({ executablePath: require('electron'), args: [root, '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'], env });
   const child = app.process(); let timeout;
   try {
-    const shell = await app.firstWindow(), errors = [];
+    // The hidden website view can be reported before the native shell.
+    const errors = [], deadlineForShell = Date.now() + 30000;
+    let shell;
+    while (!shell && Date.now() < deadlineForShell) {
+      shell = app.context().pages().find(page => page.url() === 'repo-launcher://app/index.html');
+      if (!shell) await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.ok(shell, 'The native launcher shell did not open');
     shell.on('pageerror', error => errors.push(error.message));
     const cdp = await app.context().newCDPSession(shell);
     cdp.on('Page.screencastFrame', frame => void cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => {}));
@@ -77,7 +84,13 @@ const root = path.resolve(__dirname, '..');
     await shell.screenshot({ path: path.join(output, 'restart-countdown.png') });
     await shell.reload(); await shell.waitForFunction(() => window.repoLauncher);
     assert.equal(await shell.evaluate(async () => (await repoLauncher.getState()).requiredUpdate.restartAt), deadline);
-    const exited = new Promise((resolve, reject) => { timeout = setTimeout(() => reject(Error('Mandatory update failed to close')), 20000); child.once('exit', code => resolve(code)); });
+    // Keep the original countdown deadline. Allow Windows to finish releasing
+    // the isolated browser processes after the verified restart handoff.
+    const exited = new Promise((resolve, reject) => {
+      if (child.exitCode !== null) return resolve(child.exitCode);
+      timeout = setTimeout(() => reject(Error('Mandatory update failed to close')), 90000);
+      child.once('exit', resolve);
+    });
     assert.equal(await exited, 0); clearTimeout(timeout);
     assert.deepEqual(JSON.parse(await fs.readFile(path.join(profile, 'handoff.json'), 'utf8')), { restart: true, windows: 0, contents: 0 });
     assert.deepEqual(errors, []);
