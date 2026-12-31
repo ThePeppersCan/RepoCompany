@@ -46,7 +46,14 @@ function fixture() {
       }
       if(name==='reparty_lobby_action')return Promise.resolve({data:params.p_action==='default'?{id}:{rooms:[],has_more:false}});
       switch(params.p_action) {
-        case 'snapshot':counts.polls++;break;
+        case 'snapshot':
+          counts.polls++;
+          if (snapshot.room.playlist_etag && params.p_data?.playlist_etag===snapshot.room.playlist_etag) {
+            const {playlists,...room}=snapshot.room;
+            counts.cacheHits=(counts.cacheHits||0)+1;
+            return Promise.resolve({data:structuredClone({...snapshot,room})});
+          }
+          break;
         case 'suno_next':counts.advances++;break;
         case 'playback':Object.assign(playback,params.p_data);snapshot.room.revision++;break;
       }
@@ -68,7 +75,7 @@ function fixture() {
   }};
 }
 
-async function run(browser,optimized) {
+async function run(browser,optimized,exercise) {
   const page=await browser.newPage({viewport:{width:1440,height:860}});
   const errors=[];
   page.setDefaultTimeout(6500);
@@ -100,7 +107,10 @@ async function run(browser,optimized) {
   });
   await page.goto(origin);
   const frame=page.frames()[1];
-  const studio = optimized && await frame.locator('html.studio').count() > 0;
+  // Recent baselines also use Studio. Compare both after the same idle
+  // transition so opening animation time never biases an idle comparison.
+  const studio = (optimized || exercise || process.argv.includes('--studio-pair')) &&
+    await frame.locator('html.studio').count() > 0;
   await frame.waitForFunction(selector=>window.repoRepartyPlayer?.getState().listening &&
     document.querySelectorAll(selector).length===4, studio ? '#participants .watch-ring:not([hidden])' :
       frames ? '.person .repo-avatar-frame img' : '#participants .person');
@@ -109,6 +119,12 @@ async function run(browser,optimized) {
     await frame.waitForSelector('html.studio-idle');
     await frame.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'));
   } else await page.waitForTimeout(1300);
+  if (exercise) {
+    const report=await exercise(frame, optimized);
+    assert.deepEqual(errors,[]);
+    await page.close();
+    return report;
+  }
   const cdp=await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
   const metrics=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
@@ -313,7 +329,7 @@ async function run(browser,optimized) {
   return result;
 }
 
-module.exports={fixture};
+module.exports={fixture,run};
 if(require.main===module)(async()=>{
   const browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:process.platform==='win32'?{channel:'msedge'}:{});
   try {
