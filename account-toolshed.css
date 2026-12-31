@@ -18,7 +18,9 @@ button.repo-sprout:focus-visible,#sprout-preview button:focus-visible{outline:2p
 #account-content .rt-page [data-open-sprout]{justify-content:center;border-radius:23%;transition:transform .22s}
 #account-content .rt-page [data-open-sprout]:hover{transform:scale(1.06)}
 #sprout-preview{position:fixed;border-radius:0;inset:0;margin:0;border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:#051d18;color:#fff}
-#sprout-preview::backdrop{background:transparent}
+/* A fullscreen page already covers the portal. The global dialog blur
+   would soften Home during the fade and snap clear on the last frame. */
+#sprout-preview::backdrop{background:transparent;backdrop-filter:none}
 #sprout-preview iframe{display:block;border:0;width:100%;height:100%}
 #sprout-preview button{
   position:absolute;z-index:1;margin:0;top:18px;right:max(26px,calc((100% - 1470px)/2));height:40px;width:40px;
