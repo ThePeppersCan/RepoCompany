@@ -15,9 +15,9 @@ window.RoyalSilk=class RoyalSilk{
  const canvas=document.createElement('canvas');
  canvas.width=canvas.height=1;canvas.setAttribute('aria-hidden','true');field.append(canvas);
  const ctx=canvas.getContext('2d');
- const covered=()=>!!document.querySelector('#sprout-preview[open]:not([data-leaving])');
- let underSprout=covered();
- const paused=()=>underSprout||document.hidden||!surface.open||!panel||document.documentElement.dataset.repoPortalVisible==='false';
+ const covered=()=>surface.hasAttribute('data-royal-covered')||!!document.querySelector('#sprout-preview[open]:not([data-leaving])');
+ let obscured=covered();
+ const paused=()=>obscured||document.hidden||!surface.open||!panel||document.documentElement.dataset.repoPortalVisible==='false';
  function measure(){
    if(!panel||!field.offsetHeight)return;
    const box=field.getBoundingClientRect(),sx=W/box.width,sy=H/box.height;
@@ -340,10 +340,12 @@ window.RoyalSilk=class RoyalSilk{
  };
  document.addEventListener('visibilitychange',visibility);
  window.addEventListener('repo-launcher-portal-visibility',visibility);
- window.addEventListener('repo-sprout-visibility',()=>{
-   underSprout=covered();
+ const syncCover=()=>{
+   obscured=covered();
    visibility();
- });
+ };
+ window.addEventListener('repo-sprout-visibility',syncCover);
+ window.addEventListener('repo-account-cover',syncCover);
  reduceMotion.addEventListener('change',()=>{
    if(reduceMotion.matches){thread.route=null;effect?.cancel()}
    thread.last=0;thread.wake();

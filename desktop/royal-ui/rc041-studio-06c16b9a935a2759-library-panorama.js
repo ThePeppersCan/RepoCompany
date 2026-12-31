@@ -661,7 +661,8 @@
     }
     return bank.get(key);
   }
-  const active=()=>!media.matches&&!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false';
+  const active=()=>!media.matches&&!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false'&&
+    !document.getElementById('account-menu')?.hasAttribute('data-royal-covered');
   const visible=button=>active()&&button.isConnected&&!button.closest('[inert],[hidden],dialog:not([open])')&&button.matches(':hover');
   let warming=null;
   async function warmShelf(){
@@ -789,6 +790,7 @@
   window.addEventListener('blur',leave);
   document.addEventListener('visibilitychange',syncShelf);
   window.addEventListener('repo-library-visibility',syncShelf);
+  window.addEventListener('repo-account-cover',syncShelf);
   window.addEventListener('repo-launcher-portal-visibility',syncShelf);
   document.documentElement.dataset.repoPanorama='1';
   dispatchEvent(new Event('repo-panorama-ready'));

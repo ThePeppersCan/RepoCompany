@@ -6,7 +6,13 @@ html[data-repo-launcher="true"] #dashboard.studio #case-stack[data-case-count="8
   clip-path:inset(88px 48px 143px 349px);
 }
 html[data-repo-surface-hidden="true"] #studio-snow>div,
+html[data-repo-surface-hidden="true"] .repo-sprout.motion-ready:hover,
+html[data-repo-surface-hidden="true"] .repo-call-avatar::before,
+html[data-repo-surface-hidden="true"] .repo-call-avatar::after,
+html[data-repo-surface-hidden="true"] :is(.wm-flight-sky use,.wm-lines,.repo-typing-dots i,.avatar-atmosphere i,.panel-atmosphere,.panel-atmosphere i,.gallery-atmosphere),
 html[data-repo-surface-hidden="true"] #account-menu .profile-avatar-glint::after,
+#account-menu[data-royal-covered] .profile-avatar-glint::after,
+#account-menu[data-royal-covered] :is(.wm-flight-sky use,.wm-lines,.repo-sprout.motion-ready:hover),
 body:has(>#sprout-preview[open]:not([data-leaving])) #account-menu .profile-avatar-glint::after {
   animation-play-state:paused!important;
 }

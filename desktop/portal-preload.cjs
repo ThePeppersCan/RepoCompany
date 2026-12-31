@@ -630,8 +630,36 @@ function initialize() {
     } catch(error){toast(error?.message||String(error));}
     finally{if(action==='play')dispatchEvent(new Event('repo-launch-presentation-reset'));pending.delete(token);schedule(interactive);}
   }
-  let mediaWasOnline=false;
-  function receive(next){if(!next||typeof next!=='object')return;state={...state,...next};const compRunNative=String(games().some(game=>game.id==='comp-run'&&game.installable));if(document.documentElement.dataset.repoCompRunNative!==compRunNative)document.documentElement.dataset.repoCompRunNative=compRunNative;if(next.externalActivity)dispatchEvent(new CustomEvent('repo-registered-games',{detail:next.externalActivity.registered||[]}));const mediaOnline=next.account?.status==='online';if(mediaOnline&&!mediaWasOnline){mediaWasOnline=true;dispatchEvent(new Event('repo-media-request'));dispatchEvent(new Event('repo-messaging-request'));}else if(!mediaOnline)mediaWasOnline=false;document.documentElement.dataset.repoMessageOverlay=String(!!next.messageOverlay);if(typeof next.portalVisible==='boolean')publishPortalVisibility(next.portalVisible);schedule();}
+  let mediaWasOnline=false, registeredSignature='', controlsSignature='';
+  function receive(next){
+    if(!next||typeof next!=='object')return;
+    state={...state,...next};
+    const root=document.documentElement;
+    const compRunNative=String(games().some(game=>game.id==='comp-run'&&game.installable));
+    if(root.dataset.repoCompRunNative!==compRunNative)root.dataset.repoCompRunNative=compRunNative;
+    if(next.externalActivity){
+      const registered=next.externalActivity.registered||[];
+      const signature=JSON.stringify([state.account?.status,state.account?.username,registered]);
+      if(signature!==registeredSignature){
+        registeredSignature=signature;
+        dispatchEvent(new CustomEvent('repo-registered-games',{detail:registered}));
+      }
+    }
+    const mediaOnline=state.account?.status==='online';
+    if(mediaOnline&&!mediaWasOnline){
+      mediaWasOnline=true;
+      dispatchEvent(new Event('repo-media-request'));
+      dispatchEvent(new Event('repo-messaging-request'));
+    }else if(!mediaOnline)mediaWasOnline=false;
+    const overlay=String(!!state.messageOverlay);
+    if(root.dataset.repoMessageOverlay!==overlay)root.dataset.repoMessageOverlay=overlay;
+    if(typeof next.portalVisible==='boolean')publishPortalVisibility(next.portalVisible);
+    // IPC clones the entire snapshot even for volume, call and unread changes.
+    // Only the inputs to Library, Settings and play buttons require a DOM pass.
+    const signature=JSON.stringify([mountedDialog?.dataset.accountTab,state.account?.status,canPlayCraftydd(),state.catalog,state.library,
+      state.running,state.connectivity,state.version,state.launcherUpdate,state.preferences,state.discordPresence]);
+    if(signature!==controlsSignature){controlsSignature=signature;schedule();}
+  }
 
   // Only a trusted click can request a launch or change a native setting.
   addEventListener('click',event=>{
@@ -718,9 +746,34 @@ function initialize() {
   ipcRenderer.on('launcher:state',(_event,next)=>receive(next));
   ipcRenderer.on('launcher:portal-visibility',(_event,visible)=>{if(typeof visible==='boolean')publishPortalVisibility(visible);});
   ipcRenderer.on('launcher:portal-surface',(_event,shown)=>{
-    if(typeof shown==='boolean'&&document.documentElement)document.documentElement.dataset.repoSurfaceHidden=String(!shown);
+    const root=document.documentElement;
+    if(typeof shown!=='boolean'||!root||root.dataset.repoSurfaceHidden===String(!shown))return;
+    root.dataset.repoSurfaceHidden=String(!shown);
+    dispatchEvent(new CustomEvent('repo-launcher-surface',{detail:{shown}}));
   });
   ipcRenderer.on('launcher:portal-library',()=>{leaveSprout();libraryRequested=true;mount();});
+  const playControl='[data-note="Play"],.kure-play-link,#demo-launch,#demo-launch-label,[data-launcher-label]';
+  const nativeHosts=playControl+',#account-menu,.account-tabs,#account-content,#demo-library,#legacy-feature,#dragonboundStandaloneOverlay';
+  function affectsControls(record){
+    const {target,attributeName}=record;
+    if(target.id==='account-menu'||target.id==='account-content')return true;
+    if(embeddedDemo){
+      const id=embeddedDemo.runtime==='dragonbound'?'dragonboundStandaloneOverlay':'legacy-feature';
+      if(target.closest('#'+id)||record.removedNodes.length&&!document.getElementById(id))return true;
+    }
+    if(record.type==='attributes'){
+      if(attributeName==='data-game-url'||attributeName==='data-selected-demo'||attributeName==='data-selected-game')return true;
+      if(attributeName==='aria-selected')return libraryActive&&!!target.closest('.account-tabs');
+      return target.matches(playControl);
+    }
+    if(target.closest('#repo-reparty,#repo-reparty-companion,#repo-media-settings,#repo-messages,.repo-playback-launch,.repo-message-count,.repo-voice-chip,#launcher-library-panel,#launcher-update-settings,#launcher-native-message'))return false;
+    if(target.matches(playControl)||target.closest('.account-tabs'))return true;
+    // A portal route can replace a control itself or a whole containing panel.
+    for(const node of record.addedNodes){
+      if(node.nodeType===1&&(node.matches(nativeHosts)||node.querySelector(nativeHosts)))return true;
+    }
+    return false;
+  }
   const ready=()=>{
     document.documentElement.dataset.repoLauncher='true';
     publishPortalVisibility(portalVisible);
@@ -735,8 +788,10 @@ function initialize() {
          document.getElementById('account-menu')?.dataset.accountTab==='settings'&&!document.getElementById('launcher-update-settings')){
         renderSettings();
       }
-      if(records.some(record=>!record.target.closest?.('#repo-reparty,#repo-reparty-companion,#repo-media-settings,#repo-messages,.repo-playback-launch,.repo-message-count,.repo-voice-chip,#launcher-library-panel,#launcher-update-settings,#launcher-native-message')))schedule();
-    }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','aria-hidden','class','data-game-url','href','src','data-open-game','data-selected-game','data-selected-demo','aria-selected']});
+      if(records.some(affectsControls))schedule();
+    }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','class','data-game-url','data-note','href','src','data-account-tab','data-selected-game','data-selected-demo','aria-selected']});
+    // An early native broadcast may precede the page's registry listener.
+    registeredSignature='';
     invoke('state').then(receive).catch(()=>{});
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();

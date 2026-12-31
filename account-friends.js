@@ -404,7 +404,7 @@ function mountSatin(stack){
     };
   }
   let frame=0,timer=0,last=0,time=0,done=false;
-  const ready=()=>pieces.size&&!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false'&&!!stack.closest('dialog[open]')&&!stack.closest('[hidden],[inert]')&&!document.querySelector('#sprout-preview[open]:not([data-leaving])');
+  const ready=()=>pieces.size&&!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false'&&!!stack.closest('dialog[open]')&&!stack.closest('[hidden],[inert],[data-royal-covered]')&&!document.querySelector('#sprout-preview[open]:not([data-leaving])');
   function cancelPaint(){
     clearTimeout(timer);cancelAnimationFrame(frame);timer=frame=0
   }
@@ -451,6 +451,7 @@ function mountSatin(stack){
   for(const el of panels)sight.observe(el);
   document.addEventListener('visibilitychange',sync,{signal});window.addEventListener('repo-launcher-portal-visibility',sync,{signal});
   window.addEventListener('repo-sprout-visibility',sync,{signal});
+  window.addEventListener('repo-account-cover',sync,{signal});
   reduce.addEventListener('change',sync,{signal});sync();
   return stop;
 }

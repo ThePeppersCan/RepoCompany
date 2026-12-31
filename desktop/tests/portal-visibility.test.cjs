@@ -41,12 +41,16 @@ test('a hidden surface suspends decoration without changing foreground or inbox 
   const h = preload(), signal = h.handlers.get('launcher:portal-surface');
   signal({},false);
   assert.equal(h.document.documentElement.dataset.repoSurfaceHidden,'true');
+  signal({},false);
   signal({},'true');
   assert.equal(h.document.documentElement.dataset.repoSurfaceHidden,'true');
   signal({},true);
   assert.equal(h.document.documentElement.dataset.repoSurfaceHidden,'false');
   assert.equal(h.document.documentElement.dataset.repoPortalVisible,'false');
-  assert.equal(h.events.length,1);
+  assert.deepEqual(h.events.map(e=>[e.type,e.detail.shown]),[
+    ['repo-launcher-portal-visibility',undefined],
+    ['repo-launcher-surface',false],['repo-launcher-surface',true]
+  ]);
 });
 
 test('the initial visibility marker is installed when the parser creates html, without waiting for DOMContentLoaded', () => {

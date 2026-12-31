@@ -116,6 +116,23 @@ function build(source, output) {
   assert(clip,'Expected the portal identity clip');
   const brand=replace(root('desktop/renderer/brand-motion.js'),'assets/rc-glass.webm',clip[1]);
   const nextIdentity=add('identity.js',brand+original.slice(split).trimEnd()+'\n');
+  const workspaces=current('workspaces.js');
+  const nextWorkspaces=add('workspaces.js',require('./royal-reparty.cjs')(assets[workspaces]));
+  // Electron keeps the page visible to media services while the game owns
+  // the window. Only the native surface signal can stop the fireworks and
+  // countdown without also suspending them on an unfocused desktop.
+  const collection=current('collection.js');
+  let seasons=replace(assets[collection],
+    "fireworks?.show(visible && theme === 'newyear' && !document.hidden);",
+    "fireworks?.show(visible && theme === 'newyear' && !document.hidden && document.documentElement.dataset.repoSurfaceHidden !== 'true');");
+  seasons=replace(seasons,
+    "observer.observe(document.documentElement, {attributeFilter: ['data-repo-auth']});",
+    "observer.observe(document.documentElement, {attributeFilter: ['data-repo-auth','data-repo-surface-hidden']});");
+  seasons=replace(seasons,'const ticking = counting && !document.hidden &&',
+    "const ticking = counting && !document.hidden && document.documentElement.dataset.repoSurfaceHidden !== 'true' &&");
+  const nextCollection=add('collection.js',replace(seasons,
+    '  const observer = new MutationObserver(update);',
+    "  const observer = new MutationObserver(update);\n  observer.observe(document.documentElement, {attributeFilter:['data-repo-surface-hidden']});"));
   const community=current('community-ui.js'),local=root('repo-messaging.js');
   // Both hotbars share this factory. Keep the original leaf and hover animation.
   const withLeaf=replace(assets[community],
@@ -146,7 +163,14 @@ function build(source, output) {
   const onClick="  document.addEventListener('click', e => { const b = e.target.closest('[data-message-player]');";
   const oldAction=section(live,onClick,'  function renderFriends() {');
   const newAction=section(local,"  document.addEventListener('click',e=>{\n    const b=e.target.closest('[data-message-player]');",'  function renderFriends() {');
-  const nextCommunity=add('community-ui.js',replace(replace(replace(live,oldAction,newAction),
+  // A pointer or keyboard focus can stay on the mascot underneath a native
+  // game. Sleep until the surface returns, keeping the current pose.
+  const mascot=replace(replace(live,
+    'if(document.hidden||!host.isConnected||reduced.matches)return;const dt=prev?',
+    "if(document.hidden||document.documentElement.dataset.repoSurfaceHidden==='true'||!host.isConnected||reduced.matches)return;const dt=prev?"),
+    'aiRigs.add(controller);draw(0);',
+    "aiRigs.add(controller);draw(0);listen(window,'repo-launcher-surface',()=>{prev=0;if(document.documentElement.dataset.repoSurfaceHidden!=='true'&&(hover||focus||amount>0||mode!=='idle'))wake();});");
+  const nextCommunity=add('community-ui.js',replace(replace(replace(mascot,oldAction,newAction),
     '  function open(name, options = {}) {',section(local,'  let releaseRoyalChat=null;', '    if (!userId) { window.accountMenu').trimEnd()),
     "  function close() {\n    if (!drawer.open) return;",section(local,"  function close() {\n    if(releaseRoyalChat)",'    window.repoWibsIntro?.stop();').trimEnd()));
   const styles = ['account-index-profile.css','account-index.css','game-banners.css','account-friends.css','account-achievements.css','account-mixer.css','account-toolshed.css','library-panorama.css'].map(file => {
@@ -166,6 +190,8 @@ function build(source, output) {
     d.after = replace(d.after, community, nextCommunity);
     d.after = replace(d.after, shell, nextShell);
     d.after = replace(d.after, identity, nextIdentity);
+    d.after = replace(d.after, collection, nextCollection);
+    d.after = replace(d.after, workspaces, nextWorkspaces);
     d.after = replace(d.after, '<script src="'+menu+'"',bootstrap+'<script src="'+nextMenu+'"');
     d.after = replace(d.after, '</head>', styles+'</head>');
     d.after = replace(d.after, '</body>', scripts+'</body>');
@@ -207,7 +233,7 @@ function build(source, output) {
   const sprout='/account-assets/toolshed/sprout.html';
   fs.writeFileSync(path.join(out,sprout),require('./sprout-page.cjs')());
   files.push(sprout);
-  fs.writeFileSync(path.join(out,'assets.json'),JSON.stringify({files,styles,scripts,bootstrap,previous,views,menu,nextMenu,community,nextCommunity,shell,nextShell,identity,nextIdentity}));
+  fs.writeFileSync(path.join(out,'assets.json'),JSON.stringify({files,styles,scripts,bootstrap,previous,views,menu,nextMenu,community,nextCommunity,shell,nextShell,identity,nextIdentity,collection,nextCollection,workspaces,nextWorkspaces}));
   console.log('Built', output, 'with', retained.length, 'retained assets,', Object.keys(assets).length-retained.length, 'new assets and two desktop pages.');
 }
 

@@ -76,20 +76,45 @@ class ExternalActivity {
  async writeRegistry(id,entries){
   let data={};try{data=JSON.parse(await fs.readFile(this.file,'utf8'));}catch{}if(!data||typeof data!=='object'||Array.isArray(data))data={};
   data[id]=entries;await fs.mkdir(path.dirname(this.file),{recursive:true});await fs.writeFile(this.file+'.tmp',JSON.stringify(data),{mode:0o600});await fs.rename(this.file+'.tmp',this.file);
-  if(this.account.identity===id){this.registered=entries;this.onChange();}void this.tick();
+  if(this.account.identity===id){this.registered=entries;this.notify();}void this.tick();
+ }
+ notify(){
+  if(this.disposed)return;
+  // Only public fields drive the UI. A heartbeat changes the session sequence,
+  // but should not cause another full launcher state broadcast.
+  const snapshot=JSON.stringify(this.snapshot());
+  if(snapshot===this.lastSnapshot)return;
+  this.lastSnapshot=snapshot;this.onChange();
  }
  async send(context,session,action){return this.request(context,'external-activity',{game:session.game,title:session.title,session:session.id,sequence:++session.sequence,action});}
  async stop(){const current=this.current,context=this.context;this.current=null;if(current&&context)await this.send(context,current,'stop').catch(()=>{});}
- tick(){if(this.disposed||this.disabled)return Promise.resolve();if(this.pending)return this.pending.then(()=>{const id=this.account.state.status==='online'?this.account.identity:null;if(!this.disposed&&(this.context?.id||null)!==id)return this.tick();});this.pending=this.sample().catch(()=>{this.error='Activity detection will retry shortly.';}).finally(()=>{this.pending=null;this.onChange();});return this.pending;}
+ tick(){
+  if(this.disposed||this.disabled)return Promise.resolve();
+  if(this.pending)return this.pending.then(()=>{
+   const id=this.account.state.status==='online'?this.account.identity:null;
+   if(!this.disposed&&(this.context?.id||null)!==id)return this.tick();
+  });
+  this.pending=this.sample().catch(()=>{this.error='Activity detection will retry shortly.';}).then(async()=>{
+   // A managed launch can also race a settings request, scan or in-flight start.
+   if(!this.disposed&&this.managedGame()){await this.stop();this.settings=null;this.error='';}
+  }).finally(()=>{this.pending=null;this.notify();});
+  return this.pending;
+ }
  async sample(){
   const id=this.account.state.status==='online'?this.account.identity:null;
   if(this.context?.id!==id){await this.stop();this.context=null;this.settings=null;this.registered=[];if(id){this.context={id,token:this.account.token};this.registered=await this.readRegistry(id);}}
   if(!id||this.disposed)return;
-  const context=this.context;context.token=this.account.token;
-  const valid=()=>!this.disposed&&this.account.state.status==='online'&&this.account.identity===id&&context===this.context;
+  const context=this.context;
+  const valid=()=>!this.disposed&&this.account.state.status==='online'&&this.account.identity===id&&context===this.context&&!this.managedGame();
+  if(this.account.identity!==id||this.account.state.status!=='online')return;
+  context.token=this.account.token;
+  if(this.managedGame())return;
   this.settings=await this.request(context,'activity-settings');if(!valid())return;
-  if(!this.settings.shareActivity||!this.settings.externalGames||this.settings.invisible||this.managedGame()){await this.stop();this.error='';return;}
-  if(!this.catalogAt||this.now()-this.catalogAt>300000){this.catalog=await this.catalogue(await this.roots());this.catalogAt=this.now();}
+  if(!this.settings.shareActivity||!this.settings.externalGames||this.settings.invisible){await this.stop();this.error='';return;}
+  if(!this.catalogAt||this.now()-this.catalogAt>300000){
+   const roots=await this.roots();if(!valid())return;
+   this.catalog=await this.catalogue(roots);this.catalogAt=this.now();
+  }
   if(!valid())return;
   const list=await this.processes();if(!valid())return;
   const next=detectGame(list,this.catalog,this.registered,this.current?.game);

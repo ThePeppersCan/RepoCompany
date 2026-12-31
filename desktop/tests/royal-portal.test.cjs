@@ -10,6 +10,8 @@ const portal = 'https://portal.test';
 const other = 'https://services.test';
 const config = {portalOrigin:portal, approvedOrigins:[portal,other], games:[]};
 const assets = {
+  '/ui-new-collection.js':'/* local collection */',
+  '/ui-new-workspaces.js':'/* local workspaces */',
   '/ui-new-identity.js':'/* local identity */',
   '/ui-new-views.js':'/* local views */',
   '/ui-new-menu.js':'/* local menu */',
@@ -19,6 +21,8 @@ const assets = {
 };
 const bundle = {
   files:Object.keys(assets),
+  collection:'/live-collection.js', nextCollection:'/ui-new-collection.js',
+  workspaces:'/live-workspaces.js', nextWorkspaces:'/ui-new-workspaces.js',
   identity:'/live-identity.js', nextIdentity:'/ui-new-identity.js',
   previous:'/live-account-views.js', menu:'/live-account-menu.js',
   views:'/ui-new-views.js', nextMenu:'/ui-new-menu.js',
@@ -28,9 +32,11 @@ const bundle = {
 };
 const live = '<html><head><title>Launcher</title></head><body><main>Player</main>' +
   '<script src="/live-identity.js"></script>' +
+  '<script defer src="/live-collection.js"></script><script src="/live-workspaces.js"></script>' +
   '<script src="/live-account-views.js"></script><script src="/live-account-menu.js" defer></script></body></html>';
 const expected = '<html><head><title>Launcher</title>' + bundle.styles + '</head><body><main>Player</main>' +
   '<script src="/ui-new-identity.js"></script>' +
+  '<script defer src="/ui-new-collection.js"></script><script src="/ui-new-workspaces.js"></script>' +
   '<script src="/ui-new-views.js"></script>' + bundle.bootstrap +
   '<script src="/ui-new-menu.js" defer></script>' + bundle.scripts + '</body></html>';
 const policies = {
@@ -125,6 +131,11 @@ test('unknown, ambiguous, companion, login and already upgraded HTML retain body
     live.replace(bundle.menu,'/future-menu.js'),
     live.replace(bundle.previous,'/future-views.js'),
     live.replace(bundle.identity,'/future-identity.js'),
+    live.replace(bundle.workspaces,'/future-workspaces.js'),
+    live.replace(bundle.collection,'/future-collection.js'),
+    live.replace('defer src=','src='),
+    live.replace('</body>','<script src="/live-workspaces.js"></script></body>'),
+    live.replace('</body>','<script defer src="/live-collection.js"></script></body>'),
     live.replace('</body>','<script src="/live-identity.js"></script></body>'),
     live.replace('<body>','<body data-repo-companion="true">'),
     live.replace('</body>',bundle.scripts+'</body>'),

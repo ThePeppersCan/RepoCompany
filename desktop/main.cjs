@@ -83,7 +83,9 @@ async function prepareRequiredUpdate() {
   for (const record of [...games.values()]) disposeGame(record);
   closeEmbeddedDemo();
 }
-const publicCatalog = () => ({ games: config.games.map(({ developmentManifest, approvedOrigins, manifestUrl, ...game }) => game), demos: (config.demos || []).map(demo => ({ ...demo })) });
+// Configuration is fixed at startup. IPC serializes the public catalogue for
+// each receiver, so only the changing portions of a snapshot need rebuilding.
+const publicCatalog = { games: config.games.map(({ developmentManifest, approvedOrigins, manifestUrl, ...game }) => game), demos: (config.demos || []).map(demo => ({ ...demo })) };
 // Private playtests are intentionally outside the library, download and demo
 // catalogues. The authenticated dashboard supplies the unique account name.
 const craftydd = Object.freeze({ id: 'craftydd', name: 'Craftydd', origin: 'https://craftydd.repocompany.uk', delivery: 'hosted' });
@@ -98,17 +100,20 @@ function immersiveGame(id) { return id === 'kure' || id === craftydd.id; }
 function gameProtocolConfig() {
   return { ...config, approvedOrigins: [...config.approvedOrigins, craftydd.origin], games: [...config.games, craftydd] };
 }
-const state = () => ({
-  version: app.getVersion(), view, selectedGame, selectedGameRevision,
-  account: { ...(account?.snapshot() || { status: 'checking' }), canPlayCraftydd: canPlayCraftydd() }, signingIn,
-  connectivity: { online: account?.state.status !== 'offline' },
-  library: library?.snapshot() || {}, catalog: publicCatalog(), running: [...games.keys(), ...(embeddedDemo ? [embeddedDemo.id] : [])],
-  activeGame: currentGame() ? { id: currentGame().__gameId, name: activeGameInfo(currentGame().__gameId).name, loading: !!currentGame().loading, introId: currentGame().introId, introLoops: currentGame().introLoops, closing: !!currentGame().__closing } : null,
-  gameVisible: !!currentGame() && !currentGame().loading && !messageOverlay && !updateLocked(), messageOverlay, portalVisible: isPortalVisible(), social: { ...socialState }, media: companionState, fullscreen: !!(mainWindow?.isFullScreen?.() || currentGame()?.htmlFullscreen), maximized: !!mainWindow?.isMaximized?.(),
-  entryVisible: updateLocked() || !portalViewVisible && (!currentGame() || !!currentGame().loading),
-  requiredUpdate: requiredUpdate.snapshot(),
-  launcherUpdate: launcherUpdateState(), preferences: preferences?.snapshot() || { automaticGameUpdates: true, discordPresence: true }, discordPresence: discordPresence?.snapshot(), externalActivity: externalActivity?.snapshot(), portalError, portalReady
-});
+function state() {
+  const game = currentGame();
+  return {
+    version: app.getVersion(), view, selectedGame, selectedGameRevision,
+    account: { ...(account?.snapshot() || { status: 'checking' }), canPlayCraftydd: canPlayCraftydd() }, signingIn,
+    connectivity: { online: account?.state.status !== 'offline' },
+    library: library?.snapshot() || {}, catalog: publicCatalog, running: [...games.keys(), ...(embeddedDemo ? [embeddedDemo.id] : [])],
+    activeGame: game ? { id: game.__gameId, name: activeGameInfo(game.__gameId).name, loading: !!game.loading, introId: game.introId, introLoops: game.introLoops, closing: !!game.__closing } : null,
+    gameVisible: !!game && !game.loading && !messageOverlay && !updateLocked(), messageOverlay, portalVisible: isPortalVisible(), social: { ...socialState }, media: companionState, fullscreen: !!(mainWindow?.isFullScreen?.() || game?.htmlFullscreen), maximized: !!mainWindow?.isMaximized?.(),
+    entryVisible: updateLocked() || !portalViewVisible && (!game || !!game.loading),
+    requiredUpdate: requiredUpdate.snapshot(),
+    launcherUpdate: launcherUpdateState(), preferences: preferences?.snapshot() || { automaticGameUpdates: true, discordPresence: true }, discordPresence: discordPresence?.snapshot(), externalActivity: externalActivity?.snapshot(), portalError, portalReady
+  };
+}
 function gameOperationsBusy() {
   return config.games.some(game => game.installable && library?.isBusy?.(game.id)) || Object.values(library?.snapshot() || {}).some(item => ['queued', 'downloading', 'updating', 'verifying', 'installing', 'extracting'].includes(item.status));
 }
@@ -849,7 +854,10 @@ async function executeCommand(action, value, fromShell = false) {
       const {bsize,blocks,bavail}=await fs.promises.statfs(volume);
       return {drive:volume.match(/^[A-Za-z]:/)?.[0]||'',free:bavail*bsize,total:blocks*bsize};
     }
-    case 'workspace-view': if(!['wibs','wibsworth','reparty'].includes(value))throw Error('Unknown workspace.');workspaceView=value;bounds();return;
+    case 'workspace-view':
+      if (!['wibs','wibsworth','reparty'].includes(value)) throw Error('Unknown workspace.');
+      if (workspaceView !== value) { workspaceView = value; bounds(); }
+      return;
     case 'activity-refresh': await externalActivity?.tick();return state();
     case 'activity-add': {
       if(typeof value!=='string'||!value.trim()||value.length>100||/[\u0000-\u001f]/.test(value))throw Error('Enter a game name first.');

@@ -345,7 +345,7 @@
     const prefs = () => audio.preferences();
     const active = () => dialog.open && !document.hidden && page.isConnected && !page.hidden &&
       dialog.dataset.launcherLibrary !== 'true' && document.documentElement.dataset.repoPortalVisible !== 'false' &&
-      !document.querySelector('#sprout-preview[open]:not([data-leaving])');
+      !dialog.hasAttribute('data-royal-covered') && !document.querySelector('#sprout-preview[open]:not([data-leaving])');
     const theme = () => window.repoWinter?.theme || 'standard';
     const watchers = [];
     function observe(el,options,handler) {
@@ -445,6 +445,7 @@
     listen(document,'visibilitychange',resume);
     listen(window,'repo-launcher-portal-visibility',resume);
     listen(window,'repo-sprout-visibility',resume);
+    listen(window,'repo-account-cover',resume);
 
     function toneTest() {
       const levels=prefs();

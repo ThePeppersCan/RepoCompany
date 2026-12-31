@@ -39,6 +39,31 @@
     dialog.classList.add('royal-index');
     header.after(field,friends);
     const silk=new window.RoyalSilk(field);
+    // Reparty is a full-window modal. An account page can stay open below
+    // it, or be opened on top of an existing room. Follow modal open order,
+    // including keyboard navigation, without changing focus or room state.
+    function watchRoom(){
+      const room=document.getElementById('repo-reparty');
+      // The workspace can mount after the account shell.
+      if(!room){
+        window.addEventListener('repo-media-state',watchRoom,{once:true});
+        return;
+      }
+      let roomOnTop=room.open && !dialog.contains(document.activeElement);
+      const updateCover=records=>{
+        for(const record of records){
+          if(record.oldValue===null)roomOnTop=record.target===room;
+        }
+        const covered=roomOnTop && room.open && dialog.open;
+        if(dialog.hasAttribute('data-royal-covered')===covered)return;
+        dialog.toggleAttribute('data-royal-covered',covered);
+        window.dispatchEvent(new Event('repo-account-cover'));
+      };
+      const cover=new MutationObserver(updateCover);
+      for(const node of [room,dialog])cover.observe(node,{attributeFilter:['open'],attributeOldValue:true});
+      updateCover([]);
+    }
+    watchRoom();
     const wide=matchMedia('(min-width: 951px) and (min-height: 555px)');
     const items=()=>[...nav.querySelectorAll('[role="tab"]')];
     let lastUser='', ownFriends, slot, cachedRail='';

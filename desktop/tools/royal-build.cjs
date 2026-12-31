@@ -25,8 +25,10 @@ function checkNames(bundle) {
   }
   // Only the reviewed portal replacements and their ordered tags are injected.
   const replacements = [['previous','views'], ['menu','nextMenu'], ['shell','nextShell'], ['community','nextCommunity']];
-  // Earlier verified bundles predate the optional identity replacement.
-  if ('identity' in bundle || 'nextIdentity' in bundle) replacements.push(['identity','nextIdentity']);
+  // Earlier verified bundles predate some of the optional replacements.
+  for(const [from,to] of [['identity','nextIdentity'],['collection','nextCollection'],['workspaces','nextWorkspaces']]){
+    if(from in bundle || to in bundle) replacements.push([from,to]);
+  }
   for (const [old, next] of replacements) {
     const original = modulePath.exec(bundle[old]);
     assert(original && !bundle.files.includes(bundle[old]) && bundle.files.includes(bundle[next]) &&

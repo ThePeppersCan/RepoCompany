@@ -25,15 +25,21 @@
  const wibs=button('Open Wibs',()=>bridge.openMessages());wibs.innerHTML='<img src="assets/wibs-icon.svg" alt="">';const unread=document.createElement('span');unread.className='companion-unread';unread.setAttribute('aria-hidden','true');unread.hidden=true;wibs.append(unread);
  const mic=button('Mute microphone',()=>bridge.mediaControl('wibs-mute'),'mic'),deafen=button('Deafen Wibs',()=>bridge.mediaControl('wibs-deafen'),'headphones'),leave=button('Leave Wibs call',()=>bridge.mediaControl('wibs-leave'),'leave');
  dock.replaceChildren(home,ai,wibs,mic,deafen,leave,divider,rp,play,next,mute,volume,leaveRoom,profile);
+ const titlebar=dock.closest('.titlebar');
  let lastControls;
  function render(s){
   const hidden=s.account?.status!=='online'||s.requiredUpdate?.locked===true||!s.portalReady;
   if(dock.hidden!==hidden)dock.hidden=hidden;
-  if(hidden){lastControls=null;return;}
+  if(hidden||titlebar.hidden){lastControls=null;return;}
   const p=s.media?.reparty||{},v=s.media?.voice||{},count=s.social?.unread||0;
   // Playback timestamps and download updates do not affect these controls.
   const gameBusy=!!(s.activeGame?.loading||s.activeGame?.closing);
-  const controls=[gameBusy,count,p.canControl,p.active,p.connected,p.paused,p.title,p.muted,p.canVolume,p.volume,
+  // Volume samples can arrive while dragging. Only the slider depends on them.
+  if(document.activeElement!==volume && (!lastControls||volume.valueAsNumber!==(p.volume??70))){
+    volume.value=p.volume??70;
+    level();
+  }
+  const controls=[gameBusy,count,p.canControl,p.active,p.connected,p.paused,p.title,p.muted,p.canVolume,
     v.active,v.canMute,v.canDeafen,v.muted,v.deafened];
   if(lastControls && controls.every((value,i)=>lastControls[i]===value))return;
   lastControls=controls;
@@ -53,8 +59,6 @@
   label(mute,p.muted?'Unmute Reparty':'Mute Reparty');
   volume.disabled=!p.canVolume;
   volume.title=p.canVolume?'Reparty volume':'Use the volume in the Suno player';
-  if(document.activeElement!==volume)volume.value=p.volume??70;
-  level();
   wibs.classList.toggle('is-active',!!v.active);
   mic.hidden=deafen.hidden=leave.hidden=!v.active;
   mic.disabled=!v.canMute;
@@ -64,7 +68,6 @@
   label(mic,v.muted?'Unmute microphone':'Mute microphone');
   label(deafen,v.deafened?'Undeafen Wibs':'Deafen Wibs');
  }
- volume.addEventListener('blur',()=>{lastControls=null;});
  let received=false;
  const stop=bridge.onState(state=>{received=true;render(state);});
  bridge.getState().then(state=>{if(!received)render(state);}).catch(error=>{if(!received)report(error);});

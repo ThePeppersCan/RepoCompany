@@ -23,11 +23,14 @@ function followRoom(next) {
     state.apply = () => {
       const target = state.next.position + (state.next.playing ? (performance.now() - state.at) / 1000 : 0);
       for (const audio of document.querySelectorAll('audio')) {
-        audio.volume = state.next.volume;
+        // Continue checking drift on every tick without firing media events
+        // for unchanged playback settings in the provider's own document.
+        if (audio.volume !== state.next.volume) audio.volume = state.next.volume;
         if (!audio.readyState || !Number.isFinite(audio.duration)) continue;
         const position = Math.min(target, audio.duration), drift = position - audio.currentTime;
         if (Math.abs(drift) > .65) { try { audio.currentTime = position; } catch {} }
-        audio.playbackRate = Math.abs(drift) > .08 && Math.abs(drift) <= .65 && state.next.playing ? (drift > 0 ? 1.02 : .98) : 1;
+        const rate = Math.abs(drift) > .08 && Math.abs(drift) <= .65 && state.next.playing ? (drift > 0 ? 1.02 : .98) : 1;
+        if (audio.playbackRate !== rate) audio.playbackRate = rate;
         if (!state.next.playing || target >= audio.duration) { if (!audio.paused) audio.pause(); }
         else if (audio.paused && !state.busy) {
           state.busy = true; audio.play().catch(() => {}).finally(() => { state.busy = false; });

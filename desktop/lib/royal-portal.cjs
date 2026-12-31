@@ -15,10 +15,13 @@ function createRoyalPortal(root,serveFile){
        ![entry,previous,'</head>','</body>'].every(m=>html.includes(m)&&html.indexOf(m)===html.lastIndexOf(m)))return html;
    if(bundle.shell&&!html.includes(bundle.shell))return html;
    if(bundle.community&&!html.includes(bundle.community))return html;
-   if('identity' in bundle||'nextIdentity' in bundle){
-     const tag='<script src="'+bundle.identity+'"';
-     if(!bundle.identity||!files.has(bundle.nextIdentity)||!html.includes(tag)||html.indexOf(tag)!==html.lastIndexOf(tag))return html;
-     html=html.replace(tag,'<script src="'+bundle.nextIdentity+'"');
+   const original=html;
+   for(const [from,to] of [['identity','nextIdentity'],['collection','nextCollection'],['workspaces','nextWorkspaces']]){
+     if(!(from in bundle||to in bundle))continue;
+     const prefix=from==='collection'?'<script defer src="':'<script src="';
+     const tag=prefix+bundle[from]+'"';
+     if(!bundle[from]||!files.has(bundle[to])||!html.includes(tag)||html.indexOf(tag)!==html.lastIndexOf(tag))return original;
+     html=html.replace(tag,prefix+bundle[to]+'"');
    }
    if(bundle.shell)html=html.replace(bundle.shell,bundle.nextShell);
    if(bundle.community)html=html.replace(bundle.community,bundle.nextCommunity);

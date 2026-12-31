@@ -130,6 +130,7 @@
     button.setAttribute('aria-label', label);
     button.querySelector('path').setAttribute('d', state.maximized ? 'M5 7.5h7.5V15H5ZM7.5 7.5V5H15v7.5h-2.5' : 'M5 5h10v10H5Z');
   }
+  let lastGameControls;
   function renderGame() {
     const game = state.activeGame;
     const titlebar = $('.titlebar'), toolbar = $('#game-toolbar');
@@ -137,7 +138,13 @@
     const hideToolbar = !game || !!state.requiredUpdate?.locked;
     if (titlebar.hidden !== hideTitle) titlebar.hidden = hideTitle;
     if (toolbar.hidden !== hideToolbar) toolbar.hidden = hideToolbar;
-    if (!game) return;
+    // Game, download and room state share the same snapshots. Avoid writing
+    // the toolbar and making its notification anchor measure layout again.
+    if (hideTitle || hideToolbar) { lastGameControls = null; return; }
+    const controls = [game.id, game.name, game.loading, game.closing, leaving, openingMessages, toolbarError,
+      state.messageOverlay, state.social?.incomingCall, state.social?.callActive, state.social?.unread, state.fullscreen];
+    if (lastGameControls && controls.every((value, i) => value === lastGameControls[i])) return;
+    lastGameControls = controls;
     $('#game-title').textContent = toolbarError || game.name + (game.loading ? ' · Opening…' : '');
     $('#game-title').title = toolbarError || game.name;
     $('#game-title').classList.toggle('is-notice', !!toolbarError);

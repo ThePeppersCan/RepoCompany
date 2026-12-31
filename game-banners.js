@@ -599,7 +599,7 @@
   }
   function engaged(scene) {
     return scene.host.matches(':hover,:focus-visible') &&
-      !scene.closest('[hidden],[inert],dialog:not([open])');
+      !scene.closest('[hidden],[inert],[data-royal-covered],dialog:not([open])');
   }
   function sync() {
     if (!active() || media.matches || ![...visible].some(engaged)) {
@@ -724,6 +724,7 @@
   customElements.define('rc-game-scene',GameScene);
   document.addEventListener('visibilitychange',sync);
   window.addEventListener('repo-launcher-portal-visibility',sync);
+  window.addEventListener('repo-account-cover',sync);
   media.addEventListener('change',sync);
   // The installed 0.1.48 client owns this panel in an isolated world and
   // redraws its children during updates. Observe only the panel, never its
