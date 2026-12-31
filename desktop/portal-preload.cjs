@@ -49,6 +49,7 @@ function initialize() {
   function markLauncherDocument() {
     if (!document.documentElement) return false;
     document.documentElement.dataset.repoLauncher = 'true';
+    document.documentElement.dataset.sproutBridge = 'ready';
     document.documentElement.dataset.repoKureNative = 'true';
     document.documentElement.dataset.repoScreenSharing = 'true';
     document.documentElement.dataset.repoMouseControl = 'true';
@@ -77,6 +78,63 @@ function initialize() {
   addEventListener('repo-mouse-stop',()=>ipcRenderer.send('launcher:mouse-stop'));
   ipcRenderer.on('launcher:mouse-state',(_e,value)=>dispatchEvent(new CustomEvent('repo-mouse-state',{detail:value})));
   const invoke = (action,value) => ipcRenderer.invoke('launcher:portal',action,value);
+  // The page never receives the IPC bridge or a path to an installed app.
+  let openingSprout = false, sproutNavigation = 0;
+  function leaveSprout() {
+    // A slow Windows activation must not reopen a preview after Home.
+    sproutNavigation++;
+    dispatchEvent(new Event('repo-sprout-dismiss'));
+  }
+  addEventListener('click', async event => {
+    if (!event.isTrusted || openingSprout || !(event.target instanceof Element)) return;
+    const control = event.target.closest('.repo-sprout, [data-open-sprout]');
+    if (!control || control.disabled || !control.getClientRects().length) return;
+    openingSprout = true;
+    const navigation = sproutNavigation;
+    let opened = false;
+    try {
+      opened = await ipcRenderer.invoke('launcher:open-sprout') === true;
+    } catch { /* The bundled preview is available even if Windows cannot activate Sprout. */ }
+    finally { openingSprout = false; }
+    if (!opened && navigation === sproutNavigation && control.isConnected && control.getClientRects().length) dispatchEvent(new Event('repo-sprout-preview'));
+  }, true);
+  // Keep the normal browser download policy intact. Only a trusted click on
+  // the RIV row may request the native save dialog for the fixed release.
+  let savingRiv = false;
+  const reportRiv = (state, received = 0, total = 62355010) =>
+    dispatchEvent(new CustomEvent('repo-toolshed-riv', { detail: { state, received, total } }));
+  ipcRenderer.on('launcher:toolshed-riv-progress', (_event, { received, total }) => {
+    if (savingRiv) reportRiv('downloading', received, total);
+  });
+  addEventListener('click', async event => {
+    if (!event.isTrusted || savingRiv || !(event.target instanceof Element)) return;
+    const button = event.target.closest('#account-menu[open] .rt-page button[data-rt-download="riv"]');
+    if (!button || button.disabled || !button.getClientRects().length) return;
+    event.preventDefault();
+    savingRiv = true;
+    reportRiv('choosing');
+    try {
+      const result = await invoke('toolshed-riv');
+      reportRiv(result.state, result.state === 'saved' ? 62355010 : 0);
+    } catch {
+      reportRiv('error');
+    } finally {
+      savingRiv = false;
+    }
+  }, true);
+  // Report volume totals on demand. The renderer cannot choose a path or
+  // inspect the location of the launcher data folder.
+  let storageAt=-Infinity,storageReading;
+  addEventListener('repo-toolshed-storage-request',async()=>{
+    if(!document.querySelector('#account-menu[open] .rt-page'))return;
+    if(performance.now()-storageAt>2500){
+      storageAt=performance.now();
+      storageReading=invoke('toolshed-storage').catch(()=>null);
+    }
+    const disk=await storageReading;
+    if(disk&&Number.isFinite(disk.total)&&Number.isFinite(disk.free))
+      dispatchEvent(new CustomEvent('repo-toolshed-storage',{detail:{drive:disk.drive,free:disk.free,total:disk.total}}));
+  });
   const games = () => Array.isArray(state.catalog?.games) ? state.catalog.games : [];
   const demos = () => Array.isArray(state.catalog?.demos) ? state.catalog.demos : [];
   const selectedDemo = () => demos().find(demo => demo.id === document.getElementById('demo-library')?.dataset.selectedDemo);
@@ -183,7 +241,7 @@ function initialize() {
     if(!dialog||!tab||!panel)return;
     if(panel.hidden===active)panel.hidden=!active;
     if(active){if(dialog.dataset.launcherLibrary!=='true')dialog.dataset.launcherLibrary='true';if(document.title!=='Repo Company — Account / Library')document.title='Repo Company — Account / Library';}
-    else {delete dialog.dataset.launcherLibrary;}
+    else {clearTimeout(caseTimer);caseTimer=0;closeCaseMenu();delete dialog.dataset.launcherLibrary;}
     if(tab.getAttribute('aria-selected')!==String(active))tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
     if(active)dialog.querySelectorAll('.account-tabs [data-tab][role="tab"]').forEach(button=>{if(button.getAttribute('aria-selected')!=='false')button.setAttribute('aria-selected','false');if(button.tabIndex!==-1)button.tabIndex=-1;});
     else {const current=dialog.dataset.accountTab||'profile';dialog.querySelectorAll('.account-tabs [data-tab][role="tab"]').forEach(button=>{const on=button.dataset.tab===current;if(button.getAttribute('aria-selected')!==String(on))button.setAttribute('aria-selected',String(on));button.tabIndex=on?0:-1;});}
@@ -193,12 +251,187 @@ function initialize() {
   function attachActions(panel) {
     panel.querySelectorAll('[data-launcher-action]').forEach(button=>actions.set(button,{action:button.dataset.launcherAction,id:button.dataset.gameId||undefined}));
   }
+  // Keep all native actions in the isolated preload. The page receives only
+  // the artwork key and the selected game's display metadata.
+  const jackets = new Map([
+    ['craftydd','Sandbox survival'], ['morogue','Action roguelite'], ['kure','Survival horror'],
+    ['moratales','Story & life sim'], ['manager','Fantasy sports'], ['comp-run','Horror parkour'],
+    ['velmora-tales','Fantasy adventure']
+  ]);
+  const renderedBars = new WeakMap();
+  let selectedCase = '', caseTimer = 0;
+  function libraryGames() {
+    const list=games().filter(game=>game.delivery!=='web'&&game.id!=='craftydd');
+    if(canPlayCraftydd())list.unshift({id:'craftydd',name:'Craftydd',privatePlaytest:true});
+    const order=[...jackets.keys()];
+    const rank=game=>order.includes(game.id)?order.indexOf(game.id):order.length-1.5;
+    return list.sort((a,b)=>rank(a)-rank(b));
+  }
+  function caseStatus(game) {
+    if(game.privatePlaytest)return running(game.id)?'Now playing':'Private playtest';
+    if(game.comingSoon)return 'Coming soon';
+    if(!running(game.id)&&!busy(game.id)&&!entry(game.id).error){
+      if(game.delivery==='hosted')return 'Online';
+      if(game.installable&&!installed(game.id))return 'Not installed';
+      if(game.installable&&!updateAvailable(game.id))return 'Installed';
+    }
+    return statusFor(game);
+  }
+  function caseAction(game) {
+    if(!game.privatePlaytest)return actionFor(game);
+    if(running(game.id))return {label:'Running',disabled:true};
+    if(pending.has('play-craftydd:'))return {label:'Opening…',disabled:true};
+    if(state.connectivity?.online===false)return {label:'Reconnect',action:'refresh'};
+    return {label:'Play',action:'play-craftydd'};
+  }
+  function caseMarkup(game) {
+    const {id,name}=game, key=jackets.has(id)?id:'other';
+    const label=key==='other'?escape(name):'';
+    return `<button type="button" class="pan-volume case-${key}" data-title="${escape(id)}" aria-pressed="${id===selectedCase}" aria-label="${escape(name)}, ${escape(caseStatus(game))}">
+      <span class="pan-main" aria-hidden="true"><span class="pan-back"></span><canvas width="1" height="1"></canvas>
+        <span class="pan-grading"></span>
+        <span class="pan-signature">${label}</span></span>
+      <span class="pan-spine" aria-hidden="true"><span class="pan-print"></span><span class="pan-shade"></span>
+        <span class="pan-foil"><i></i></span><span class="pan-mark">${label}</span><span class="pan-gild"></span></span>
+      <span class="pan-lip"></span></button>`;
+  }
+  function panoramaIcon(name) {
+    const path={
+      play:'M5 2.8v18.4L21 12Z', 'play-craftydd':'M5 2.8v18.4L21 12Z',
+      install:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+      refresh:'M3 4v6h6M21 20v-6h-6M3 10a9 9 0 0 1 17-2M21 14a9 9 0 0 1-17 2',
+      update:'M3 4v6h6M21 20v-6h-6M3 10a9 9 0 0 1 17-2M21 14a9 9 0 0 1-17 2',
+      lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',
+      globe:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M3 12h18M12 2.5Q4 12 12 21.5Q20 12 12 2.5'
+    }[name];
+    return path?`<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}" fill="${name.startsWith('play')?'currentColor':'none'}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`:'';
+  }
+  function selectCase(panel,id) {
+    clearTimeout(caseTimer);caseTimer=0;
+    if(!libraryActive||!panel.isConnected||selectedCase===id||!libraryGames().some(game=>game.id===id))return;
+    selectedCase=id;
+    renderLibrary();
+  }
+  function bindCases(panel) {
+    const cases=[...panel.querySelectorAll('.pan-volume')];
+    for(const [index,button] of cases.entries()) {
+      const id=button.dataset.title;
+      // A moving cover or a dismissed menu can uncover a button beneath a
+      // stationary cursor. Select only when the pointer itself moves onto it.
+      button.addEventListener('pointermove',event=>{
+        if(caseTimer||selectedCase===id||event.pointerType==='touch'||button.closest('[inert]')||panel.querySelector('.pa-more[aria-expanded=true]'))return;
+        caseTimer=setTimeout(()=>{
+          caseTimer=0;
+          if(button.matches(':hover')&&!button.closest('[hidden],[inert]'))selectCase(panel,id);
+        },135);
+      });
+      for(const type of ['pointerleave','pointercancel'])button.addEventListener(type,()=>{clearTimeout(caseTimer);caseTimer=0;});
+      button.addEventListener('click',()=>selectCase(panel,id));
+      button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))selectCase(panel,id);});
+      button.addEventListener('keydown',event=>{
+        if(!['Home','End','ArrowLeft','ArrowRight'].includes(event.key))return;
+        event.preventDefault();
+        const next=event.key==='Home'?0:event.key==='End'?cases.length-1:(index+(event.key==='ArrowRight'?1:-1)+cases.length)%cases.length;
+        selectCase(panel,cases[next].dataset.title);
+        cases[next].focus({preventScroll:true});
+        cases[next].scrollIntoView({block:'nearest',inline:'nearest'});
+      });
+    }
+  }
+  function closeCaseMenu(restore=false) {
+    const toggle=document.querySelector('#launcher-library-panel .pa-more[aria-expanded=true]');
+    if(!toggle)return;
+    toggle.setAttribute('aria-expanded','false');
+    toggle.nextElementSibling.hidden=true;
+    if(restore)toggle.focus({preventScroll:true});
+  }
+  addEventListener('pointerdown',event=>{
+    if(libraryActive&&!event.target.closest?.('.pa-menu'))closeCaseMenu();
+  },true);
+  addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||!libraryActive||!document.querySelector('#launcher-library-panel .pa-more[aria-expanded=true]'))return;
+    event.preventDefault();event.stopImmediatePropagation();closeCaseMenu(true);
+  },true);
+  function renderPanorama(panel) {
+    const list=libraryGames();
+    const selected=list.find(game=>game.id===selectedCase)||list[0];
+    selectedCase=selected?.id||'';
+    // Preserve the active canvas, focus and pointer targets during downloads.
+    const set=JSON.stringify(list.map(game=>[game.id,game.name]));
+    if(panel.dataset.cases!==set||!panel.querySelector('.pa-bar')){
+      panel.dataset.cases=set;
+      panel.innerHTML=`<div class="pa-shelf"><header class="pa-heading"><h2>Library</h2>
+        <button class="pa-refresh" type="button" data-launcher-action="refresh">${panoramaIcon('refresh')}Check for updates</button></header>
+        <div class="pa-fold" role="group" aria-label="Game cases" style="--count:${list.length}">
+          ${list.map(caseMarkup).join('')||'<p class="account-live-status">Loading your games…</p>'}
+        </div><div class="pa-bar"></div></div>`;
+      attachActions(panel);
+      bindCases(panel);
+    }
+    if(!selected)return;
+    for(const [index,button] of panel.querySelectorAll('.pan-volume').entries()){
+      const game=list[index]; if(!game)continue;
+      const chosen=game.id===selectedCase;
+      if(button.getAttribute('aria-pressed')!==String(chosen))button.setAttribute('aria-pressed',String(chosen));
+      button.setAttribute('aria-label',game.name+', '+caseStatus(game));
+      button.toggleAttribute('data-installing',busy(game.id));
+      if(busy(game.id))button.style.setProperty('--progress',percent(entry(game.id))+'%');
+    }
+    const {id,name}=selected, safeId=escape(id), item=entry(id), action=caseAction(selected);
+    const genre=jackets.get(id)||'',status=caseStatus(selected),online=selected.delivery==='hosted'&&action.action==='play';
+    const canManage=!selected.privatePlaytest&&installed(id)&&!busy(id);
+    const disabled=running(id)||pendingGame(id);
+    const icon=selected.comingSoon?'lock':online?'globe':action.action;
+    const update=state.launcherUpdate||{};
+    const bar=panel.querySelector('.pa-bar');
+    const old=bar.dataset.game, focus=bar.contains(document.activeElement)?document.activeElement:null;
+    const focusAction=focus&&actions.get(focus)?.action;
+    const signature=JSON.stringify([id,name,item,status,action,disabled,canManage,pending.has('cancel:'+id),state.version,update.message]);
+    if(signature===renderedBars.get(bar))return;
+    renderedBars.set(bar,signature);
+    bar.dataset.game=id;
+    bar.innerHTML=`<div class="pan-foot">
+      <h3>${escape(name)}</h3>
+      <div class="pa-meta"><span class="pa-status" data-availability="${selected.privatePlaytest?'private':running(id)||online||installed(id)?'ready':'other'}">${escape(status)}</span>
+        ${genre?`<span>${genre}</span>`:''}<span class="pa-activity" hidden></span><button class="pa-achievements" type="button" data-open-achievements="${safeId}" hidden></button></div>
+      ${busy(id)?`<div class="launcher-progress"><progress max="100" ${item.totalBytes?'value="'+percent(item)+'"':''} aria-label="${escape(name)} installation progress"></progress><span>${item.totalBytes?size(item.bytes)+' / '+size(item.totalBytes):'Preparing…'}</span></div>`:''}
+      ${item.error?`<p class="launcher-error">${escape(item.error)}</p>`:''}</div>
+      <div class="pa-controls">
+        ${busy(id)?`<button class="pa-cancel" type="button" data-launcher-action="cancel" data-game-id="${safeId}" ${pending.has('cancel:'+id)?'disabled':''}>Cancel</button>`:''}
+        <button class="launcher-primary" type="button" data-launcher-action="${action.action||''}" ${selected.privatePlaytest?'':'data-game-id="'+safeId+'"'} ${action.disabled?'disabled':''}>${panoramaIcon(icon)}${online?'Play online':escape(action.label)}</button>
+        <div class="pa-menu"><button class="pa-more" type="button" aria-controls="pa-options" aria-expanded="false" aria-label="Manage ${escape(name)}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+          <div class="pa-options" id="pa-options" hidden>
+            <strong>${escape(name)}</strong><small>${escape(selected.privatePlaytest?status:statusFor(selected))}</small>
+            ${canManage?`<button type="button" data-launcher-action="install" data-game-id="${safeId}" ${disabled?'disabled':''}>Repair</button><button type="button" data-launcher-action="uninstall" data-game-id="${safeId}" ${disabled?'disabled':''}>Uninstall</button>`:''}
+            <small>${state.version?'Launcher '+escape(state.version):'Windows launcher'}</small>
+            <button type="button" data-launcher-action="launcher-update">Check launcher update</button>
+            ${update.message?`<small>${escape(update.message)}</small>`:''}
+          </div></div></div>`;
+    // Bind only the controls synchronously created above.
+    attachActions(bar);
+    const more=bar.querySelector('.pa-more'),menu=bar.querySelector('.pa-options');
+    more.addEventListener('click',()=>{
+      menu.hidden=!menu.hidden;
+      more.setAttribute('aria-expanded',String(!menu.hidden));
+    });
+    more.parentElement.addEventListener('focusout',event=>{
+      if(!more.parentElement.contains(event.relatedTarget))closeCaseMenu();
+    });
+    if(focus){
+      const replacement=[...bar.querySelectorAll('button')].find(button=>focusAction&&actions.get(button)?.action===focusAction&&!button.disabled&&!button.closest('[hidden]'));
+      (replacement||more).focus({preventScroll:true});
+    }
+    if(old!==id)bar.querySelector('.pan-foot').classList.add('pa-enter');
+    dispatchEvent(new Event('repo-library-selection'));
+  }
   function renderLibrary() {
     // Creating a hidden image still starts a download. Wait until Library opens.
     if(!libraryActive||!document.getElementById('account-menu')?.open)return;
     const panel=document.getElementById('launcher-library-panel');if(!panel)return;
-    const signature=JSON.stringify([state.library,state.running,state.account?.status,state.connectivity,state.catalog,state.launcherUpdate,state.version,[...pending]]);
+    const panorama=document.documentElement.dataset.repoPanorama==='1';
+    const signature=JSON.stringify([panorama,selectedCase,canPlayCraftydd(),state.library,state.running,state.account?.status,state.connectivity,state.catalog,state.launcherUpdate,state.version,[...pending]]);
     if(signature===lastLibrarySignature)return;lastLibrarySignature=signature;
+    if(panorama){renderPanorama(panel);return;}
     const focused=document.activeElement;const focusAction=actions.get(focused);
     const content=games().filter(game=>game.delivery!=='web').map(game=>{
       const item=entry(game.id),action=actionFor(game),disabled=busy(game.id)||running(game.id)||pendingGame(game.id);
@@ -389,9 +622,12 @@ function initialize() {
     const element=event.target instanceof Element?event.target.closest('button,a'):null;if(!element)return;
     if(element.dataset.launcherActivityAction){event.preventDefault();event.stopImmediatePropagation();if(!event.isTrusted||element.disabled)return;const action=element.dataset.launcherActivityAction;if(action==='add')void request('activity-add',document.getElementById('rc-registered-game-name')?.value||'');else if(action==='remove')void request('activity-remove',element.dataset.activityGame);return;}
     if(element.id==='launcher-library-tab'){event.preventDefault();event.stopImmediatePropagation();setLibrary(true,true);return;}
-    if(element.closest('#account-menu')&&(element.matches('[data-tab],.account-back,.account-return,[data-binder]'))){setLibrary(false);}
+    if(element.closest('#account-menu')&&(element.matches('[data-tab],.account-back,.account-return,[data-binder],.pa-achievements'))){setLibrary(false);}
     const native=actions.get(element);
-    if(native){event.preventDefault();event.stopImmediatePropagation();if(event.isTrusted&&!element.disabled&&native.action)void request(native.action,native.id);return;}
+    if(native){event.preventDefault();event.stopImmediatePropagation();if(event.isTrusted&&!element.disabled&&native.action){
+      if(element.closest('.pa-options'))closeCaseMenu(true);
+      void request(native.action,native.id);
+    }return;}
     if(element.id==='demo-launch'){
       event.preventDefault();event.stopImmediatePropagation();if(!event.isTrusted)return;
       const demo=selectedDemo();if(!demo){toast('Your demo collection is connecting. Please try again shortly.');return;}
@@ -420,6 +656,7 @@ function initialize() {
     refreshTimer=setTimeout(()=>{void invoke('account-changed').catch(()=>{});},150);
     schedule();
   });
+  addEventListener('repo-panorama-ready',schedule);
   addEventListener('repo-activity-refresh',()=>{void request('activity-refresh');});
   addEventListener('online',()=>{void invoke('launcher-reconnect').catch(()=>{});});
   let openingSection = false;
@@ -429,6 +666,7 @@ function initialize() {
   });
   ipcRenderer.on('launcher:portal-section', (_event, section) => {
     if (section !== 'home' && section !== 'account') return;
+    leaveSprout();
     libraryRequested = false;
     setLibrary(false);
     // Reuse the live portal. Its collection event is synchronous and the shell
@@ -463,7 +701,7 @@ function initialize() {
   ipcRenderer.on('launcher:media-control',(_event,data)=>{if(!data||!['reparty-pause','reparty-next','reparty-mute','reparty-volume','reparty-leave','wibs-mute','wibs-deafen','wibs-leave'].includes(data.action))return;if(data.action==='reparty-volume'&&(!Number.isFinite(data.value)||data.value<0||data.value>100))return;dispatchEvent(new CustomEvent('repo-media-control',{detail:{action:data.action,value:data.value}}));});
   ipcRenderer.on('launcher:state',(_event,next)=>receive(next));
   ipcRenderer.on('launcher:portal-visibility',(_event,visible)=>{if(typeof visible==='boolean')publishPortalVisibility(visible);});
-  ipcRenderer.on('launcher:portal-library',()=>{libraryRequested=true;schedule();});
+  ipcRenderer.on('launcher:portal-library',()=>{leaveSprout();libraryRequested=true;schedule();});
   const ready=()=>{
     document.documentElement.dataset.repoLauncher='true';
     publishPortalVisibility(portalVisible);

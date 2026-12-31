@@ -1,6 +1,6 @@
 {
   "name": "repo-company-launcher",
-  "version": "0.1.48",
+  "version": "0.1.49",
   "private": true,
   "description": "Your Repo Company collection, installed and connected.",
   "author": "Repo Company",
@@ -8,6 +8,8 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
+    "build:royal": "node tools/royal-build.cjs",
+    "verify:royal": "node tools/royal-build.cjs --verify",
     "test": "node --test tests/*.test.cjs",
     "test:desktop": "node tests/desktop-smoke.cjs",
     "package:directory": "electron-builder --win --dir --publish never",
@@ -23,6 +25,7 @@
   "build": {
     "appId": "uk.repocompany.launcher",
     "productName": "Repo Company",
+    "beforePack": "./tools/royal-build.cjs",
     "directories": {
       "output": "build"
     },
@@ -35,6 +38,7 @@
       "lib/**/*",
       "renderer/**/*",
       "game/**/*",
+      "royal-ui/**/*",
       "package.json"
     ],
     "win": {

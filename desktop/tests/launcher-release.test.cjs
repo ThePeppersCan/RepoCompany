@@ -62,6 +62,9 @@ test('installer archive is compared to committed runtime, rejects unexpected fil
   await assert.rejects(release.verifyArchive(archive,id,config,{repo:f.repo,asar}),/source differs/);packed['main.cjs']=reviewed;
   await fs.appendFile(path.join(f.repo,'desktop/main.cjs'),'uncommitted');assert.equal((await release.verifyArchive(archive,id,config,{repo:f.repo,asar})).verifiedRuntimeFiles,3,'Archive verification reads committed bytes, not mutable working bytes');
   packed['lib/unreviewed.cjs']=Buffer.from('x');await assert.rejects(release.verifyArchive(archive,id,config,{repo:f.repo,asar}),/Unexpected/);delete packed['lib/unreviewed.cjs'];
+  packed['royal-ui/extra.js']=Buffer.from('x');await assert.rejects(release.verifyArchive(archive,id,config,{repo:f.repo,asar}),/Unexpected/);delete packed['royal-ui/extra.js'];
+  const royal={...id,pkg:{...f.pkg,build:{files:['royal-ui/**/*']}}};
+  await assert.rejects(release.verifyArchive(archive,royal,config,{repo:f.repo,asar}),/missing the Royal manifest/);
   packed['package.json']=Buffer.from(JSON.stringify({...f.pkg,version:'0.1.5'}));await assert.rejects(release.verifyArchive(archive,id,config,{repo:f.repo,asar}),/identity/);
 });
 test('asset verification downloads and hashes when GitHub omits its digest; never forwards token to CDN',async()=>{

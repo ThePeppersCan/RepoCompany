@@ -20,6 +20,10 @@ const { requestCompRunAccount } = require('./lib/comp-run-account.cjs');
 const { createMouseControl } = require('./lib/mouse-control.cjs');
 let mouseControl;
 const { createScreenPicker } = require('./lib/screen-picker.cjs');
+const { createRivAction } = require('./lib/toolshed.cjs');
+const { downloadRiv } = require('./lib/riv-download.cjs');
+const saveRiv = createRivAction({ app, dialog, downloadRiv });
+const { openSprout } = require('./lib/sprout.cjs');
 
 app.setName('Repo Company');
 app.setAppUserModelId('uk.repocompany.launcher');
@@ -805,12 +809,26 @@ async function command(event, action, value) {
   if (!trustedShell(event)) throw new Error('This action belongs to the launcher.');
   return executeCommand(action, value, true);
 }
+// This one-way choice has no renderer-supplied executable, link or arguments.
+// The portal preload asks only after a trusted click on a Sprout control.
+async function openSproutFromPortal(event, ...args) {
+  const contents = activePortal();
+  if (args.length || !contents || event.sender !== contents || !event.senderFrame ||
+      event.senderFrame !== contents.mainFrame || !isPortalUrl(event.senderFrame.url) ||
+      !isPortalVisible() || updateLocked() || account?.state.status !== 'online' ||
+      !account.identity || fixtures || hiddenTest) return false;
+  return openSprout();
+}
 async function portalCommand(event, action, value) {
   const contents = activePortal();
   if (!contents || event.sender !== contents || !event.senderFrame || event.senderFrame !== contents.mainFrame || !isPortalUrl(event.senderFrame.url)) throw new Error('This action belongs to the Repo Company website.');
   // The isolated portal preload has no public bridge. It accepts real clicks
   // on the website's own controls and exposes no paths, tokens or execution API.
-  if (!['state', 'install', 'update', 'uninstall', 'cancel', 'play', 'prepare-play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'account-changed', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'fast-launch', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
+  if (action === 'toolshed-riv') {
+    requireCurrentLauncher();
+    return saveRiv(mainWindow, contents);
+  }
+  if (!['state', 'toolshed-storage', 'install', 'update', 'uninstall', 'cancel', 'play', 'prepare-play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'account-changed', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'fast-launch', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
   return executeCommand(action, value);
 }
 async function executeCommand(action, value, fromShell = false) {
@@ -818,6 +836,11 @@ async function executeCommand(action, value, fromShell = false) {
   if (!['state', 'window', 'launcher-update', 'launcher-reconnect', 'social-state', 'media-state', 'web-demo-closed'].includes(action)) requireCurrentLauncher();
   switch (action) {
     case 'state': return state();
+    case 'toolshed-storage': {
+      const volume=app.getPath('userData');
+      const {bsize,blocks,bavail}=await fs.promises.statfs(volume);
+      return {drive:volume.match(/^[A-Za-z]:/)?.[0]||'',free:bavail*bsize,total:blocks*bsize};
+    }
     case 'workspace-view': if(!['wibs','wibsworth','reparty'].includes(value))throw Error('Unknown workspace.');workspaceView=value;bounds();return;
     case 'activity-refresh': await externalActivity?.tick();return state();
     case 'activity-add': {
@@ -990,6 +1013,7 @@ async function launch() {
   updater.on('change', update => { requiredUpdate.observe(update); broadcast(); });
   ipcMain.handle('launcher:command', command);
   ipcMain.handle('launcher:portal', portalCommand);
+  ipcMain.handle('launcher:open-sprout', openSproutFromPortal);
   ipcMain.handle('launcher:game', gameCommand);
   Menu.setApplicationMenu(null);
   mainWindow.on('resize', bounds);

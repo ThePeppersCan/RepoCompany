@@ -25,6 +25,7 @@ const {createFixture} = require('./messaging-test-server.cjs');
     global.fetch = (...args) => { calls.push(new URL(args[0]).pathname); return provider(...args); };
     for (const [target, method] of [
       [identity, 'POST'], [inbox, 'HEAD'], [inbox, 'OPTIONS'], [identity + '/'], ['/api/dashboard/state'],
+      ['/api/dashboard/friend-card'], ['/api/dashboard/friend-card', 'POST'],
       ['/api/social/inbox'], ['/api/social/inbox?community=0'], [inbox + '&before=2'], [inbox + '&before='],
       ['/api/social/inbox-extra?community=1'], ['/api/social/calls'], ['https://example.org' + inbox],
       ['http://repocompany.uk' + identity], ['https://repocompany.uk:8443' + identity]

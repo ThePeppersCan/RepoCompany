@@ -59,23 +59,21 @@ async function run() {
   const app = await electron.launch({ executablePath: require('electron'), args: [root, '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'], env, timeout: 30000 });
   const errors = [], requestFailures = [], screenshots = [], captureWarnings = [];
   let shutdownTimeout;
-  app.on('window', page => {
+  // Games are hosted in WebContentsView rather than a second BrowserWindow.
+  app.context().on('page', page => {
     page.on('pageerror', error => errors.push(error.message));
     page.on('requestfailed', request => requestFailures.push({ url: request.url(), failure: request.failure()?.errorText }));
   });
   try {
     const page = await app.firstWindow(); page.setDefaultTimeout(15000);
-    const first = await waitForState(page, state => state.catalog.games.length === 4);
+    const first = await waitForState(page, state => state.portalReady && state.account.status === 'signed-out');
     assert.equal(await page.evaluate(() => typeof require), 'undefined', 'shell renderer has no Node access');
-    assert.equal(first.catalog.games.length, 4);
-    await assert.rejects(() => page.evaluate(() => window.repoLauncher.play('morogue')), /Install/);
-    await capture(app, page, 'launcher-library.png', screenshots, captureWarnings);
-    await page.evaluate(() => window.repoLauncher.install('morogue'));
-    const installed = (await page.evaluate(() => window.repoLauncher.getState())).library.morogue;
-    assert.equal(installed.status, 'installed');
-    assert.equal(installed.version, manifest.version, 'the selected release was installed through the actual library');
+    const catalog = require('../config.cjs')(root).games;
+    assert.deepEqual(first.catalog.games.map(game => game.id), catalog.map(game => game.id));
+    const morogue = first.catalog.games.find(game => game.id === 'morogue');
+    assert.equal(morogue?.installable, true);
+    await assert.rejects(() => page.evaluate(() => window.repoLauncher.install('morogue')), /Sign in/);
     await assert.rejects(() => page.evaluate(() => window.repoLauncher.play('morogue')), /Sign in/);
-    await page.evaluate(() => window.repoLauncher.navigate('account'));
     const portalIsolation = await app.evaluate(async ({ webContents }) => {
       const portal = webContents.getAllWebContents().find(contents => contents.getURL().startsWith('https://repocompany.uk/'));
       await portal.executeJavaScript('document.getElementById("sign-in").click()');
@@ -86,10 +84,26 @@ async function run() {
     const signedIn = await page.evaluate(() => window.repoLauncher.getState());
     assert.equal(signedIn.account.status, 'online'); assert.equal(signedIn.account.username, 'LauncherTest');
     await page.evaluate(() => window.repoLauncher.navigate('library'));
+    await assert.rejects(() => page.evaluate(() => window.repoLauncher.play('morogue')), /Install/);
+    await capture(app, page, 'launcher-library.png', screenshots, captureWarnings);
+    await page.evaluate(() => window.repoLauncher.install('morogue'));
+    const installed = (await page.evaluate(() => window.repoLauncher.getState())).library.morogue;
+    assert.equal(installed.status, 'installed');
+    assert.equal(installed.version, manifest.version, 'the selected release was installed through the actual library');
+    // Installed games must still be unavailable after the shared account signs out.
+    await app.evaluate(async ({ webContents }) => {
+      const portal = webContents.getAllWebContents().find(contents => contents.getURL().startsWith('https://repocompany.uk/'));
+      await portal.executeJavaScript('document.getElementById("sign-out").click()');
+    });
+    await page.evaluate(() => window.repoLauncher.refresh());
+    await assert.rejects(() => page.evaluate(() => window.repoLauncher.play('morogue')), /Sign in/);
+    await page.evaluate(() => window.repoLauncher.signIn('LauncherTest', 'fixture-password'));
+    await waitForState(page, state => state.account.status === 'online');
     await app.evaluate(() => { globalThis.__repoLauncherTestServices.stats.characterMode = 'outage'; });
-    const nextWindow = app.waitForEvent('window');
     await page.evaluate(() => window.repoLauncher.play('morogue'));
-    const game = await nextWindow; game.setDefaultTimeout(15000);
+    const game = app.context().pages().find(view => view.url().startsWith(morogue.origin + '/'));
+    assert(game, 'Morogue is open in an embedded game view');
+    game.setDefaultTimeout(15000);
     // Hidden Electron QA surfaces need a compositor consumer. Acknowledging real
     // frames keeps the game's own clock/render loop moving without advancing or
     // replacing any simulation state, input handler or animation callback.
@@ -113,6 +127,7 @@ async function run() {
     assert.equal(await game.evaluate(() => typeof require), 'undefined', 'game renderer has no Node access');
     assert.equal(await game.evaluate(() => window.REPO_LAUNCHER_CONTEXT.accountId), '11111111-2222-4333-8444-555555555555');
     await wait(game, () => !document.querySelector('#vs-loading-message'));
+    await waitForState(page, state => state.gameVisible && state.activeGame?.id === 'morogue');
     await capture(app, game, 'morogue-connected.png', screenshots, captureWarnings);
     await assert.rejects(() => page.evaluate(() => window.repoLauncher.update('morogue')), /Close the game/);
     await assert.rejects(() => game.evaluate(() => window.repoLauncher?.install('morogue') || Promise.reject(Error('No launcher authority'))), /No launcher authority/);

@@ -42,18 +42,26 @@ async function fileDigest(filename) {
   const after=await fs.stat(filename);check(size===stat.size&&after.size===stat.size&&after.mtimeMs===stat.mtimeMs&&after.ino===stat.ino&&after.dev===stat.dev,'Installer changed while hashing.');
   return {size,sha256:sha256.digest('hex'),sha512:sha512.digest('base64')};
 }
-function runtimePath(name) { return /^(?:main|preload|portal-preload|game-preload|config)\.cjs$/.test(name)||/^(?:lib|renderer|game)\//.test(name); }
+function runtimePath(name) { return /^(?:main|preload|portal-preload|game-preload|config)\.cjs$/.test(name)||/^(?:lib|renderer|game|royal-ui)\//.test(name); }
 async function verifyArchive(archive,identity,config,{repo=REPO,asar=require('@electron/asar')}={}) {
   const tracked=git(['ls-tree','-r','--name-only',identity.commit,'--','desktop'],repo).split('\n').map(p=>p.slice(8)).filter(runtimePath);
   const actual=asar.listPackage(archive).map(p=>p.replace(/\\/g,'/').replace(/^\//,''));
   for(const name of tracked) {
+    check(actual.includes(name),'Missing runtime file in installer: '+name);
     const packed=asar.extractFile(archive,path.normalize(name));
     check(matchesCommitted(packed,identity.commit,name,repo),'Installer source differs from the reviewed checkout: '+name);
   }
+  const royalFiles=[];
   for(const name of actual.filter(runtimePath)) {
     const stat=asar.statFile(archive,path.normalize(name));
     if(stat.files)continue;
     check(!stat.link&&!stat.unpacked&&tracked.includes(name),'Unexpected or external runtime file in installer: '+name);
+    if(name.startsWith('royal-ui/'))royalFiles.push(name.slice('royal-ui'.length));
+  }
+  if(royalFiles.length||identity.pkg.build?.files?.includes('royal-ui/**/*')) {
+    check(royalFiles.includes('/assets.json'),'Installer is missing the Royal manifest.');
+    const read=name=>asar.extractFile(archive,path.normalize('royal-ui'+name));
+    require('./royal-build.cjs').verifyBundle(JSON.parse(read('/assets.json')),royalFiles,read);
   }
   const pkg=JSON.parse(asar.extractFile(archive,'package.json'));
   check(pkg.version===identity.version&&pkg.main===identity.pkg.main&&pkg.name===identity.pkg.name,'Installer package identity differs from the reviewed source.');

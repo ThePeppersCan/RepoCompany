@@ -76,6 +76,15 @@ export async function onRequest({request,env,params}){
   if(owner?.user_id!==user.id)return json({error:'Refresh your player profile.'},409);
   // The launcher already verifies the session and only displays these two names.
   if(identity)return json({username:character.username,profile:{display_name:owner.display_name}});
+  if(request.method==='GET'&&route==='friend-card'){
+   const cards=await db.prepare(`SELECT p.username,c.colour,c.flow FROM dashboard_friend_cards c
+    JOIN dashboard_players p ON p.user_id=c.user_id
+    WHERE p.username=? OR EXISTS (SELECT 1 FROM dashboard_friendships f WHERE f.status='accepted'
+      AND ((f.player_a=? AND f.player_b=p.username) OR (f.player_b=? AND f.player_a=p.username))
+      AND NOT EXISTS(SELECT 1 FROM dashboard_blocks b WHERE (b.blocker=? AND b.blocked=p.username)
+        OR (b.blocker=p.username AND b.blocked=?)))`).bind(me,me,me,me,me).all();
+   return json({cards:cards.results});
+  }
   if(request.method==='GET'&&route==='frame-rewards')return json({owned:await earnedFrames(db,me)});
   if(request.method==='GET'&&route==='state'){
    const profile=await db.prepare(`SELECT p.display_name,p.bio,p.invisible,p.repo_score,a.config AS avatar,af.frame_id,(SELECT version FROM dashboard_profile_photos WHERE user_id=p.user_id AND enabled=1) photo_version,COALESCE(v.private_profile,0) AS private_profile FROM dashboard_players p ${playerJoins} WHERE p.username=?`).bind(me).first();
@@ -123,6 +132,13 @@ export async function onRequest({request,env,params}){
   const minute=Math.floor(now/60000);
   const rate=await db.prepare('INSERT INTO dashboard_rate_limits(player,window_start,count) VALUES(?,?,1) ON CONFLICT(player) DO UPDATE SET count=CASE WHEN window_start=excluded.window_start THEN count+1 ELSE 1 END,window_start=excluded.window_start RETURNING count').bind(me,minute).first();
   if(rate.count>35)return json({error:'Please wait a moment before trying again.'},429);
+  if(route==='friend-card'){
+   if(Object.keys(body).length!==2||typeof body.colour!=='string'||!/^#[0-9a-f]{6}$/i.test(body.colour)||!['crest','loop','drift','braid'].includes(body.flow))
+    return json({error:'Choose a valid colour and flow pattern.'},400);
+   await db.prepare(`INSERT INTO dashboard_friend_cards(user_id,colour,flow) VALUES(?,?,?)
+    ON CONFLICT(user_id) DO UPDATE SET colour=excluded.colour,flow=excluded.flow`).bind(user.id,body.colour.toUpperCase(),body.flow).run();
+   return json({ok:true});
+  }
   if(route==='play-rewards')return json({reward:await reconcilePlayRewards(env,config,user.id,me,now)});
   if(route==='play')return recordPlayActivity({env,config,me,userId:user.id,body,now,json});
   if(route==='presence'){

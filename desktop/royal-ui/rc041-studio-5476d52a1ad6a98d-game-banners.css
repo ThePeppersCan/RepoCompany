@@ -1,0 +1,102 @@
+/* Container geometry still belongs to Profile, Friends and Achievements. */
+.profile-game-banner.rc-motion {
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  aspect-ratio: 3 / 1;
+  border-radius: 6px;
+  background: #101617;
+  --rim: 239 214 160;
+  --word-width: 46%;
+  --inset: 5%;
+}
+.ach-game-card .profile-game-banner.rc-motion { border-color: transparent; border-width: 0; }
+.profile-game-banner.rc-motion rc-game-scene,
+.profile-game-banner.rc-motion canvas {
+  position: absolute;
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  max-width: none;
+  pointer-events: none;
+}
+.profile-game-banner.rc-motion rc-game-scene {
+  isolation: isolate;
+  background: linear-gradient(110deg, #0d1118, rgb(var(--rim) / .11));
+}
+.profile-game-banner.rc-motion rc-game-scene > img.rc-wordmark {
+  display: block;
+  position: absolute;
+  left: var(--inset);
+  top: 50%;
+  width: var(--word-width);
+  height: auto;
+  max-width: none;
+  max-height: 78%;
+  transform: translateY(-50%);
+  object-fit: contain;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  opacity: 1;
+  filter: drop-shadow(0 2px 3px #0009);
+  user-select: none;
+}
+.rc-motion.banner-morogue { --rim: 255 181 112; --word-width: 42%; --inset: 4.6%; }
+.rc-motion.banner-craftydd { --rim: 255 218 155; --word-width: 49%; --inset: 4.2%; }
+.rc-motion.banner-comp-run { --rim: 255 104 75; --word-width: 42%; --inset: 4.7%; }
+.rc-motion.banner-moratales { --rim: 246 211 131; --word-width: 54%; --inset: 1.4%; }
+.rc-motion.banner-kure { --rim: 221 185 125; --word-width: 35%; --inset: 6.8%; }
+.rc-motion.banner-manager { --rim: 163 207 255; --word-width: 49%; --inset: 3.4%; }
+.profile-game-banner.rc-motion.banner-manager rc-game-scene > img.rc-wordmark { filter: drop-shadow(0 1px 2px #fff9); }
+.profile-game-banner.rc-motion.banner-comp-run rc-game-scene > img.rc-wordmark { filter: brightness(1.15) drop-shadow(0 1px 4px #000); }
+/* A single bevel. Only its upper edge catches light on focus. */
+.profile-game-banner.rc-motion::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(var(--rim) / .18), inset 0 -2px 4px #05080b26;
+  pointer-events: none;
+  transition: box-shadow .45s ease;
+}
+:is(button,a):is(:hover,:focus-visible) .profile-game-banner.rc-motion::after,
+.profile-game-banner.rc-motion:hover::after {
+  box-shadow: inset 0 0 0 1px rgb(var(--rim) / .38), inset 0 -2px 4px #05080b26;
+}
+.profile-game-banner.rc-motion rc-game-scene::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  height: 1px;
+  width: 48%;
+  left: 0;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgb(var(--rim) / .66), transparent);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(button,a):is(:hover,:focus-visible) .rc-motion rc-game-scene::after { animation: rc-catch 1.45s ease-in-out; }
+}
+@keyframes rc-catch {
+  28%, 63% { opacity: .9; }
+  to { transform: translateX(210%); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-game-banner.rc-motion::after { transition: none; }
+}
+[data-royal-reduced] .profile-game-banner.rc-motion::after { transition: none; }
+[data-royal-reduced] .rc-motion rc-game-scene::after { animation: none !important; }
+/* Native Library has a separate heading, so its crop is all scenery. */
+#launcher-library-panel .launcher-library-art.rc-motion {opacity:1}
+#launcher-library-panel .launcher-library-art.rc-motion > img {position:absolute;inset:0}
+#launcher-library-panel .launcher-library-art.rc-motion rc-game-scene {background:none}
+#launcher-library-panel .launcher-library-row:hover .rc-motion::after {box-shadow:inset 0 0 0 1px rgb(var(--rim) / .42)}
+.rc-motion.banner-velmora-tales {--rim:255 228 159}

@@ -1,0 +1,192 @@
+/* Silk friends and the in-account card editor. */
+#account-menu.royal-index #account-content:has(.rf-page,.rf-editor){padding:0;overflow-x:hidden}
+#account-menu :is(.rf-page,.rf-editor){--rim:#f1dfb72d;--pad:clamp(24px,3.5vw,70px);--soft:#bcc4bb;--gold:#f8d092;font:16px/1.4 "Segoe UI",sans-serif;color:#f9f5ec}
+#account-menu :is(.rf-page,.rf-editor) :is(button,input){font-family:inherit;color:inherit}
+#account-menu :is(.rf-page,.rf-editor) button{border:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;color:inherit;padding:0;font-size:15px;transition:color .22s,background-color .22s,border-color .22s,box-shadow .2s}
+#account-menu :is(.rf-page,.rf-editor) button:hover{color:var(--gold)}
+#account-menu :is(.rf-page,.rf-editor) button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#account-menu :is(.rf-page,.rf-editor) button:active{scale:.98}
+#account-menu :is(.rf-page,.rf-editor) button:disabled{opacity:.54;cursor:default}
+#account-menu :is(.rf-page,.rf-editor) .rf-btn{height:44px;background:#f7edd4;color:#141910;font-weight:600;padding:0 23px;border-radius:7px}
+#account-menu :is(.rf-page,.rf-editor) .rf-btn:hover{background:#ffdb97;box-shadow:0 2px 19px #ffda9120}
+#account-menu :is(.rf-page,.rf-editor) .rf-link{color:var(--gold);font-weight:600}
+#account-menu .rf-link svg{transition:translate .24s}
+#account-menu .rf-link:hover svg{translate:3px 0}
+#account-menu .rf-head,.rf-tools,.rf-status,.rf-by,.rf-person,.rf-actions,.rf-entry,.rf-tools nav,.rf-tools label,.rf-palette,.rf-swatches,.rf-colour,.rf-editor footer{display:flex;align-items:center}
+#account-menu .rf-head{height:clamp(89px,14vh,144px);padding:0 var(--pad);justify-content:space-between;border-bottom:1px solid var(--rim)}
+#account-menu :is(.rf-page,.rf-editor) h2{font:600 clamp(33px,3vw,48px)/1.15 "Segoe UI",sans-serif;letter-spacing:-.045em;color:inherit;margin:0}
+.rf-body{padding:0 var(--pad) clamp(15px,2.5vh,25px)}
+.rf-tools{min-height:clamp(62px,8.4vh,86px);gap:18px;justify-content:space-between;border-bottom:1px solid var(--rim);margin-bottom:clamp(14px,2.5vh,28px)}
+.rf-tools nav{gap:clamp(14px,2.1vw,34px);align-self:stretch}
+#account-menu .rf-page .rf-tools button{position:relative;height:100%;font-size:16px;font-weight:600;color:var(--soft);white-space:nowrap}
+.rf-tools small{font-size:14px;opacity:.84}
+#account-menu .rf-tools button[aria-pressed=true]{color:var(--gold)}
+.rf-tools button:after{content:'';position:absolute;inset:auto 0 -1px;height:2px;background:var(--gold);scale:0 1;transition:scale .25s}
+.rf-tools button[aria-pressed=true]:after{scale:1;animation:rf-ink .39s ease}
+@keyframes rf-ink{from{scale:0 1}}
+.rf-tools label{gap:11px;background:#101411b8;border:1px solid #efe1ba3a;border-radius:7px;padding:0 14px;width:min(26%,270px);height:41px;color:var(--soft)}
+.rf-tools label:focus-within{border-color:#eed191ae}
+#account-menu .rf-tools input{color:inherit;flex:1;min-width:0;border:0;outline:0;box-shadow:none;font-size:15px;background:none;padding:0}
+.rf-tools input::placeholder{color:#b5bcb4}
+.rf-list{display:grid;gap:clamp(11px,1.85vh,22px)}
+#account-menu .rf-page [hidden]{display:none!important}
+.rf-card,.rf-entry{display:flex;position:relative;align-items:center;isolation:isolate;border-radius:13px;overflow:hidden;background:linear-gradient(117deg,color-mix(in srgb,var(--rf) 10%,#0b1111),color-mix(in srgb,var(--rf) 19%,#091114) 63%,color-mix(in srgb,var(--rf) 11%,#0e1011));box-shadow:inset 0 0 0 1px #ffedc837,0 11px 28px #04070638;padding:0 clamp(23px,2.95vw,54px)}
+.rf-card{height:clamp(129px,calc((100dvh - var(--royal-top) - var(--royal-foot) - 30vh)*.39),242px);transition:height .63s cubic-bezier(.19,.8,.23,1),box-shadow .36s}
+.rf-card[data-open=true]{height:clamp(218px,calc((100dvh - var(--royal-top) - var(--royal-foot) - 30vh)*.61),374px);box-shadow:inset 0 0 0 1px #ffda9391,0 9px 28px #04070438}
+.rf-card:has(:focus-visible){outline:1px solid #ffe6ab;outline-offset:1px}
+.rf-card>.st-cloth{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;mask-image:linear-gradient(90deg,#0001 18%,#0003 29%,#000 48%,#000 71%,#0004 87%,#0009)}
+#account-menu .rf-page .rf-select{position:absolute;inset:0;justify-content:flex-end;padding:0 19px;align-items:center;color:#fff2cea6;outline:0}
+#account-menu .rf-page .rf-card[data-open=true] .rf-select svg{visibility:hidden}
+#account-menu .rf-card .rf-person{position:absolute;top:50%;transform:translateY(-50%);transition:top .64s cubic-bezier(.19,.8,.23,1);pointer-events:none;max-width:72%}
+#account-menu .rf-card[data-open=true] .rf-person{top:32%}
+.rf-person{gap:clamp(14px,1.83vw,29px);min-width:0}
+.rf-person>div{min-width:0}
+#account-menu .rf-person .rf-photo{display:grid;place-items:center;position:relative;isolation:isolate;width:clamp(64px,min(7.1vw,11vh),105px);height:auto;aspect-ratio:1;overflow:hidden;flex:none;border-radius:14px;color:var(--gold,#f4cf8a);background:#212a26;box-shadow:0 0 0 1px #ffe3ab56,0 0 0 5px #0a0d0b61,0 6px 23px #0006;transition:scale .6s}
+.rf-photo :is(img,canvas){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.rf-card[data-open=false] .rf-photo{scale:.87}
+#account-menu .rf-person strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(23px,2.34vw,37px);letter-spacing:-.04em;font-weight:600;line-height:1.28;color:#faf7ec}
+.rf-by{gap:17px;margin-top:9px;color:#dcded8;font-size:clamp(14px,1.1vw,17px);flex-wrap:wrap}
+.rf-status{gap:8px}
+.rf-status:before{content:"";width:7px;height:7px;background:#9da69f;border-radius:50%;margin-left:15px}
+.rf-status{border-left:1px solid #eee1c339;line-height:1}
+.rf-status.online:before{background:#caf59e;box-shadow:0 0 11px #b4ff7b99}
+.rf-rank{position:absolute;right:13%;top:50%;display:grid;justify-items:center;transform:translate(50%,-50%);pointer-events:none;text-shadow:0 3px 14px #0008;color:#ffdf9f;transition:scale .63s;transform-origin:100% 0}
+#account-menu .rf-rank img{width:clamp(74px,min(8.4vw,13vh),130px);filter:drop-shadow(0 4px 9px #0007)}
+#account-menu .rf-rank b{font:500 clamp(26px,min(3vw,4.6vh),45px)/1.15 "Segoe UI",sans-serif;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.rf-rank small{margin-top:5px;text-transform:uppercase;letter-spacing:.14em;font-size:clamp(10px,.86vw,13px);font-weight:700}
+.rf-card[data-open=false] .rf-rank{scale:.81}
+.rf-actions{position:absolute;left:clamp(23px,2.95vw,54px);right:32%;top:60%;height:34%;border-top:1px solid #ffe5ac36;gap:clamp(15px,1.75vw,31px);white-space:nowrap;opacity:0;translate:0 10px;transition:opacity .18s,translate .31s}
+.rf-card[data-open=true] .rf-actions{opacity:1;translate:none;transition:opacity .35s .18s,translate .4s .14s}
+#account-menu .rf-page .rf-recent,.rf-none{padding-left:clamp(15px,2.4vw,37px);border-left:1px solid #fff1c23d;gap:14px;display:flex;align-items:center;text-align:left;color:#e4e6dc}
+.rf-none{min-height:48px;font-size:15px}
+.rf-recent>span+span{display:grid;gap:1px}
+.rf-game{display:grid;width:clamp(80px,7.2vw,120px);height:clamp(43px,6.3vh,61px);overflow:hidden;border-radius:6px;place-items:center;background:#12161599}
+.rf-game>*{width:100%;height:100%}
+.rf-recent small{font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.11em;color:#e3d5b8}
+.rf-recent em{font-size:13px;font-style:normal}
+.rf-entry{min-height:143px;justify-content:space-between;gap:14px}
+.rf-entry>div:last-child{display:flex;gap:14px}
+#account-menu .rf-entry .rf-photo{width:72px}
+#account-menu .rf-entry strong{font-size:25px}
+.rf-empty{text-align:center;padding:15vh 0;font-size:22px;color:var(--soft)}
+
+
+#account-menu .rf-editor{padding:clamp(20px,3.1vh,38px) var(--pad) 32px}
+#account-menu .rf-editor h2{margin-top:14px;font-size:clamp(31px,2.75vw,42px)}
+#account-menu .rf-editor p{font-size:16px;color:#d6d9cf;margin:7px 0 22px}
+#account-menu .rf-editor h3{font-size:20px;font-weight:600;margin:0 0 13px}
+#account-menu .rf-demo{height:clamp(156px,24vh,246px)}
+.rf-palette{justify-content:space-between;margin:clamp(19px,2.7vh,28px) 0;gap:20px;flex-wrap:wrap}
+.rf-swatches{gap:clamp(12px,1.46vw,23px);flex-wrap:wrap}
+#account-menu .rf-editor .rf-swatches button{background:var(--sw);border:1px solid #ffe9be55;border-radius:50%;width:clamp(31px,3vw,46px);aspect-ratio:1;box-shadow:0 5px 11px #0003;color:#141912;font-weight:700;font-size:21px}
+#account-menu .rf-swatches [aria-pressed=true]{outline:1px solid var(--sw);outline-offset:4px}
+.rf-swatches [aria-pressed=true]:after{content:"✓"}
+.rf-colour{border:1px solid var(--rim);border-radius:8px;background:#101511dd;gap:16px;padding:4px 11px}
+#account-menu .rf-colour input{outline:none;border:0;background:none;font:17px Consolas,monospace;width:103px;padding:0}
+#account-menu .rf-colour input[type=color]{height:38px;width:52px;cursor:pointer}
+.rf-colour:focus-within{border-color:var(--gold)}
+.rf-patterns{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+#account-menu .rf-patterns button{height:64px;gap:16px;border:1px solid #ffefcc47;border-radius:9px;background:#181b17cb;font-size:17px}
+.rf-patterns svg{color:color-mix(in srgb,var(--rf) 78%,#ffe7bb);max-width:45%}
+#account-menu .rf-patterns button[aria-pressed=true]{border-color:var(--rf);background:color-mix(in srgb,var(--rf) 13%,#131813)}
+.rf-editor footer{gap:20px;border-top:1px solid var(--rim);padding-top:21px;margin-top:24px;flex-wrap:wrap}
+.rf-editor footer [role=status]{margin-left:auto;color:#e8cc92;font-size:15px}
+@media (max-width:1200px){.rf-actions{right:26%}#account-menu .rf-actions .rf-recent{padding-left:13px;gap:8px}.rf-tools nav{gap:14px}#account-menu .rf-page .rf-btn{padding:0 14px}.rf-person strong{font-size:25px}}
+@media(max-width:1080px){.rf-actions{gap:13px}.rf-recent>.rf-game{display:none}.rf-editor footer{gap:14px}.rf-rank{right:14%}}
+@media(max-width:740px){
+ .rf-tools{flex-wrap:wrap-reverse;gap:4px;padding-top:12px}.rf-tools label{width:100%}.rf-tools nav{width:100%;justify-content:space-between;overflow:auto;min-height:47px;gap:16px}
+ #account-menu .rf-page .rf-tools button{font-size:14px;gap:5px;min-height:47px}
+ .rf-card,.rf-entry{padding:0 18px}.rf-card[data-open=true]{height:224px}.rf-actions{right:18px;left:18px;top:59%;height:39%;flex-wrap:wrap;gap:6px 16px;align-content:center}
+ #account-menu .rf-card[data-open=true] .rf-person{top:30%}
+ #account-menu .rf-actions .rf-recent,.rf-none{padding-left:0;min-height:0;border:0;flex-basis:100%;justify-content:flex-start;font-size:13px}
+ .rf-recent>span+span{display:flex;align-items:center;gap:8px}.rf-recent small{display:none}
+ .rf-entry{flex-wrap:wrap;gap:9px;padding-block:16px}
+ .rf-rank{right:16%}.rf-person{gap:12px}.rf-by{gap:4px;font-size:13px;flex-direction:column;align-items:start}.rf-status{border:0}
+ .rf-status:before{margin-left:0}#account-menu .rf-page .rf-select{align-items:flex-end;padding-bottom:6px;justify-content:center}
+ #account-menu .rf-person .rf-photo{width:54px}#account-menu .rf-person strong{font-size:20px}
+ #account-menu .rf-rank b{font-size:22px}#account-menu .rf-rank img{width:63px}.rf-rank small{font-size:9px}
+ .rf-patterns{grid-template-columns:repeat(2,1fr)}.rf-editor footer [role=status]{order:4;width:100%}
+ #account-menu .rf-page .rf-head{height:78px}#account-menu :is(.rf-page,.rf-editor){--pad:15px}
+}
+
+
+#account-menu.royal-index .rf-room{position:absolute;inset:var(--royal-top) 0 var(--royal-foot) var(--rail);z-index:5;background:radial-gradient(ellipse at 50% 22%,color-mix(in srgb,var(--wm-tint) 11%,#101412),transparent 73%),#101411;overflow:hidden;--pad:clamp(22px,3.5vw,64px);--wm-top:clamp(106px,16vh,155px)}
+#account-menu .rf-room #repo-messages.royal-dm{display:block!important;position:absolute!important;inset:0!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;padding:0!important;color:#f7f4e9;background:none!important;border:0!important;box-shadow:none!important;transform:none!important;opacity:1!important;animation:none!important;overflow:hidden}
+#account-menu #repo-messages.royal-dm>:not(.repo-messages-body,.repo-gif-picker,.repo-reaction-picker,.repo-chat-lightbox,.repo-chat-menu){display:none!important}
+#account-menu #repo-messages.royal-dm>.repo-messages-body{display:block!important;position:absolute!important;inset:0!important;min-height:0;height:100%!important;max-height:none!important;background:none!important;padding:0!important}
+#account-menu .royal-dm .repo-messages-body>:not(.repo-message-conversation){display:none!important}
+#account-menu .royal-dm .repo-message-conversation{display:flex!important;flex-direction:column;position:relative!important;width:100%!important;height:100%!important;background:none!important;min-width:0;min-height:0;overflow:hidden}
+#account-menu .royal-dm .repo-conversation-head{display:flex;flex:none;height:var(--wm-top);gap:22px;position:relative;isolation:isolate;padding:0 var(--pad);background:none!important;border-bottom:1px solid #ffe6bb31}
+#account-menu .rf-thread{position:absolute;inset:0;z-index:-1;pointer-events:none;transform-origin:50% 0;background:linear-gradient(95deg,#111917, color-mix(in srgb,var(--rf) 21%,#111612),color-mix(in srgb,var(--rf) 8%,#0e1011))}
+.rf-thread canvas{width:100%;height:100%;mask-image:linear-gradient(90deg,transparent 21%,#000 57%,#0007)}
+#account-menu .royal-dm .repo-conversation-head .repo-social-avatar{width:clamp(62px,8.65vh,88px);height:auto;aspect-ratio:1;border-radius:13px;box-shadow:0 0 0 1px #f0d9a576,0 0 0 4px #0e111162}
+#account-menu .royal-dm .repo-conversation-head .repo-message-back{display:flex!important;width:43px;height:43px;border:1px solid #efdbaf44;background:#0c110f8c;border-radius:50%}
+#account-menu .royal-dm .repo-peer-info{flex:1;min-width:0}
+#account-menu .royal-dm .repo-peer-info h3{font:600 clamp(23px,2.24vw,34px)/1.15 "Segoe UI",sans-serif;letter-spacing:-.04em;color:#fff5e3}
+#account-menu .royal-dm .repo-peer-info p{font-size:16px!important;color:#d9e0d8;margin-top:7px}
+#account-menu .royal-dm .rf-info,#account-menu .rf-full{display:flex;align-items:center;justify-content:center;gap:12px;border:1px solid #fee4b044;color:#fbedd0;background:#101711a3;height:43px;min-width:126px;font:500 16px "Segoe UI",sans-serif;border-radius:7px;cursor:pointer}
+#account-menu .royal-dm .rf-info:hover{border-color:#ffdf91;color:#ffda9c}
+#account-menu .royal-dm .repo-message-history-wrap{flex:1;min-height:0}
+#account-menu .royal-dm .repo-message-history{padding:18px var(--pad);scrollbar-width:thin}
+#account-menu .rf-welcome{position:relative;margin:0;display:flex;align-items:center;justify-content:center;flex-direction:column;flex:1;min-height:100%;max-width:100%;gap:0}
+#account-menu .rf-welcome .wm-flight{width:100%;max-height:clamp(90px,20vh,190px);overflow:visible;display:block;margin:-26px 0 0;flex-shrink:1}
+#account-menu .rf-welcome h3{font:600 clamp(22px,2vw,30px)/1.24 "Segoe UI",sans-serif;letter-spacing:-.03em;margin:0;color:#fff7e8}
+.rf-quick{display:flex;flex-wrap:wrap;justify-content:center;margin:22px auto 0;gap:12px}
+#account-menu .rf-quick button{display:flex;align-items:center;gap:10px;padding:0 19px;border-radius:24px;height:42px;background:#fbeac008;border:1px solid #ffe2aa38;font:500 16px "Segoe UI",sans-serif;color:#f2eede}
+#account-menu .rf-quick button:hover{border-color:#f9dd92a9;background:#ffdf9819}
+#account-menu .rf-quick svg{color:#eace8e;width:19px;height:19px;stroke:currentColor;fill:none}
+#account-menu .royal-dm .repo-message-composer{display:flex;align-items:flex-end;flex:none;gap:10px;margin:0 var(--pad);padding:12px 14px;min-height:66px;background:#1b211d;border:1px solid #f3cc888c;border-radius:11px}
+#account-menu .royal-dm .repo-message-composer textarea{font:17px/24px "Segoe UI",sans-serif;padding:9px;color:#fbf4df;border:none;background:none;box-shadow:none;min-height:42px;max-height:120px;outline:none;flex:1}
+#account-menu .royal-dm .repo-message-composer .repo-message-send{display:flex;align-items:center;justify-content:center;height:44px;width:106px;gap:9px;font-weight:600;border-radius:8px;background:#f7edd2;color:#181b12}
+#account-menu .royal-dm .repo-message-send:before{content:'Send'}
+#account-menu .royal-dm .repo-message-send svg{width:19px;height:19px}
+#account-menu .royal-dm .repo-message-feedback{color:#ffe2ac;font-size:14px;margin:4px var(--pad)!important}
+#account-menu .royal-dm .repo-composer-hint{display:block!important;font-size:14px;margin:12px var(--pad) 20px!important;text-align:right}
+#account-menu .rf-profile{display:flex;position:absolute;top:var(--wm-top);right:0;bottom:0;width:285px;flex-direction:column;gap:20px;align-items:center;background:#101614;border-left:1px solid #fff1c328;padding:36px 16px;overflow:auto}
+#account-menu .rf-profile[hidden]{display:none}
+#account-menu .rf-profile .rf-rank{position:static;transform:none}
+#account-menu .rf-profile .rf-recent{display:grid;justify-items:center;text-align:center;gap:8px;background:none;border:0;color:#fff1cb}
+#account-menu .rf-inspect :is(.repo-message-history-wrap,.repo-composer-hint,.repo-message-composer,.repo-message-feedback){max-width:calc(100% - 285px - 2 * var(--pad))}
+#account-menu .rf-inspect .repo-message-history-wrap{max-width:calc(100% - 285px)}
+@media(max-width:1050px){
+ #account-menu .rf-inspect :is(.repo-message-history-wrap,.repo-composer-hint,.repo-message-composer,.repo-message-feedback){max-width:100%}
+ #account-menu .rf-profile{z-index:4;box-shadow:-20px 0 50px #08090552}
+ #account-menu .royal-dm .repo-conversation-head{gap:12px}
+}
+@media(max-width:680px){
+ #account-menu.royal-index .rf-room{--pad:12px;--wm-top:91px}
+ #account-menu .royal-dm .repo-conversation-head .repo-social-avatar{width:44px}
+ #account-menu .royal-dm .repo-peer-info h3{font-size:19px}
+ #account-menu .royal-dm .rf-info{font-size:13px;min-width:74px}
+ #account-menu .royal-dm .repo-message-composer .repo-message-send{width:40px}
+ #account-menu .royal-dm .repo-message-send:before{display:none}
+ #account-menu .rf-quick button{padding:0 9px;font-size:13px}
+ #account-menu .rf-welcome .wm-flight{margin-top:0}
+ #account-menu .rf-welcome h3{font-size:19px}
+ #account-menu .royal-dm .repo-message-composer{padding:6px;gap:4px}
+}
+
+.wm-plane{filter:drop-shadow(0 9px 15px #060c0f60) drop-shadow(0 1px 8px #ffd38726);animation:wm-float 6s ease-in-out infinite;transform-origin:575px 96px}
+.wm-flight-sky use{animation:wm-glint 4.8s ease-in-out infinite}
+.wm-lines{transform-origin:575px 103px;animation:wm-tail 6s ease-in-out infinite}
+@keyframes wm-float{0%,100%{transform:translateY(2px) rotate(.5deg)}50%{transform:translate(1px,-5px) rotate(-2.2deg)}}
+@keyframes wm-glint{0%,100%{opacity:.2}44%{opacity:.98}}
+@keyframes wm-tail{0%,100%{transform:translateY(3px) scaleY(.96)}50%{transform:translate(1px,-3px) scaleY(1.09)}}
+
+@media(prefers-reduced-motion:reduce){.rf-room *,.rf-page *{animation:none!important;transition:none!important}}
+
+#account-menu .rf-room #repo-messages.royal-dm>.repo-messages-body:not(.rf-private){display:none!important}
+#account-menu .rf-room #repo-messages.royal-dm .rf-private>.repo-message-conversation{display:flex!important;height:100%!important;max-height:none!important}
+
+
+#account-menu .royal-dm .repo-conversation-head .repo-message-back{flex:none;min-width:43px;max-width:43px}
+#account-menu .royal-dm .repo-peer-info p[data-handle]:before{content:attr(data-handle);color:#d4dbd5;border-right:1px solid #f1d99855;padding-right:14px;margin-right:14px}
+#account-menu .rf-welcome .wm-flight{height:clamp(88px,20vh,190px)!important;max-width:1140px!important;min-width:0;width:100%!important;stroke:none!important;fill:none!important;aspect-ratio:6;flex:none}
+#account-menu .rf-welcome{max-width:100%!important;width:100%!important}
+#account-menu .rf-profile .rf-game{width:230px;height:116px}
+#account-menu .rf-profile .rf-recent{display:grid;grid-template-columns:1fr;font-size:16px}
+#account-menu .rf-profile .rf-recent>svg{display:none}
+#account-menu .rf-profile .rf-game>*{display:block}
+#account-menu .royal-dm .repo-gif-button{order:-1}
+#account-menu .royal-dm .repo-gif-button img{content:url('account-assets/royal-wibs.svg');width:42px;object-fit:contain}
+@media(max-width:740px){#account-menu .royal-dm .repo-peer-info p[data-handle]:before{display:none}}

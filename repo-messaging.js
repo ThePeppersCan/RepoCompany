@@ -210,7 +210,9 @@
   const mountObserver = new MutationObserver(mountLaunch);
   mountObserver.observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['open']});
   mountLaunch();
+  let releaseRoyalChat=null;
   function open(name, options = {}) {
+    if(releaseRoyalChat)close();
     if (!userId) { window.accountMenu?.open({tab: 'profile'}); return; }
     if(!options.workspace&&window.repoWorkspace?.transition('wibs',()=>open(name,options)))return;
     const intro = window.repoRoutes?.shouldPlayIntro();
@@ -226,6 +228,10 @@
     announce(); inboxAt = 0; tick();
   }
   function close() {
+    if(releaseRoyalChat){
+      const finish=releaseRoyalChat;releaseRoyalChat=null;
+      typing?.stop();finish();announce();return;
+    }
     if (!drawer.open) return;
     window.repoWibsIntro?.stop();
     window.repoRoutes?.leave(drawer.dataset.workspaceView==='wibsworth'?'wibsworth':'wibs');
@@ -234,7 +240,17 @@
   drawer.addEventListener('cancel', e => { if(e.target!==drawer)return;e.preventDefault(); close(); });
   drawer.addEventListener('click', e => { if (e.target === drawer && e.clientX < drawer.getBoundingClientRect().left) close(); });
   drawer.addEventListener('close', announce);
-  document.addEventListener('click', e => { const b = e.target.closest('[data-message-player]'); if (b) { e.preventDefault(); open(b.dataset.messagePlayer); } });
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-message-player]');
+    if(!b)return;
+    e.preventDefault();
+    const name=b.dataset.messagePlayer;
+    if(b.closest('.rf-page')&&userId&&!drawer.open&&window.RoyalFriends?.chat){
+      releaseRoyalChat=window.RoyalFriends.chat({button:b,drawer,conversation,history,input,composer,friend:friend(name),close});
+      if(releaseRoyalChat){select(name);inboxAt=0;announce();tick();return}
+    }
+    open(name);
+  });
   function renderFriends() {
     const term = norm(search.value), friends = accepted().filter(f => norm(f.username + ' ' + (f.display_name || '')).includes(term));
     const entries = friends.map(f => ({f, thread: inbox.find(c => norm(c.username) === norm(f.username))}));

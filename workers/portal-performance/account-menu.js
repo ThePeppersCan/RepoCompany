@@ -4,8 +4,8 @@
  const service=window.repoAccount,audio=window.dashboardAudio,root=document.getElementById('dashboard'),state=service.state;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const fmt=n=>Number(n||0).toLocaleString('en-GB');
- const tabs=['profile','friends','achievements','settings'];
- const labels={profile:'Profile',friends:'Friends',achievements:'Achievements',settings:'Settings'};
+ const tabs=['profile','friends','achievements','toolshed','settings'];
+ const labels={profile:'Profile',friends:'Friends',achievements:'Achievements',toolshed:'Toolshed',settings:'Settings'};
  const routeURL=id=>window.repoRoutes?.href(id)||'#'+id;
  const routeOrigin=()=>{const id=window.repoRoutes?.read()||location.hash.slice(1)||'collection';return id.startsWith('account')?'#collection':'#'+id;};
  const games=[{id:'craftydd',name:'Craftydd',image:'craftydd/prospect.webp',genre:'Sandbox survival',achievements:false},{id:'kure',name:'KURE',image:'kure/mill.webp',genre:'Co-op survival horror',achievements:false},{id:'moratales',name:'Moratales',image:'moratales-town.png',genre:'Story & life sim'},{id:'manager',name:'Velmora Manager',image:'manager-central.png',genre:'Fantasy sports management'},{id:'morogue',name:'Morogue',image:'morogue-uncrowned.png',genre:'Action roguelite'},{id:'comp-run',name:'COMP-RUN',image:'comp-run/hero-art.webp',genre:'First-person horror parkour'}];
@@ -34,6 +34,9 @@
   dialog.querySelectorAll('[data-tab][role="tab"]').forEach(b=>{const on=b.dataset.tab===current;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;});
   content.setAttribute('aria-labelledby','account-tab-'+current);
   if(current==='achievements')window.repoAchievements.mount(content,{state,games:games.filter(game=>game.achievements!==false),game:achievementGame,navigate:openAchievements,showDetail});
+  else if(current==='settings'&&state.ready&&state.user&&!state.error&&window.RoyalMixer)window.RoyalMixer.mount(content,{state,games,route});
+  else if(current==='toolshed'&&window.RoyalToolshed)window.RoyalToolshed.mount(content);
+  else if(current==='friends'&&state.ready&&state.user&&!state.error&&window.RoyalFriends)window.RoyalFriends.mount(content,{state,games,filter,route});
   else content.innerHTML=!state.ready?status('Loading your account…'):state.user?(state.error?status(state.error,true)+button('data-refresh','Try again'):views[current]()):signedOut();
   window.repoAvatar?.hydrate(content);
   dialog.querySelector('.account-wallet').textContent=state.user?`${state.bank?fmt(state.bank.gp):'—'} Repoints`:'Guest';

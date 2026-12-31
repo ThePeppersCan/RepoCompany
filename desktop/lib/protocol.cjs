@@ -76,6 +76,7 @@ async function serveFile(request, root, pathname, transform) {
 }
 function createHandler({ config, library, desktopRoot, fetchNetwork }) {
   const origins = new Set(config.approvedOrigins);
+  const royal = desktopRoot && require('./royal-portal.cjs').createRoyalPortal(desktopRoot,serveFile);
   return async request => {
     let url; try { url = new URL(request.url); } catch { return fail(400, 'Invalid address.'); }
     if (url.username || url.password || url.protocol !== 'https:') return fail(403, 'This address is not part of Repo Company.');
@@ -94,6 +95,10 @@ function createHandler({ config, library, desktopRoot, fetchNetwork }) {
       if (!headers.has('Referer')) headers.set('Referer', request.initiatorOrigin + '/');
       try { return await fetchNetwork(request, { redirect: 'manual', headers }); }
       catch { return fail(503, 'The media provider could not connect. Please try again.'); }
+    }
+    if (royal && url.origin === config.portalOrigin) {
+      const local = royal.file(request,url);
+      if (local) return local;
     }
     if (url.origin === config.portalOrigin && url.pathname === '/__repo-launcher/dragonbound-web.js') {
       return serveFile(request, path.join(desktopRoot, 'game'), '/dragonbound-web.js');
@@ -117,6 +122,7 @@ function createHandler({ config, library, desktopRoot, fetchNetwork }) {
     const hostedEntry = game?.delivery === 'hosted' && url.pathname === '/' && request.method === 'GET';
     try {
       const response = await fetchNetwork(request);
+      if(royal && url.origin===config.portalOrigin)return royal.update(request,url,response);
       // A failed game document must reject native loadURL so Play can be retried.
       return hostedEntry && response.status >= 400 ? Response.error() : response;
     } catch {

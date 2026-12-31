@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Meet Sprout, Repo Company’s browser for Windows. Preview Flow tabs, built-in tracker blocking and five animated New Tab scenes.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Sprout Browser · Repo Company</title>
+  <link rel="icon" href="../toolshed/sprout.svg">
+  <link rel="stylesheet" href="sprout.css">
+</head>
+<body id="top">
+  <script>if (window !== parent && new URLSearchParams(location.search).has('launcher')) {
+    document.documentElement.classList.add('launcher');
+    document.documentElement.toggleAttribute('data-reduced',new URLSearchParams(location.search).has('reduced'));
+  }</script>
+  <svg class="defs" aria-hidden="true" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 2.7V16m-5.5-5.5L12 16l5.5-5.5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+      <symbol id="win" viewBox="0 0 20 20"><path stroke="none" fill="currentColor" d="M1 1h8.2v8.2H1zm9.8 0H19v8.2h-8.2zM1 10.8h8.2V19H1zm9.8 0H19V19h-8.2z"/></symbol>
+      <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.6"/><path d="m16 16 6 6"/></symbol>
+      <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0m-7 7v5M9 22h6"/></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+      <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+      <symbol id="tools" viewBox="0 0 90 24"><path d="m10 5-7 7 7 7M3 12h15M40 5l7 7-7 7m7-7H32M83 11a8 8 0 1 0-1.2 6M83 4v7h-7"/></symbol>
+      <symbol id="controls" viewBox="0 0 100 24"><path d="M4 12h12m28-6h11v12H44zM83 6l12 12M95 6 83 18"/></symbol>
+      <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3 5v6c0 5 4 9 9 11 5-2 9-6 9-11V5z"/><path d="m8 12 3 3 5-6"/></symbol>
+      <symbol id="tune" viewBox="0 0 24 24"><path d="M2 7h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+      <linearGradient id="lime" x1=".12" y1="0" x2=".85" y2=".9">
+        <stop stop-color="#edff83"/><stop offset=".29" stop-color="#b6f51f"/><stop offset=".62" stop-color="#63df14"/><stop offset="1" stop-color="#0ea346"/>
+      </linearGradient>
+      <linearGradient id="fold" x1=".25" y1="0" x2=".62" y2="1">
+        <stop stop-color="#b7ef10"/><stop offset=".54" stop-color="#4ac81c"/><stop offset="1" stop-color="#007b47"/>
+      </linearGradient>
+      <linearGradient id="aqua" x1=".8" y1="0" x2=".1" y2="1">
+        <stop stop-color="#acffe9"/><stop offset=".28" stop-color="#38f8c1"/><stop offset=".66" stop-color="#00db91"/><stop offset="1" stop-color="#00a96c"/>
+      </linearGradient>
+      <linearGradient id="under" x1="1" y1=".1" x2="0" y2=".9">
+        <stop stop-color="#00eabb"/><stop offset=".44" stop-color="#00be90"/><stop offset="1" stop-color="#005844"/>
+      </linearGradient>
+      <linearGradient id="root" x1=".1" y1="0" x2=".7" y2="1">
+        <stop stop-color="#d6ff52"/><stop offset=".62" stop-color="#44ec8c"/><stop offset="1" stop-color="#03c3a6"/>
+      </linearGradient>
+      <g id="shoot">
+        <path fill="url(#lime)" d="M0 0C-1-103-95-77-169-153c7 99 28 132 101 131C-31-22-16-17 0 0Z"/>
+        <path fill="url(#fold)" d="M0 0C-31-68-119-52-169-153c7 99 28 132 101 131C-31-22-16-17 0 0Z"/>
+      </g>
+      <g id="bud">
+        <path fill="url(#aqua)" d="M0 0C4-103 81-50 144-101 121-28 104-13 59-15 25-17 15-13 0 0Z"/>
+        <path fill="url(#under)" d="M0 0C25-52 95-24 144-101 121-28 104-13 59-15 25-17 15-13 0 0Z"/>
+      </g>
+    </defs>
+  </svg>
+  <header class="mast">
+    <div class="navbar">
+      <a href="#top" class="wordmark" aria-label="Sprout home"><img src="../toolshed/sprout.svg" alt="">Sprout</a>
+      <nav aria-label="On this page" id="links">
+        <a href="#preview">Preview</a><a href="#features">Features</a><a href="#flow">Flow tabs</a><a href="#faq">FAQ</a>
+      </nav>
+      <div class="actions">
+        <a class="get" href="#release">Get Sprout</a>
+        <button class="menu" aria-controls="links" aria-label="Menu" aria-expanded="false"><span></span><span></span></button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="headline">
+      <div class="sky" aria-hidden="true"></div>
+      <div class="hero">
+        <h1 id="headline">Give the web <br><span>room to grow.</span></h1>
+        <p>Meet Sprout, a browser with built-in tracker blocking, a slimmer tab bar and a New Tab page you can make your own.</p>
+        <div class="cta">
+          <button class="download" type="button" disabled aria-describedby="availability">Download Sprout<svg class="line"><use href="#download-icon"/></svg></button>
+          <small id="availability"><svg class="line"><use href="#win"/></svg>Coming soon for Windows</small>
+        </div>
+      </div>
+      <div class="showcase" id="preview" role="region" aria-label="Preview Sprout’s New Tab page">
+        <div class="product">
+          <svg class="sprig sprig-left" aria-hidden="true" viewBox="0 0 330 330">
+            <path class="stalk" d="M301 315C95 290 220 100 54 66" fill="none" stroke="url(#root)" stroke-width="9" stroke-linecap="round"/>
+            <g transform="translate(161 180) rotate(7) scale(.92)"><use class="grow" href="#shoot"/></g>
+            <g transform="translate(161 177) rotate(-25) scale(.78)"><use class="grow second" href="#bud"/></g>
+            <g transform="translate(202 273) rotate(-24) scale(.85)"><use class="grow third" href="#shoot"/></g>
+          </svg>
+          <svg class="sprig sprig-right" aria-hidden="true" viewBox="0 0 350 280">
+            <path fill="url(#fold)" d="M49 276C114 241 170 227 164 158 194 210 145 250 100 276Z"/>
+            <g transform="translate(172 175) rotate(-3) scale(1.04)"><use class="grow" href="#shoot"/></g>
+            <g transform="translate(166 191) rotate(-4) scale(1.25)"><use class="grow second" href="#bud"/></g>
+          </svg>
+          <div class="window" aria-hidden="true">
+            <div class="toolbar">
+              <svg class="line tools"><use href="#tools"/></svg>
+              <span class="tab current"><img src="../toolshed/sprout.svg" alt="">New Tab<svg class="line"><use href="#x"/></svg></span>
+              <span class="tab"><img src="spotify.svg" alt="">Spotify<svg class="line"><use href="#x"/></svg></span>
+              <span class="tab extra"><img src="youtube.svg" alt="">YouTube<svg class="line"><use href="#x"/></svg></span>
+              <svg class="line"><use href="#plus"/></svg>
+              <svg class="line controls"><use href="#controls"/></svg>
+            </div>
+            <div class="newtab">
+              <canvas width="1100" height="605"></canvas>
+              <div class="nt-top"><b><img src="../toolshed/sprout.svg" alt="">Sprout</b><time>10:24</time></div>
+              <div class="nt-middle">
+                <img class="leaf" src="../toolshed/sprout.svg" alt="">
+                <div class="search"><svg class="line"><use href="#search"/></svg>Search the web or enter a URL<svg class="line"><use href="#mic"/></svg></div>
+                <div class="shortcuts">
+                  <i><img src="youtube.svg" alt=""></i><i><img src="discord.svg" alt=""></i>
+                  <i><img src="spotify.svg" alt=""></i><i><img src="github.svg" alt=""></i>
+                  <i><img src="steam.svg" alt=""></i><i><svg class="line"><use href="#plus"/></svg></i>
+                </div>
+              </div>
+              <div class="nt-bottom">
+                <span><svg class="line"><use href="#shield"/></svg>Brave Shields</span><span><svg class="line"><use href="#tune"/></svg>Design</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="picker" role="group" aria-label="New Tab background">
+          <button data-scene="aurora" aria-pressed="true"><img src="aurora.webp" alt="">Aurora</button>
+          <button data-scene="fern" aria-pressed="false"><img src="fern.webp" alt="">Fern</button>
+          <button data-scene="ridge" aria-pressed="false"><img src="ridge.webp" alt="">Ridge</button>
+          <button data-scene="koi" aria-pressed="false"><img src="koi.webp" alt="">Koi</button>
+          <button data-scene="vein" aria-pressed="false"><img src="vein.webp" alt="">Vein</button>
+          <button class="motion" aria-label="Pause animations" title="Pause animations">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/><path class="play" d="M6 3 21 12 6 21Z"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="features shell" id="features" aria-label="Sprout features">
+      <article class="feature reveal">
+        <p class="eyebrow">Privacy</p>
+        <h2>Fewer trackers <br>from the start</h2>
+        <svg class="art" viewBox="0 0 200 180" aria-hidden="true">
+          <defs>
+            <linearGradient id="glass" x1=".1" y1=".1" x2=".8" y2="1"><stop stop-color="#86ffe2"/><stop offset=".4" stop-color="#0adfba"/><stop offset="1" stop-color="#008594"/></linearGradient>
+            <linearGradient id="shadow" x1=".2" y1="0" x2=".7" y2=".95"><stop stop-color="#00bc93"/><stop offset="1" stop-color="#005d72"/></linearGradient>
+          </defs>
+          <g class="hover">
+            <path fill="url(#glass)" d="M100 9C81 21 56 30 31 33v47c0 43 31 71 69 90 38-19 69-47 69-90V33C144 30 119 21 100 9Z"/>
+            <path fill="url(#shadow)" d="M100 170V9c19 12 44 21 69 24v47c0 43-31 71-69 90Z"/>
+            <path fill="url(#lime)" d="m65 85 14-13 16 17 30-35 15 13-45 50z"/>
+          </g>
+        </svg>
+        <p>Brave Shields blocks known third-party ads and trackers by default. You can adjust protection for each site.</p>
+      </article>
+      <article class="feature reveal">
+        <p class="eyebrow">Layout</p>
+        <h2>Your address bar, <br>inside your tab</h2>
+        <svg class="art" viewBox="0 0 200 180" aria-hidden="true">
+          <g class="hover" transform="rotate(-9 100 90)">
+            <rect x="20" y="19" width="141" height="109" rx="19" fill="url(#lime)"/>
+            <rect x="42" y="51" width="141" height="109" rx="19" fill="url(#glass)"/>
+            <path fill="url(#shadow)" d="M42 92h141v49q0 19-19 19H61q-19 0-19-19Z"/>
+            <rect x="55" y="64" width="73" height="15" rx="7.5" fill="#e5ffe5"/>
+            <path d="M155 65v14m-7-7h14" fill="none" stroke="#e5ffe5" stroke-width="5" stroke-linecap="round"/>
+          </g>
+        </svg>
+        <p>Flow combines the address bar and active tab in a single row, leaving more space for the page.</p>
+      </article>
+      <article class="feature reveal">
+        <p class="eyebrow">New Tab</p>
+        <h2>Your own <br>starting point</h2>
+        <svg class="art" viewBox="0 0 200 180" aria-hidden="true">
+          <g class="hover" transform="rotate(-15 100 90)">
+            <rect x="12" y="51" width="176" height="80" rx="40" fill="url(#glass)"/>
+            <rect x="19" y="58" width="162" height="66" rx="33" fill="url(#shadow)"/>
+            <circle class="knob" cx="148" cy="91" r="33" fill="url(#lime)"/>
+          </g>
+        </svg>
+        <p>Pick from five animated scenes, set the motion speed and add up to 11 shortcuts to your favourite sites.</p>
+      </article>
+    </section>
+
+    <section class="flow shell reveal" id="flow" aria-labelledby="flow-title">
+      <div class="flow-text">
+        <p class="eyebrow">Flow tabs</p>
+        <h2 id="flow-title">See more <br>of the page.</h2>
+        <p id="explain">On a wide window, Flow fits your tabs and address bar on one line. Narrow the window and they move to two rows.</p>
+        <div class="switch" role="group" aria-label="Compare tab layouts">
+          <button aria-pressed="true" data-layout="flow"><svg viewBox="0 0 24 24" class="line"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M14 5v5"/></svg>Flow</button>
+          <button aria-pressed="false" data-layout="standard"><svg viewBox="0 0 24 24" class="line"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M2 8h20M14 3v5M2 13h20"/></svg>Standard</button>
+        </div>
+      </div>
+      <div class="compare" aria-hidden="true">
+        <div class="sample">
+          <div class="tool-row">
+            <svg class="line tools"><use href="#tools"/></svg>
+            <div class="url"><svg class="line"><use href="#tune"/></svg><span>example.org</span><b>Field Notes</b><svg class="line"><use href="#x"/></svg></div>
+            <span class="tab"><img src="spotify.svg" alt="">Spotify<svg class="line"><use href="#x"/></svg></span>
+            <svg class="line"><use href="#plus"/></svg>
+          </div>
+          <div class="url-row"><div class="url"><svg class="line"><use href="#tune"/></svg>example.org</div></div>
+          <svg class="landscape" viewBox="0 0 720 430" preserveAspectRatio="xMinYMin slice">
+            <defs>
+              <linearGradient id="dawn" x1=".5" y1="0" x2=".5" y2=".8"><stop stop-color="#53dddd"/><stop offset=".54" stop-color="#cbffc2"/><stop offset="1" stop-color="#fff467"/></linearGradient>
+              <linearGradient id="hill" x1=".1" y1="0" x2=".5" y2="1"><stop stop-color="#0ee698"/><stop offset="1" stop-color="#007376"/></linearGradient>
+            </defs>
+            <path fill="url(#dawn)" d="M0 0h720v430H0z"/>
+            <circle cx="252" cy="182" r="88" fill="#fffca8"/>
+            <path fill="url(#aqua)" d="M0 210Q55 138 215 237C374 342 417 63 720 143V430H0Z"/>
+            <path fill="url(#lime)" d="M0 125C136 122 155 306 412 296L720 430H0Z"/>
+            <path fill="url(#hill)" d="M0 347C310 333 431 225 494 167Q613 43 720 80V430H0Z"/>
+            <path fill="url(#shadow)" d="M0 217C173 230 192 376 482 334Q609 329 720 239V430H0Z"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq shell reveal" id="faq" aria-labelledby="faq-title">
+      <div>
+        <p class="eyebrow">FAQ</p>
+        <h2 id="faq-title">About <br>Sprout.</h2>
+      </div>
+      <div class="questions">
+        <details><summary>When can I download Sprout?</summary><p>Sprout is still in testing. There’s no public installer or release date yet.</p></details>
+        <details><summary>Which computers will Sprout support?</summary><p>The first version is for 64-bit Windows PCs with an Intel or AMD processor.</p></details>
+        <details><summary>What does Sprout block by default?</summary><p>Standard Shields filters matching third-party ads and trackers and blocks cross-site cookies. Some ads, including those served by the site itself, may still appear.</p></details>
+        <details><summary>Can I turn off the animations?</summary><p>Yes. Sprout’s Design settings let you turn off New Tab animations, adjust their speed or pause them when idle. The pause button below the preview controls motion on this page.</p></details>
+        <details><summary>Can I browse in the preview?</summary><p>The preview lets you try the five backgrounds and compare tab layouts. It won’t open websites or change your browser settings.</p></details>
+      </div>
+    </section>
+
+    <section class="release reveal" id="release" aria-labelledby="release-title">
+      <svg aria-hidden="true" class="roots" viewBox="0 0 1440 520" preserveAspectRatio="none">
+        <g id="tendril" transform="translate(-25 8) scale(.85 .96)"><g fill="none" stroke="url(#root)" stroke-linecap="round">
+          <path pathLength="1" stroke-width="10" d="M-8 419C143 390 179 287 162 208S183 68 241 51"/>
+          <path pathLength="1" stroke-width="6" d="M146 317C188 218 288 324 356 188M161 226C154 148 87 182 59 111"/>
+          <path pathLength="1" stroke-width="4" d="M194 268C259 251 222 164 270 147M95 373C170 323 254 448 350 339M315 237Q352 207 402 224"/>
+          </g>
+          <g transform="translate(217 60) rotate(19) scale(.47)"><use class="tip" href="#bud"/></g>
+          <g transform="translate(78 139) rotate(3) scale(.3)"><use class="tip" href="#shoot"/></g>
+          <g transform="translate(343 208) rotate(-19) scale(.48)"><use class="tip last" href="#bud"/></g>
+          <g transform="translate(340 350) rotate(23) scale(.31)"><use class="tip last" href="#bud"/></g>
+        </g>
+        <use href="#tendril" transform="translate(1440 520) rotate(180)"/>
+      </svg>
+      <div class="closing">
+        <img src="../toolshed/sprout.svg" alt="" width="94" height="94">
+        <h2 id="release-title">Sprout for Windows</h2>
+        <p>Coming soon to the Repo Company launcher.</p>
+        <button class="download" type="button" disabled>Download Sprout<svg class="line"><use href="#download-icon"/></svg></button>
+      </div>
+    </section>
+  </main>
+  <footer class="shell">
+    <a class="wordmark" href="#top" aria-label="Sprout home"><img src="../toolshed/sprout.svg" alt="">Sprout</a>
+    <span>By Repo Company</span>
+    <a href="#top">Back to top</a>
+  </footer>
+  <script src="scene.js"></script>
+  <script src="sprout.js"></script>
+</body>
+</html>

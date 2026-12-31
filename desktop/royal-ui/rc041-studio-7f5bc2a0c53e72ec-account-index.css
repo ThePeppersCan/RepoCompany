@@ -1,0 +1,104 @@
+/* Index shell. Keep the launcher-owned hotbar and Library panel in their original DOM. */
+#account-menu.royal-index {
+  --rail:0px;--royal-top:124px;--royal-foot:56px;
+  --royal-hero:clamp(205px,27.9vh,278px);
+  --ri-gold:#f7d497;--ri-rule:#f1e8cb20;
+  background:radial-gradient(ellipse at 91% 35%,#252520 0%,transparent 58%),linear-gradient(170deg,#18201b 5%,#101412 88%);
+  color:#f7f4eb;
+}
+#account-menu.royal-index>.account-atmosphere{display:none}
+#account-menu.royal-index .account-header{z-index:3;position:relative;background:#111512;border-bottom:1px solid var(--ri-rule)}
+#account-menu.royal-index .account-wallet{font-size:14px;font-weight:500;color:#eee9d9}
+#account-menu.royal-index .royal-field {
+  position:absolute;isolation:isolate;z-index:0;overflow:hidden;
+  inset:var(--royal-top) 0 var(--royal-foot) var(--rail);pointer-events:none;
+}
+#account-menu.royal-index .royal-field canvas{position:absolute;inset:0 0 auto}
+#account-menu.royal-index .royal-tab-icon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#account-menu.royal-index>.account-content,#account-menu.royal-index .silk-ghost {
+  padding:clamp(26px,3.35vw,65px) clamp(28px,3.58vw,74px) 30px;
+  scrollbar-gutter:auto;scrollbar-width:thin;scrollbar-color:#e6c18935 transparent;
+}
+#account-menu.royal-index>.account-content{position:relative;z-index:1;margin:0 0 0 var(--rail);min-width:0;overscroll-behavior:contain}
+#account-menu.royal-index.royal-owner>#account-content,#account-menu.royal-index .silk-ghost:has(.profile-page:not(.player-profile)){padding:0}
+#account-menu.royal-index .silk-ghost{position:absolute;inset:0;overflow:hidden;z-index:1;pointer-events:none}
+#account-menu.royal-index .profile-sidebar:empty{display:none!important}
+#account-menu.royal-index .account-footer{height:var(--royal-foot);min-height:var(--royal-foot);padding:0 clamp(24px,3.6vw,74px) 0 27px;position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ri-rule)}
+#account-menu.royal-index .account-footer>span:first-child{display:none}
+#account-menu.royal-index .account-return{font-size:14px;color:#c7c9c0;font-weight:500;gap:12px}
+#account-menu.royal-index .account-return kbd{text-transform:uppercase;font-size:12px;padding:4px 7px;color:#f7f4eb;border:1px solid #f4e8bd3b}
+#account-menu.royal-index .royal-open-library{color:var(--ri-gold);font-weight:500;font-size:15px}
+#account-menu.royal-index .account-footer button:hover{color:#fff6d9}
+#account-menu.royal-index .royal-roster{display:none}
+#account-menu.royal-index #account-content :is(.account-section-heading h2,.hub-heading h2),
+#account-menu.royal-index #launcher-library-panel .account-section-heading h2{font-weight:500;letter-spacing:-.035em;text-shadow:0 3px 17px #19140b5e}
+#account-menu.royal-index #launcher-library-panel .launcher-library-row{gap:clamp(12px,1.7vw,25px)}
+#account-menu.royal-index #launcher-library-panel .launcher-library-art{border-radius:7px}
+#account-menu.royal-index #launcher-library-panel .launcher-library-copy p{color:#b7c2b7;font-size:13px}
+#account-menu.royal-index #launcher-library-panel .launcher-library-copy h3{font-weight:500}
+#account-menu.royal-index #launcher-library-panel .launcher-library-actions{gap:16px}
+#account-menu.royal-index .account-section-heading .account-eyebrow{color:var(--ri-gold)}
+@media (min-width:951px) and (min-height:555px){
+  #account-menu.royal-index{--rail:clamp(220px,18.24vw,312px);--royal-top:78px;--royal-foot:clamp(49px,7.3vh,68px)}
+  #account-menu.royal-index:before{content:"";position:absolute;inset:var(--royal-top) auto 0 0;width:var(--rail);box-sizing:border-box;border-right:1px solid var(--ri-rule);background:linear-gradient(#121815,#101411)}
+  #account-menu.royal-index .account-header{padding:0 clamp(26px,2.7vw,56px);height:auto;min-height:0;flex:none;grid-template-rows:clamp(62px,8.67vh,80px) auto;column-gap:19px;row-gap:0}
+  #account-menu.royal-index .account-header .account-wallet{padding-left:20px;border-left:1px solid #f4e8bd3b;font-size:15px}
+  #account-menu.royal-index .account-header .account-tabs{
+    display:flex;position:absolute;flex-direction:column;inset:100% auto auto 0;align-items:stretch;
+    box-sizing:border-box;margin:0;padding:clamp(15px,3.6vh,35px) clamp(10px,1.22vw,22px) 12px;
+    width:var(--rail);height:auto;min-height:0;max-height:calc(100dvh - var(--royal-top) - var(--royal-foot));
+    gap:clamp(3px,.78vh,8px);overflow:auto;border:none;grid-row:auto;grid-column:auto;
+  }
+  #account-menu.royal-index .account-header .account-tabs:before{
+    content:"";position:absolute;inset:0 clamp(10px,1.22vw,22px) auto;
+    height:var(--selected-height,0);transform:translate3d(0,var(--selected-top,0),0);
+    background:linear-gradient(102deg,#fbd38f34,#fed6900c);border-radius:8px;
+    pointer-events:none;transition:transform .49s cubic-bezier(.2,.85,.25,1);
+  }
+  #account-menu.royal-index .account-header .account-tabs [role=tab]{
+    display:flex;position:relative;align-items:center;gap:clamp(11px,1.2vw,20px);flex:none;
+    width:100%;height:clamp(40px,6.22vh,58px);padding:0 5px 0 clamp(14px,1.49vw,23px);
+    color:#c0c3ba;font:400 clamp(15px,1.15vw,18px)/1.35 "Segoe UI",sans-serif;
+    letter-spacing:.1px;transition:color .2s,background-color .2s;border-radius:8px;
+  }
+  #account-menu.royal-index .account-header .account-tabs [role=tab]:hover{background-color:#ead8bd0e;color:#fff6df}
+  #account-menu.royal-index .account-header .account-tabs [role=tab][aria-selected=true]{color:var(--ri-gold);font-weight:600}
+  #account-menu.royal-index .account-header .account-tabs [role=tab]:after{content:none}
+  #account-menu.royal-index .account-header .account-tabs [role=tab][aria-selected=true]:after{
+    content:"";position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;
+    background:var(--ri-gold);box-shadow:0 0 15px #eeb5596b
+  }
+  #account-menu.royal-index .royal-roster{
+    display:flex;flex-direction:column;position:absolute;z-index:2;left:0;width:var(--rail);
+    top:calc(var(--royal-nav-end,480px) + 12px);bottom:calc(var(--royal-foot) + clamp(17px,4.8vh,44px));
+    padding:0 clamp(15px,1.82vw,33px);overflow:auto;scrollbar-width:thin;scrollbar-color:#ead39429 transparent
+  }
+  #account-menu.royal-index .royal-roster section{border-top:1px solid var(--ri-rule);padding-top:clamp(13px,2.88vh,28px);margin-top:auto;flex:none}
+  #account-menu.royal-index .royal-roster .profile-section-title{margin:0 0 21px;display:flex;align-items:center;justify-content:space-between}
+  #account-menu.royal-index .royal-roster h3{font:600 19px/1.3 "Segoe UI",sans-serif;letter-spacing:-.2px;margin:0}
+  #account-menu.royal-index .royal-roster h3 span{font-size:15px;font-weight:400;color:#aaa99b}
+  #account-menu.royal-index .royal-roster [data-tab]{font-size:13px;color:var(--ri-gold);font-weight:500}
+  #account-menu.royal-index .royal-roster .profile-friends{display:grid;gap:clamp(14px,2.4vh,23px)}
+  #account-menu.royal-index .royal-roster .profile-friend{gap:clamp(6px,.74vw,12px)}
+  #account-menu.royal-index .royal-roster .profile-initials{width:clamp(34px,2.92vw,45px);height:auto;aspect-ratio:1;flex:none}
+  #account-menu.royal-index .royal-roster .profile-friend b{font-size:clamp(13px,1vw,16px);font-weight:600}
+  #account-menu.royal-index .royal-roster .profile-friend small{font-size:13px;color:#b5b8ad;margin-top:3px}
+  #account-menu.royal-index .royal-roster .profile-friend-score{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500;min-width:0;color:#dddccc}
+  #account-menu.royal-index .royal-roster .profile-friend-score small{display:none}
+  #account-menu.royal-index #account-content .account-settings-layout{grid-template-columns:minmax(0,1.6fr) minmax(225px,1fr);gap:4vw}
+}
+@media (max-width:950px),(max-height:554px){
+  #account-menu.royal-index .royal-tab-icon{display:none}
+  #account-menu.royal-index .account-header .account-tabs [aria-selected=true]{color:var(--ri-gold)}
+  #account-menu.royal-index .account-content{padding:24px}
+  #account-menu.royal-index .account-footer{padding-inline:24px}
+  #account-menu.royal-index .account-footer button{font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){
+  #account-menu.royal-index .account-header .account-tabs:before{transition:none}
+}
+
+/* The ribbon stays on the background plane for the entire transition. */
+#account-menu.royal-index .royal-field canvas{width:100%;height:100%}
+#account-menu .royal-roster{z-index:3}
+html[data-royal-reduced] #account-menu *,html[data-royal-reduced] #account-menu *:before,html[data-royal-reduced] #account-menu *:after{animation:none!important;transition:none!important}

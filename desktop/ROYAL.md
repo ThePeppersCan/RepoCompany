@@ -1,0 +1,54 @@
+# Repo Company Royal for Windows x64
+
+Version 0.1.49 is staged for stable sequence 49. The release uses the existing launcher identity, account directory and signed update channel. The Windows executable is not Authenticode signed. The app verifies a separate signed manifest that pins the installer bytes and source commit.
+
+**Keep the installer private until the matching feed is available.** Starting a packaged 0.1.49 client against the 0.1.48 feed will leave the update gate locked. Use isolated development profiles for pre-release checks.
+
+## What to check
+
+- The green leaf in either hotbar and the Sprout tile in Toolshed request activation of the registered Windows app. When unavailable, the launcher opens its bundled Sprout homepage. The animation starts at the selected leaf. The house in the native window bar goes to Collection. Escape or the close button returns to the previous screen. Both Sprout downloads stay disabled.
+- The shared ribbon eases into the space between the Achievements title and the totals. Selecting badges leaves the grid clear. Interruptible page transitions take 960 ms. Reduced motion applies to the ribbon and the Sprout preview.
+- Settings opens on Account. Expand Windows launcher under the account card for native controls. Appearance includes the Friends card editor. Edits remain pending locally until the backend is present and the user saves them.
+- Craftydd keeps its playtest access checks. Hovering reveals the scene with the original wordmark and no extra caption.
+- Maintenance shows disk space and three apps. Only RIV 0.9.0 has a download. It saves the Windows installer to a new filename, checks the size and SHA-256, and never runs it. Release details refer to the bundled catalogue. The automatic updates preference is saved for future installations. Toolshed currently has no background installer.
+
+## Build and verify
+
+Use Node 24 on Windows. The source commit includes the validated Royal assets, so the standard packaging command does not require an online build or a portal snapshot beyond normal dependency downloads. Run these commands in desktop.
+
+~~~powershell
+npm ci
+node node_modules/electron/install.js
+npm test
+npm run verify:royal
+npm run package
+~~~
+
+The preflight checks every manifest path, digest, asset URL and injected tag. Release verification compares the runtime files extracted from NSIS with the exact Git commit. Packaging does not publish.
+
+To change the UI, regenerate before committing with the reviewed 0.1.48 portal snapshot.
+
+~~~powershell
+npm run build:royal -- "C:\path\to\portal-048\site.mjs" --prepare-only
+npm run verify:royal
+~~~
+
+This rebuild verifies both desktop entry points and preserves the phone companion. Royal loads after the live portal responds successfully with the reviewed menu, views, community and shell references. When upstream changes these references, update workers/portal-performance/royal-index.cjs and verify the current portal again. An unknown portal passes through unchanged.
+
+With the root Playwright dependency available, run the following isolated checks from desktop. The last command requires the complete Morogue fixture, including its base payload.
+
+~~~powershell
+node tests/sprout-desktop.cjs
+node tests/required-update-desktop.cjs
+node tests/desktop-smoke.cjs --release "C:\path\to\qa\morogue"
+~~~
+
+From the repository root, run the catalogue checks with node tools/test-account-mosaic.cjs. Run node workers/portal-performance/sprout-page.cjs Sprout.html to preview the standalone Sprout page without launcher controls.
+
+## Release order
+
+1. Follow workers/friend-cards/README.md for the additive D1 migration and exact-route Worker. Test with two accepted friends, an unrelated account and a block before promotion.
+2. Confirm the current stable version, sequence, immutable URLs, public download route and portal references. If another update has shipped, build a new version and sign a new sequence.
+3. Publish the exact reviewed source commit on the release branch. Use desktop/tools/publish-launcher-release.cjs with the staged installer and signed manifest. Check the public asset bytes before promoting the feed.
+4. Promote the signed release through the existing launcher feed Worker. Preserve historic manifests, add the versioned route and verify the stable feed and Windows download redirect. Do not deploy the whole dashboard from this branch.
+5. On an isolated Windows account, verify the 0.1.48 update, restart, login, game access and Home navigation. A client that has accepted sequence 49 requires a newer signed corrective release for rollback.

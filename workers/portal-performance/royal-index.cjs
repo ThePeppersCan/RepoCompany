@@ -1,0 +1,185 @@
+'use strict';
+
+// node royal-index.cjs <reviewed-0.1.48/site.mjs> <output/site.mjs>
+// A local build only. Keep the original match strings, phone companion, routes,
+// and every immutable URL used by already-open pages.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {createHash} = require('node:crypto');
+const {Script} = require('node:vm');
+const read = file => fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+const root = file => read(path.resolve(__dirname, '../..', file));
+const hash = text => createHash('sha256').update(text).digest('hex');
+const snapshot = 'e1ea44fd2f920f75adbde915f39170f146b0e4bfe619e63c6c3a95502c1e6abd';
+
+function marker(text, token) {
+  const at = text.indexOf(token);
+  assert(at >= 0 && at === text.lastIndexOf(token), 'Missing or ambiguous marker: '+token.slice(0,80));
+  return at;
+}
+function replace(text, from, to) {
+  const at = marker(text, from);
+  return text.slice(0, at) + to + text.slice(at + from.length);
+}
+function section(text, start, end) {
+  const left = marker(text, start), right = marker(text, end);
+  assert(left < right, 'Unexpected order: '+start+' / '+end);
+  return text.slice(left, right);
+}
+
+function desktopViews(original) {
+  // Only replace render() in this module. Keep the worker's player, hub,
+  // achievements, artwork (including Craftydd) and shared friendItem intact.
+  const old = section(original, '// account-profile.js\n', '// achievement-model.js\n');
+  const next = ' function achievements({state,games})';
+  const target = section(old, ' function render({state,games})', next);
+  const local = root('account-profile.js');
+  let self = section(local, ' function friendItem(', next);
+  marker(self, ' function render({state,games})');
+  self = self.replaceAll('friendItem(', 'selfFriendItem(')
+    .replace('const all=catalog(games)', 'const all=games')
+    .replaceAll("${window.repoFrames?.markup(friend.frame_id)||''}", '')
+    .replaceAll("${window.repoFrames?.markup(profile?.frame_id)||''}", '');
+  const collection = '<section class="profile-collection">';
+  if (self.includes(collection)) self = replace(self, section(self, collection, '</aside>'), '');
+  assert.doesNotMatch(self, /profile-collection|data-binder|data-tab="(?:inventory|shop)"|catalog\(|demoLibrary|repoFrames|frame_id|avatar-frame/);
+  for (const token of ['profile-recent-games', 'profile-meter', 'account-assets/royal-wibs.svg', 'account-assets/royal-wibs-small.svg']) {
+    assert(self.includes(token), 'Missing profile component: '+token);
+  }
+  assert(old.includes("game.id==='craftydd'") && old.includes('original-case-assets/craftydd/wordmark.png'));
+  const dates=section(old,' function lastPlayed(value)', ' function artwork(game)');
+  const compact=section(local,' function lastPlayed(value,compact=false)', ' function catalog(games)');
+  const updated=replace(replace(old,target,self),dates,compact)
+    .replace(' function artwork(game){',' function artwork(game){const motion=window.repoGameBanners?.artwork(game.id);if(motion)return motion;');
+  const result = replace(original,old,replace(updated, 'Object.freeze({render,achievements,player,hub})',
+    'Object.freeze({render,achievements,player,hub,profileFriends})'));
+  return result.slice(0,marker(result,'// account-achievements.js\n'))+'// account-achievements.js\n'+root('account-achievements.js');
+}
+
+function build(source, output) {
+  assert.notEqual(source, output, 'Choose a separate destination for the generated worker');
+  const site = read(source);
+  assert.equal(hash(site), snapshot, 'Expected the reviewed unbundled 0.1.48 site.mjs');
+  const lines = site.split('\n');
+  function table(key) {
+    const prefix = 'const '+key+'=';
+    const at = lines.findIndex(line => line.startsWith(prefix));
+    assert(at >= 0 && lines[at].endsWith(';'), 'Missing worker data: '+key);
+    const value = JSON.parse(lines[at].slice(prefix.length, -1));
+    return [value, () => { lines[at] = prefix + JSON.stringify(value) + ';'; }];
+  }
+  const [assets, saveAssets] = table('assets');
+  const [documents, saveDocuments] = table('documents');
+  assert.equal(documents.length, 3);
+  const desktop = documents.filter(d => !d.after.includes('data-repo-companion="true"'));
+  assert.equal(desktop.length, 2);
+  const retained = Object.keys(assets);
+  function current(file) {
+    const keys = retained.filter(k => k.endsWith('-'+file) && desktop.every(d => d.after.includes('src="'+k+'"')));
+    assert.equal(keys.length, 1, 'Expected one shared desktop '+file);
+    return keys[0];
+  }
+  const previous = current('account-views.js'), menu = current('account-menu.js');
+  assert(assets[menu].includes("id:'craftydd'"));
+  const icons = new Map();
+  function add(file, body) {
+    assert(body.trim(), 'Empty asset: '+file);
+    for (const [original, url] of icons) {
+      body = body.replaceAll('/'+original, url).replaceAll(original, url);
+    }
+    if (file.endsWith('.js')) new Script(body, {filename:file});
+    const url = '/rc041-studio-'+hash(body).slice(0,16)+'-'+file;
+    assert(!Object.hasOwn(assets, url), 'Existing immutable asset: '+url);
+    assets[url] = body;
+    return url;
+  }
+  for (const file of ['royal-wibs.svg', 'royal-wibs-small.svg']) {
+    const asset = 'account-assets/'+file;
+    icons.set(asset, add(file, root(asset)));
+  }
+  const views = add('account-views.js', desktopViews(assets[previous]));
+  const mount = section(root('account-menu.js'),"  else if(current==='settings'&&state.ready","  else content.innerHTML=!state.ready");
+  const menuBody = replace(assets[menu],'  else content.innerHTML=!state.ready',mount+'  else content.innerHTML=!state.ready');
+  const nextMenu=add('account-menu.js',replace(
+    replace(menuBody,"'achievements','settings'","'achievements','toolshed','settings'"),
+    "settings:'Settings'","toolshed:'Toolshed',settings:'Settings'"));
+  const shell=current('portal-shell.js');
+  const nextShell=add('portal-shell.js',replace(
+    replace(assets[shell],"'achievements', 'settings'","'achievements', 'toolshed', 'settings'"),
+    'achievements|progress|settings','achievements|progress|toolshed|settings'));
+  const community=current('community-ui.js'),local=root('repo-messaging.js');
+  // Both hotbars share this factory. Keep the original leaf and hover animation.
+  const live=replace(assets[community],
+    "const leaf = el('span', 'repo-sprout');\n    leaf.setAttribute('role', 'img');",
+    "const leaf = el('button', 'repo-sprout');\n    leaf.type = 'button';\n    leaf.title = 'Open Sprout';");
+  const onClick="  document.addEventListener('click', e => { const b = e.target.closest('[data-message-player]');";
+  const oldAction=section(live,onClick,'  function renderFriends() {');
+  const newAction=section(local,"  document.addEventListener('click',e=>{\n    const b=e.target.closest('[data-message-player]');",'  function renderFriends() {');
+  const nextCommunity=add('community-ui.js',replace(replace(replace(live,oldAction,newAction),
+    '  function open(name, options = {}) {',section(local,'  let releaseRoyalChat=null;', '    if (!userId) { window.accountMenu').trimEnd()),
+    "  function close() {\n    if (!drawer.open) return;",section(local,"  function close() {\n    if(releaseRoyalChat)",'    window.repoWibsIntro?.stop();').trimEnd()));
+  const styles = ['account-index-profile.css','account-index.css','game-banners.css','account-friends.css','account-achievements.css','account-mixer.css','account-toolshed.css','library-panorama.css'].map(file => {
+    // The desktop worker dropped optional avatar frames before this release.
+    const css = root(file).replace(/^.*\.has-avatar-frame[^{}]*\{[^{}]*\}\s*$/gm, '');
+    assert.doesNotMatch(css, /avatar-frame|profile-collection/);
+    return '<link rel="stylesheet" href="'+add(file, css)+'">';
+  }).join('');
+  const bootstrap=['account-mixer.js','account-toolshed.js','game-banners.js','account-friends.js'].map(file =>
+    '<script src="'+add(file, root(file))+'"></script>').join('');
+  const scripts = ['account-silk.js','account-index.js','library-panorama.js'].map(file =>
+    '<script src="'+add(file, root(file))+'"></script>').join('');
+  for (const d of desktop) {
+    assert(marker(d.after, previous) < marker(d.after, menu));
+    assert(marker(d.after, menu) < marker(d.after, '</body>'));
+    d.after = replace(d.after, previous, views);
+    d.after = replace(d.after, community, nextCommunity);
+    d.after = replace(d.after, shell, nextShell);
+    d.after = replace(d.after, '<script src="'+menu+'"',bootstrap+'<script src="'+nextMenu+'"');
+    d.after = replace(d.after, '</head>', styles+'</head>');
+    d.after = replace(d.after, '</body>', scripts+'</body>');
+  }
+  saveAssets();
+  saveDocuments();
+  // The reviewed snapshot's relative import was for its old staging folder.
+  const folder = path.dirname(output);
+  let api = path.relative(folder, path.join(__dirname, 'fast-api.mjs')).replaceAll('\\', '/');
+  if (!api.startsWith('.')) api = './'+api;
+  assert(lines[0].startsWith('import {fastAPI} from '));
+  lines[0] = 'import {fastAPI} from '+JSON.stringify(api)+';';
+  const result = lines.join('\n');
+  fs.mkdirSync(folder, {recursive:true});
+  if (fs.existsSync(output)) {
+    const stat = fs.lstatSync(output);
+    assert(stat.isFile() && stat.nlink === 1 && read(output).includes('-account-index-profile.css'),
+      'Destination already exists and is not a Royal Index build');
+  }
+  fs.writeFileSync(output, result);
+  // Only the changed modules and their assets belong in the Windows client.
+  // The portal still owns authentication, routing, policy headers and all API calls.
+  const out=path.join(folder,'royal-ui');
+  fs.mkdirSync(out,{recursive:true});
+  const files=[];
+  for(const [url,text] of Object.entries(assets)){
+    if(retained.includes(url))continue;
+    fs.writeFileSync(path.join(out,url.slice(1)),text);
+    files.push(url);
+  }
+  for(const key of ['panorama','game-banners','toolshed']){
+    const rel='account-assets/'+key,from=path.join(__dirname,'../..',rel);
+    fs.mkdirSync(path.join(out,rel),{recursive:true});
+    for(const file of fs.readdirSync(from).filter(f=>/\.(png|webp|jpg|svg|avif)$/.test(f))){
+      fs.copyFileSync(path.join(from,file),path.join(out,rel,file));
+      files.push('/'+rel+'/'+file);
+    }
+  }
+  const sprout='/account-assets/toolshed/sprout.html';
+  fs.writeFileSync(path.join(out,sprout),require('./sprout-page.cjs')());
+  files.push(sprout);
+  fs.writeFileSync(path.join(out,'assets.json'),JSON.stringify({files,styles,scripts,bootstrap,previous,views,menu,nextMenu,community,nextCommunity,shell,nextShell}));
+  console.log('Built', output, 'with', retained.length, 'retained assets,', Object.keys(assets).length-retained.length, 'new assets and two desktop pages.');
+}
+
+const [input, destination] = process.argv.slice(2);
+assert(input && destination, 'Usage: node royal-index.cjs <reviewed-048/site.mjs> <new-directory-or-site.mjs>');
+build(path.resolve(input), path.resolve(destination, destination.endsWith('.mjs') ? '' : 'site.mjs'));

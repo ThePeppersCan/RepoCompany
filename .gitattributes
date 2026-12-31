@@ -1,2 +1,6 @@
 # Preserve byte-for-byte deployment evidence, including its recorded hashes.
 tools/game-workers/manager-parity-2026-10-14/** -text
+# Generated Royal assets are verified byte-for-byte before packaging.
+desktop/royal-ui/** -text
+account-assets/toolshed/*.svg -text
+account-assets/sprout/*.svg -text

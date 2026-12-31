@@ -1,0 +1,15 @@
+Service marks used for the default Sprout shortcuts
+
+SVG Logos by Gil Barbara, packaged by Iconify as @iconify-json/logos 1.2.21 (CC0-1.0).
+https://github.com/gilbarbara/logos
+https://www.npmjs.com/package/@iconify-json/logos/v/1.2.21
+
+github.svg    logos:github-icon
+youtube.svg    logos:youtube-icon
+spotify.svg    logos:spotify-icon
+discord.svg    logos:discord-icon
+steam.svg    logos:steam
+
+CC0-1.0    https://creativecommons.org/publicdomain/zero/1.0/
+Third-party service marks belong to their respective owners. Their inclusion in Sprout implies no endorsement.
+

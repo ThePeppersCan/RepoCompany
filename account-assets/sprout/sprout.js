@@ -1,0 +1,112 @@
+(() => {
+  'use strict';
+  const one = selector => document.querySelector(selector);
+  const all = selector => [...document.querySelectorAll(selector)];
+  const root = document.documentElement;
+  const menu = one('.menu');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const reduce=()=>reduced.matches||root.hasAttribute('data-reduced');
+  const nav = all('nav a');
+  const sections = nav.map(link => one(link.hash));
+  let scheduled = false;
+  function track() {
+    scheduled = false;
+    root.classList.toggle('scrolled', window.scrollY > 12);
+    let active = -1;
+    sections.forEach((el, i) => {
+      const box = el.getBoundingClientRect();
+      if (box.top <= innerHeight * .4 && box.bottom > innerHeight * .4) active = i;
+    });
+    nav.forEach((link, i) => {
+      if (active === i) link.setAttribute('aria-current','location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  function refresh() {
+    if (!scheduled) requestAnimationFrame(track);
+    scheduled = true;
+  }
+  window.addEventListener('scroll',refresh,{passive:true});
+  window.addEventListener('resize',refresh);
+  track();
+
+  function closeMenu() { menu.setAttribute('aria-expanded','false'); }
+  menu.addEventListener('click',() => menu.setAttribute('aria-expanded',String(menu.getAttribute('aria-expanded')!=='true')));
+  document.addEventListener('click',e => { if (!menu.contains(e.target)) closeMenu(); });
+  document.addEventListener('focusin',e => { if (!e.target.closest('.mast')) closeMenu(); });
+  document.addEventListener('keydown',e => {
+    if (e.key !== 'Escape') return;
+    if (menu.getAttribute('aria-expanded') === 'true') {
+      e.preventDefault();closeMenu();menu.focus();
+    } else if (root.classList.contains('launcher')) {
+      e.preventDefault();parent.postMessage('sprout:close','*');
+    }
+  });
+
+  // Show the actual Sprout New Tab backgrounds. No address field, history,
+  // browsing session or user preferences are passed into this demonstration.
+  const clock = one('time');
+  function setTime() {
+    clock.textContent = new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  }
+  setTime();
+  setInterval(setTime,15000);
+  const motion = one('.motion');
+  let paused = false;
+  let scene;
+  function reflectMotion() {
+    root.classList.toggle('paused',paused);
+    const label = paused ? 'Play animations' : 'Pause animations';
+    motion.title = label;
+    motion.setAttribute('aria-label',label);
+    scene?.update({motion:!paused && !reduce()});
+    if (paused || reduce()) all('.waiting').forEach(el=>el.classList.remove('waiting'));
+  }
+  motion.addEventListener('click',() => { paused = !paused; reflectMotion(); });
+  reduced.addEventListener('change',reflectMotion);
+  function selectScene(button) {
+    const name=button.dataset.scene;
+    all('[data-scene]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
+    const canvas=one('canvas');
+    one('.newtab').style.backgroundImage='url("'+button.querySelector('img').src+'")';
+    try {
+      if (!scene) scene=window.SproutScene.mount(canvas,
+        {scene:name, motion:!reduce() && !paused, preview:true, speed:1, intensity:1, pauseIdle:true});
+      else scene.update({scene:name});
+      if(!reduce() && !paused)canvas.animate([{opacity:.08},{opacity:1}],{duration:520,easing:'ease-out'});
+    } catch {
+      canvas.hidden=true;
+      motion.hidden=true;
+    }
+  }
+  all('[data-scene]').forEach(button=>button.addEventListener('click',()=>selectScene(button)));
+  selectScene(one('[data-scene="aurora"]'));
+
+  const flowCopy=one('#explain');
+  const flowText=flowCopy.textContent;
+  flowCopy.setAttribute('aria-live','polite');
+  all('[data-layout]').forEach(button=>button.addEventListener('click',()=>{
+    const standard=button.dataset.layout==='standard';
+    one('.compare').classList.toggle('standard',standard);
+    all('[data-layout]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
+    flowCopy.textContent=standard
+      ? 'Standard keeps your tabs in the top row and gives the address bar a separate row underneath, whatever the window size.'
+      : flowText;
+  }));
+
+  if (!reduce() && 'IntersectionObserver' in window) {
+    const show = new IntersectionObserver(entries=>{
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.remove('waiting');
+        show.unobserve(entry.target);
+      }
+    },{rootMargin:'0px 0px -4% 0px'});
+    for (const section of all('.reveal')) {
+      if(section.getBoundingClientRect().top>innerHeight) {
+        section.classList.add('waiting');
+        show.observe(section);
+      }
+    }
+  }
+})();

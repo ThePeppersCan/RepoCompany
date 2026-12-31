@@ -1,0 +1,236 @@
+/* In the desktop launcher, the existing account dialog owns this panel. */
+#account-menu #launcher-library-panel[data-cases]{
+  padding:0 clamp(20px,3.31vw,68px);
+  font-family:"Segoe UI",sans-serif;
+  color:#f7f4eb;
+}
+#launcher-library-panel .pa-shelf{
+  display:flex;flex-direction:column;min-height:390px;height:100%;max-width:min(1720px,145vh);margin-inline:auto;
+}
+#launcher-library-panel .pa-shelf button{cursor:pointer;font-family:inherit}
+#launcher-library-panel .pa-shelf button:disabled{cursor:default}
+#launcher-library-panel .pa-shelf button:focus-visible{outline:2px solid #ffdb95;outline-offset:3px}
+#launcher-library-panel .pa-shelf [hidden]{display:none!important}
+#launcher-library-panel .pa-heading,#launcher-library-panel .pa-bar{
+  display:flex;justify-content:space-between;align-items:center;gap:16px;padding-inline:2px;
+}
+#launcher-library-panel .pa-heading{flex:0 0 clamp(66px,14.44vh,154px)}
+#launcher-library-panel .pa-heading h2{margin:0;color:inherit;font:600 clamp(31px,2.98vw,52px)/1.2 "Segoe UI",sans-serif;letter-spacing:-.045em}
+#launcher-library-panel :is(.pa-refresh,.pa-more,.pa-cancel){
+  border-radius:7px;border:1px solid #f6ead52e;background:#13141044;
+  display:inline-flex;justify-content:center;align-items:center;gap:10px;
+  font-size:14px;font-weight:600;color:#eee9db;height:40px;padding:0 15px;
+}
+#launcher-library-panel .pa-refresh svg{color:#edd3a4}
+#launcher-library-panel :is(.pa-refresh,.pa-more,.pa-cancel):hover{background-color:#ebc38517;border-color:#ffdf9988}
+#launcher-library-panel .pa-fold{
+  --gap:clamp(5px,.61vw,12px);flex:1;display:flex;min-height:220px;gap:var(--gap);
+  container-type:size;position:relative;
+}
+#launcher-library-panel .pa-bar{
+  flex:0 0 clamp(100px,14vh,163px);
+  padding-top:clamp(10px,3.5vh,35px);
+  box-sizing:border-box;
+}
+#launcher-library-panel .pan-foot h3{margin:0 0 clamp(5px,1.1vh,12px);color:inherit;font:600 clamp(23px,2.26vw,40px)/1.24 "Segoe UI",sans-serif;letter-spacing:-.036em}
+#launcher-library-panel .pan-foot.pa-enter{animation:pa-foot-in .365s cubic-bezier(.18,.82,.25,1) both}
+@keyframes pa-foot-in{from{opacity:.24;transform:translateY(7px)}}
+#launcher-library-panel .pa-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 0;color:#e5e3d8;font-size:clamp(12px,1.02vw,17px);font-variant-numeric:tabular-nums}
+#launcher-library-panel .pa-meta>*{display:inline-flex;gap:8px;align-items:center;padding:0 clamp(8px,1.1vw,19px);border-left:1px solid #fce4b83b;line-height:1}
+#launcher-library-panel .pa-meta>.pa-status{border:0;padding-left:0}
+#launcher-library-panel .pa-status::before{content:"";width:6px;height:6px;border-radius:50%;background:#a4aba1}
+#launcher-library-panel [data-availability=private]::before{background:#ecc476;box-shadow:0 0 9px #ffc87955}
+#launcher-library-panel [data-availability=ready]::before{background:#bbd895;box-shadow:0 0 9px #a8d97855}
+#launcher-library-panel .pa-meta>.pa-achievements{background:none;color:#f3e3c5;font-size:inherit}
+#launcher-library-panel .pa-achievements:hover{color:#ffda9f}
+#launcher-library-panel .pa-activity::before,#launcher-library-panel .pa-achievements::before{content:"";width:16px;height:16px;background-color:#e6c78e;mask:var(--shape) center / contain no-repeat}
+#launcher-library-panel .pa-activity{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.7' fill='none'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 5v7l4 3'/%3E%3C/svg%3E")}
+#launcher-library-panel .pa-achievements{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.6' fill='none'%3E%3Cpath d='M7 3h10v5a5 6 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6m-4 3v6m-5 1h10'/%3E%3C/svg%3E")}
+#launcher-library-panel .pa-controls{--size:clamp(40px,5.33vh,53px);display:flex;align-items:center;gap:12px;flex:none}
+#launcher-library-panel .pa-bar .launcher-primary{
+  display:inline-flex;height:var(--size);min-width:clamp(110px,9.9vw,175px);gap:10px;
+  background:#f6edd6;color:#1b1b13;font-size:clamp(14px,1.04vw,17px);border:none;border-radius:7px;
+}
+#launcher-library-panel .pa-bar .launcher-primary:disabled{background:#979e8b2b;color:#ced0c6}
+#launcher-library-panel .pa-bar .launcher-primary:not(:disabled):hover{background:#fff6df;box-shadow:0 0 21px #f7cf7e2e}
+#launcher-library-panel .pa-more{width:var(--size);height:var(--size);padding:0}
+#launcher-library-panel .pa-menu{position:relative}
+#launcher-library-panel .pa-options{position:absolute;bottom:calc(100% + 10px);right:0;width:232px;z-index:4;background:#1a211cfb;border:1px solid #f4e2af42;box-shadow:0 12px 45px #0009;border-radius:10px;padding:10px}
+#launcher-library-panel .pa-options>*{display:block;font-size:14px;padding:7px 10px;text-align:left}
+#launcher-library-panel .pa-options button{width:100%;color:inherit;border-radius:5px}
+#launcher-library-panel .pa-options button:hover{background:#f2c57620}
+#launcher-library-panel .pa-options small{font-size:12px;color:#bbc1b9;line-height:1.45}
+#launcher-library-panel .pa-options small:first-of-type{padding-top:0}
+#launcher-library-panel .pa-options small:last-of-type{border-top:1px solid #f7ddb921;margin-top:6px}
+#launcher-library-panel .pan-foot .launcher-error{font-size:12px;max-height:3.25em;overflow:auto;overflow-wrap:anywhere;line-height:1.5;margin-bottom:0}
+#launcher-library-panel .pan-foot .launcher-progress{max-width:400px;margin-top:7px}
+#launcher-library-panel .pan-foot .launcher-progress span{font-size:12px;color:#d4dbd6}
+#launcher-library-panel .pan-volume[data-installing]::after{position:absolute;content:"";bottom:0;left:0;width:var(--progress);height:4px;background:#f1cd85;box-shadow:0 0 8px #fcd58080}
+
+
+#launcher-library-panel .case-craftydd{--art:url("account-assets/panorama/craftydd-cover.webp");--word:url("account-assets/panorama/craftydd-mark.webp")}
+#launcher-library-panel .case-kure{--art:url("account-assets/panorama/kure-cover.webp");--word:url("account-assets/panorama/kure-mark.webp")}
+#launcher-library-panel .case-comp-run{--art:url("account-assets/panorama/comp-run-cover.webp");--word:url("account-assets/panorama/comp-run-mark.webp")}
+#launcher-library-panel .case-morogue{--art:url("account-assets/panorama/morogue-cover.webp");--word:url("account-assets/panorama/morogue-mark.webp")}
+#launcher-library-panel .case-moratales{--art:url("account-assets/panorama/moratales-cover.webp");--word:url("account-assets/panorama/moratales-mark.webp")}
+#launcher-library-panel .case-manager{--art:url("account-assets/panorama/manager-cover.webp");--word:url("account-assets/panorama/manager-mark.webp")}
+#launcher-library-panel .case-velmora-tales{--art:url("account-assets/panorama/velmora-tales-cover.webp");--word:url("account-assets/panorama/velmora-tales-mark.webp")}
+#launcher-library-panel .pan-volume{--c:#f4d195;--paper:#1f1b15;--letter:33.4cqh;--label:10.4cqh;--artpoint:50% 50%;--front:50% 50%;--mast:64cqh;--h:18.8cqh;
+ display:block;position:relative;overflow:hidden;isolation:isolate;flex:0 0 var(--spine);min-width:0;height:100%;padding:0;border:none;border-radius:7px;
+ background:var(--paper);box-shadow:0 12px 24px #02060355;transition:flex-basis .7s cubic-bezier(.22,.77,.2,1),box-shadow .5s}
+#launcher-library-panel .pan-volume[aria-pressed=true]{flex-basis:var(--open);box-shadow:0 14px 39px #02040288}
+#launcher-library-panel .pan-volume *{position:absolute;display:block;pointer-events:none}
+#launcher-library-panel .pan-volume .pan-main,
+#launcher-library-panel .pan-volume .pan-spine{left:50%;top:0;transform:translateX(-50%);height:100%}
+#launcher-library-panel .pan-main{width:var(--open);opacity:0;transition:opacity .31s ease-out}
+#launcher-library-panel .pan-back,
+#launcher-library-panel .pan-print,
+#launcher-library-panel .pan-grading,
+#launcher-library-panel .pan-shade,
+#launcher-library-panel .pan-lip,
+#launcher-library-panel .pan-main canvas{inset:0;width:100%;height:100%}
+#launcher-library-panel .pan-back{background:var(--paper) var(--art) var(--front)/cover no-repeat}
+#launcher-library-panel .pan-volume .pan-main canvas{opacity:0;transition:opacity .43s ease-in-out}
+#launcher-library-panel .pan-volume.is-playing .pan-main canvas{opacity:1;transition:opacity .55s .05s ease-out}
+#launcher-library-panel .pan-grading{background:linear-gradient(0deg,#060809e8 0%,#0506076b 19%,transparent 46%),radial-gradient(ellipse at 50% 31%,transparent 37%,#0707086b 106%)}
+#launcher-library-panel .pan-signature{width:min(var(--mast),83%);height:var(--h);bottom:8cqh;left:50%;background:var(--word) center bottom/contain no-repeat;filter:drop-shadow(0 3px 3px #0d0806c9) drop-shadow(0 4px 12px #0009);
+ transform:translate(-50%,8px) scale(.95);opacity:0;transition:opacity .18s,transform .37s}
+#launcher-library-panel .pan-volume[aria-pressed=true] .pan-main{opacity:1;transition:.46s .055s}
+#launcher-library-panel .pan-volume[aria-pressed=true] .pan-signature{opacity:1;transform:translate(-50%,0);transition:opacity .35s .22s, transform .68s .14s cubic-bezier(.18,.74,.17,1)}
+#launcher-library-panel .pan-volume[aria-pressed=true].is-playing .pan-signature{transform:translate(-50%,-5px);transition:opacity .35s .2s,transform .78s .12s cubic-bezier(.24,.75,.29,1)}
+#launcher-library-panel .pan-spine{width:100%;opacity:1;background:var(--paper);transition:opacity .42s .11s ease-out}
+#launcher-library-panel .pan-volume[aria-pressed=true] .pan-spine{opacity:0;transition:opacity .23s ease-out}
+#launcher-library-panel .pan-print{height:66.8cqh;background:var(--art) var(--artpoint)/cover no-repeat}
+#launcher-library-panel .pan-shade{background:linear-gradient(0deg,#0005 0%,transparent 17%,var(--paper) 34%,var(--paper) 40%,transparent 62%),linear-gradient(90deg,#10090230,transparent 18%,transparent 87%,#02020431)}
+#launcher-library-panel .pan-mark{height:min(var(--label),calc(var(--spine) * .83));width:var(--letter);bottom:calc(24.2cqh - var(--label)/2);left:50%;transform:translateX(-50%) rotate(-90deg);background:var(--word) center/contain no-repeat;filter:drop-shadow(0 1px 2px #000b)}
+#launcher-library-panel .pan-lip{border-radius:inherit;box-shadow:inset 0 0 0 1px #fadba442,inset 0 2px 1px #ffdfa623;transition:box-shadow .35s}
+#launcher-library-panel .pan-volume[aria-pressed=true] .pan-lip{box-shadow:inset 0 0 0 1px #eddeae9e,inset 0 2px 3px #ffdfa62e}
+#launcher-library-panel .pan-volume.is-playing .pan-lip{box-shadow:inset 0 0 0 1px #ffe2a8,inset 0 0 20px #e3992414}
+#launcher-library-panel .pan-gild{inset:0;border-radius:inherit;box-shadow:inset 2px 0 2px #fff2c916,inset -2px 0 2px #0006;background:linear-gradient(100deg,#fff6dc0c,transparent 36%,#fff1ca05 51%,transparent 54%)}
+#launcher-library-panel .pan-foil{bottom:44.2cqh;left:50%;width:min(12.6cqh,75%);height:8px;transform:translateX(-50%)}
+#launcher-library-panel .pan-foil i{left:50%;top:50%;transform:translate(-50%,-50%) rotate(45deg);width:6px;height:6px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 25%,transparent);box-shadow:0 0 8px color-mix(in srgb,var(--c) 25%,transparent)}
+#launcher-library-panel .pan-foil:before,
+#launcher-library-panel .pan-foil:after{content:"";position:absolute;top:50%;height:1px;width:36%;opacity:.76;background:linear-gradient(90deg,transparent,var(--c))}
+#launcher-library-panel .pan-foil:before{left:0}.pan-foil:after{right:0;transform:rotate(180deg)}
+/* Morogue. Align the flame in the breastplate with the axis of the crown. */
+#launcher-library-panel .case-morogue{--front:50% 8%;--artpoint:57% 0;--paper:#260b0c;--c:#f88c53;--mast:67.4cqh;--letter:35.6cqh}
+#launcher-library-panel .case-morogue .pan-print{height:73cqh;background-size:auto 113%;background-position:57% 12%}
+#launcher-library-panel .case-morogue .pan-shade{background:linear-gradient(0deg,#10070a 0%,#270b0eeb 24%,#25090c 36%,#1c070cf0 43%,#18030243 57%,transparent 73%)}
+/* Craftydd. The Collection's cloth case has lettering above the crest. Frame
+   just the embroidery so the live lower wordmark appears only once. */
+#launcher-library-panel .case-craftydd{--paper:#070708;--c:#edc381;--mast:66.2cqh;--h:21.2cqh;--letter:33.6cqh;--label:12.2cqh}
+#launcher-library-panel .case-craftydd .pan-back{
+  background:var(--paper);
+}
+#launcher-library-panel .case-craftydd .pan-back::before,
+#launcher-library-panel .case-craftydd .pan-back::after{
+  content:"";position:absolute;inset:0;background:var(--paper) var(--art) 50% -46cqh / auto 141cqh no-repeat;
+  mask-image:linear-gradient(black 68%,transparent 90%);
+}
+#launcher-library-panel .case-craftydd .pan-back::after{
+  opacity:0;filter:brightness(1.36) saturate(1.22);
+  mask-image:linear-gradient(114deg,transparent 41%,black 50%,transparent 57%);
+  mask-size:260% 100%;mask-position:100% 0;
+}
+#launcher-library-panel .case-craftydd.is-playing .pan-back::after{animation:pa-glint 1.04s ease-in-out both}
+@keyframes pa-glint{0%{opacity:0;mask-position:86% 0}47%{opacity:.65}100%{opacity:0;mask-position:15% 0}}
+/* The inset uses the same eye as the pressed disc. Keep the foil title on
+   dark linen even while the upper window opens to the Abovelands. */
+#launcher-library-panel .case-craftydd .pan-spine{
+  background:transparent;isolation:isolate;
+}
+#launcher-library-panel .case-craftydd .pan-spine::before{
+  content:"";position:absolute;inset:0;background:var(--paper) var(--art) left center/auto 100cqh no-repeat;
+  mask-image:linear-gradient(transparent 38%,black 55%);
+}
+#launcher-library-panel .case-craftydd .pan-print{
+  height:54%;background:
+    linear-gradient(#080c0f 3%,transparent 20% 81%,#09090a 98%),
+    radial-gradient(ellipse at 50% 50%,transparent 10%,#210c0022 43%,#010505ca 93%),
+    url("account-assets/panorama/craftydd-disc.webp") center / auto 89% no-repeat,#0d1415;
+  mask-image:linear-gradient(black 75%,transparent 98%);transition:opacity .36s;
+}
+#launcher-library-panel .case-craftydd .pan-print::before{
+  content:"";position:absolute;left:50%;top:50%;width:min(13.3cqh,76%);aspect-ratio:1;
+  transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(transparent 42%,#ed9c3917 82%),var(--art) 50% 63.5% / auto 261% no-repeat;
+  box-shadow:0 0 0 1px #de9e5047,0 0 9px #ffb32e28;
+}
+#launcher-library-panel .case-craftydd .pan-print::after{
+  content:"";position:absolute;inset:0;opacity:0;
+  background:linear-gradient(110deg,transparent 33%,#fff1ab3d 48%,transparent 52%) 100% 50% / 350% 100% no-repeat;
+}
+#launcher-library-panel .case-craftydd.is-playing .pan-print::after{animation:pa-eye 1s ease-in-out both}
+@keyframes pa-eye{0%{opacity:0;background-position:92% 50%}50%{opacity:.73}100%{opacity:0;background-position:8% 50%}}
+#launcher-library-panel .case-craftydd .pan-shade{
+  background:linear-gradient(90deg,#05050288,transparent 13%,transparent 85%,#03030384),
+    linear-gradient(transparent 34%,#42260527 42%,#070707 54%,transparent 61%);
+}
+#launcher-library-panel .case-craftydd .pan-gild{
+  background:linear-gradient(98deg,#ffd29516,transparent 23%,#ffe7b409 44%,transparent 49%);
+  box-shadow:inset 0 0 0 1px #e1aa5844,inset 4px 0 3px #08030070,inset -5px 0 6px #0905008c;
+}
+#launcher-library-panel .case-craftydd .pan-gild::before{
+  content:"";position:absolute;inset:6px;border-inline:1px solid #f4bf6b55;
+  mask-image:linear-gradient(black,transparent 22% 35%,black 53%,transparent 66% 84%,black);
+}
+#launcher-library-panel .case-craftydd.is-playing[aria-pressed=false] .pan-main{
+  opacity:1;mask-image:linear-gradient(black 41%,transparent 54%);transition:opacity .45s .99s;
+}
+#launcher-library-panel .case-craftydd.is-playing[aria-pressed=false] .pan-print{opacity:0;transition:opacity .55s 1s}
+/* KURE. Cut the branching ink illustration high on the parchment. */
+#launcher-library-panel .case-kure{--paper:#cda773;--c:#4a2413;--label:8.4cqh;--letter:28.6cqh;--h:13.4cqh;--mast:50.8cqh}
+#launcher-library-panel .case-kure .pan-back{background-size:110% auto;background-position:50% 52%;mask-image:linear-gradient(black 74%,transparent 85%)}
+#launcher-library-panel .case-kure .pan-spine{background:#e6c291 var(--art) center top/auto 594cqh no-repeat}
+#launcher-library-panel .case-kure .pan-print{background-size:auto 88.8cqh;background-position:50% 40%;height:49.2cqh;top:10px;mask-image:linear-gradient(transparent,#000 8%,#000 89%,transparent)}
+#launcher-library-panel .case-kure .pan-mark{filter:brightness(.24) sepia(.7)}
+#launcher-library-panel .case-kure .pan-shade{background:radial-gradient(ellipse at center,transparent 30%,#5f351940 91%,#31201472)}
+#launcher-library-panel .case-kure .pan-grading{background:linear-gradient(transparent 60%,#1d1009ec 100%),radial-gradient(ellipse,#22120800 34%,#441c0e5e)}
+/* Velmora Tales. The distant gold spires sit above the tree line. */
+#launcher-library-panel .case-velmora-tales{--paper:#0b2521;--artpoint:73% 0%;--front:52% 20%;--mast:56.2cqh;--h:24.2cqh;--label:12.6cqh}
+#launcher-library-panel .case-velmora-tales .pan-print{background-image:url("account-assets/panorama/velmora-castle.webp");height:59cqh;background-position:75% 50%}
+#launcher-library-panel .case-velmora-tales .pan-mark{width:32.4cqh;height:min(13.4cqh,calc(var(--spine) * .89));bottom:17.2cqh}
+/* Moratales. Frame the Copper Kettle instead of an anonymous corner of the street. */
+#launcher-library-panel .case-moratales{--paper:#1a2317;--artpoint:64% 46%;--front:62% 50%;--c:#e2b874;--letter:36.2cqh;--label:12.2cqh;--mast:69cqh;--h:21.2cqh}
+#launcher-library-panel .case-moratales .pan-print{background-image:var(--art);background-position:60.6% 10%;height:53.4cqh}
+#launcher-library-panel .case-moratales .pan-shade{background:linear-gradient(0deg,#0e1911 4%,#21291c 39%,#172217 46%,transparent 62%)}
+/* Manager. One forward, stadium blue, silver foil. */
+#launcher-library-panel .case-manager{--paper:#0b1b2c;--artpoint:76% 0;--front:80% 50%;--c:#adccf5;--letter:36.6cqh;--mast:70.8cqh}
+#launcher-library-panel .case-manager .pan-mark,
+#launcher-library-panel .case-manager .pan-signature{filter:drop-shadow(0 0 1px #fafcffa3) drop-shadow(0 2px 3px #000b) brightness(1.43)}
+#launcher-library-panel .case-manager .pan-print{background-position:74.7% 0%;height:56cqh}
+#launcher-library-panel .case-manager .pan-shade{background:linear-gradient(0deg,#040f1e 2%,#163557 28%,#091a2c 43%,transparent 62%)}
+/* COMP-RUN. Keep the suspended mask fully within the vignette. */
+#launcher-library-panel .case-comp-run{--paper:#130609;--artpoint:73% 0;--front:51% 14%;--c:#f35736;--letter:35.4cqh;--label:11.4cqh;--mast:62.4cqh}
+#launcher-library-panel .case-comp-run .pan-print{height:76.2cqh;background-position:72% 0}
+#launcher-library-panel .case-comp-run .pan-mark,
+#launcher-library-panel .case-comp-run .pan-signature{filter:drop-shadow(0 2px 6px #080000) brightness(1.21)}
+
+/* At 1480 × 900 the open cover is 506 × 500, between six 92px spines. */
+#launcher-library-panel .pan-volume{
+  --open:min(110cqh,45.5cqw);
+  --spine:calc((100cqw - var(--open)) / max(1,var(--count) - 1) - var(--gap));
+}
+#launcher-library-panel .pan-main canvas{object-fit:cover}
+#launcher-library-panel .case-other{--art:radial-gradient(ellipse at top,#84694b,#12221d);--paper:#15211d;--word:none}
+#launcher-library-panel .case-other :is(.pan-mark,.pan-signature){font-size:clamp(17px,5cqh,34px);color:#ffe6b6;font-weight:600;letter-spacing:-.035em}
+#launcher-library-panel .case-craftydd.is-playing .pan-main canvas{transition:opacity .64s 1s ease-in-out}
+#launcher-library-panel .case-craftydd.is-playing[aria-pressed=false] .pan-main canvas{transition-delay:.83s;object-position:49% center}
+@media (max-width:1050px),(max-height:690px){
+  #launcher-library-panel .pa-heading{flex-basis:clamp(57px,10vh,76px)}
+  #launcher-library-panel .pa-bar{padding-top:8px;flex-basis:90px}
+  #launcher-library-panel .pa-controls{gap:7px}
+  #launcher-library-panel .pa-meta{font-size:12px}
+}
+@media (max-width:750px){
+  #launcher-library-panel .pa-fold{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding-bottom:8px}
+  #launcher-library-panel .pan-volume{--open:min(78cqw,100cqh);--spine:62px}
+  #launcher-library-panel .pa-bar{flex-wrap:wrap;gap:12px;padding-top:15px;padding-bottom:20px}
+  #launcher-library-panel .pa-meta>*{padding-inline:7px}
+  #launcher-library-panel .pa-heading .pa-refresh{font-size:12px;gap:5px;padding-inline:9px}
+  #launcher-library-panel .pa-shelf{min-height:500px}
+}
+@media(prefers-reduced-motion:reduce){
+  #launcher-library-panel .pa-shelf *{transition:none!important;animation:none!important}
+}
+[data-royal-reduced] #launcher-library-panel .pa-shelf *{transition:none!important;animation:none!important}
