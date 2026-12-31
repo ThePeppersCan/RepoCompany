@@ -333,7 +333,7 @@
     const circle=r=>'circle('+r+'px at '+x+'px '+y+'px)';
     const cleanup=new AbortController();
     const {signal}=cleanup;
-    let leaving=false,opening;
+    let destination='',opening,exitTimer;
     dialog.id='sprout-preview';
     dialog.setAttribute('aria-label','Sprout browser');
     close.type='button';
@@ -345,17 +345,41 @@
     frame.src='/account-assets/toolshed/sprout.html?launcher'+(motion.matches?'&reduced':'');
     function leave(reason){
       if(!dialog.open)return;
-      if(leaving&&reason!=='shell')return;
-      leaving=true;
+      // A native Home click wins over a pending Back without restarting the exit.
+      if(destination){
+        if(reason==='shell')destination=reason;
+        return;
+      }
+      destination=reason;
+      dialog.dataset.leaving='true';
+      dispatchEvent(new Event('repo-sprout-visibility'));
       const finish=()=>{
-        if(!dialog.open)return;
-        dialog.close(reason);
+        clearTimeout(exitTimer);
+        if(dialog.open)dialog.close(destination);
       };
-      if(motion.matches||reason==='shell'){finish();return}
-      const opacity=Number(getComputedStyle(dialog).opacity);
-      opening?.cancel();
-      dialog.animate([{opacity,transform:'none'},{opacity:0,transform:'translateY(8px) scale(.987)'}],
-        {duration:195,easing:'cubic-bezier(.4,0,.42,1)'}).finished.then(finish,finish);
+      if(motion.matches||document.hidden){finish();return}
+      // Stop painting the product preview underneath the composited exit.
+      // The sandbox has an opaque origin. No account data crosses this boundary.
+      frame.contentWindow?.postMessage('sprout:leaving','*');
+      // Freeze a partial reveal at the last painted circle. Cancelling it
+      // without the clip would flash a full-screen page on an early return.
+      if(opening&&opening.playState!=='finished'){
+        const computed=getComputedStyle(dialog);
+        dialog.style.clipPath=computed.clipPath;
+        dialog.style.opacity=computed.opacity;
+        opening.cancel();
+      }
+      // The portal changes underneath this modal in the same input task.
+      // Keep its first paint covered, then reveal it with compositor-only work.
+      const home=reason==='shell',duration=home?360:260;
+      const opacity=Number(dialog.style.opacity||1);
+      const exit=dialog.animate([
+        {opacity,transform:'none'},
+        {opacity:opacity*.96,transform:'translateY(1px) scale(.998)',offset:.13},
+        {opacity:0,transform:home?'translateY(9px) scale(.975)':'translateY(6px) scale(.986)'}
+      ],{duration,easing:'cubic-bezier(.34,0,.22,1)',fill:'forwards'});
+      exitTimer=setTimeout(finish,duration+200);
+      exit.finished.then(finish,finish);
     }
     close.addEventListener('click',()=>leave('back'));
     window.addEventListener('message',e=>{
@@ -364,13 +388,16 @@
     window.addEventListener('repo-sprout-dismiss',()=>leave('shell'),{signal});
     dialog.addEventListener('cancel',e=>{e.preventDefault();leave('back')});
     dialog.addEventListener('close',()=>{
+      clearTimeout(exitTimer);
       cleanup.abort();
       dialog.remove();
+      if(!destination)dispatchEvent(new Event('repo-sprout-visibility'));
       if(dialog.returnValue==='back'&&trigger?.isConnected)trigger.focus({preventScroll:true});
     },{once:true});
     dialog.append(close,frame);
     document.body.append(dialog);
     dialog.showModal();
+    dispatchEvent(new Event('repo-sprout-visibility'));
     if(!motion.matches){
       // The first fold expands from the actual hotbar leaf or Toolshed tile.
       // The page uses its own staggered type, product and shoot animations.

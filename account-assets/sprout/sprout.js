@@ -54,6 +54,14 @@
   const motion = one('.motion');
   let paused = false;
   let scene;
+  if(root.classList.contains('launcher'))window.addEventListener('message',event=>{
+    if(event.source!==parent||event.data!=='sprout:leaving')return;
+    // Keep the last canvas frame and current hero pose through the exit fade.
+    scene?.destroy();
+    for(const animation of document.getAnimations()){
+      if(animation.timeline===document.timeline&&animation.playState==='running')animation.pause();
+    }
+  });
   function reflectMotion() {
     root.classList.toggle('paused',paused);
     const label = paused ? 'Play animations' : 'Pause animations';
@@ -73,7 +81,6 @@
       if (!scene) scene=window.SproutScene.mount(canvas,
         {scene:name, motion:!reduce() && !paused, preview:true, speed:1, intensity:1, pauseIdle:true});
       else scene.update({scene:name});
-      if(!reduce() && !paused)canvas.animate([{opacity:.08},{opacity:1}],{duration:520,easing:'ease-out'});
     } catch {
       canvas.hidden=true;
       motion.hidden=true;

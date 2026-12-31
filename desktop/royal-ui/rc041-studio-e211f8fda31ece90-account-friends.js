@@ -77,6 +77,10 @@ function selectGame(btn){
 function mount(host,{state:s,games,filter,route}){
  reset();const social=s.social||{},list=social.friends||[],friends=list.filter(f=>f.status==='accepted'),groups={all:friends,online:friends.filter(f=>f.online),requests:list.filter(f=>f.status==='pending'),blocked:social.blocks||[]};
  const labels={all:'All friends',online:'Online',requests:'Requests',blocked:'Blocked'};
+ // A failed refresh leaves the last successful snapshot in the account service.
+ // Never turn an unavailable list into four reported zero counts.
+ const failed=!!s.socialError,unavailable=failed&&!Array.isArray(s.social?.friends);
+ const notice=failed?`<div class="rf-retry"><span role="status">${unavailable?'Couldn’t load your friends.':'Couldn’t refresh your friends. Showing the last saved list.'}</span><button type="button" class="rf-link" data-refresh>Try again</button></div>`:'';
  if(!Object.hasOwn(groups,filter))filter='all';
  const rows=groups[filter],empty={all:'No friends yet',online:'No friends online',requests:'No pending requests',blocked:'No blocked players'};
  const was=host.querySelector('.rf-page'),searching=was?.querySelector('input')===document.activeElement;
@@ -100,7 +104,8 @@ function mount(host,{state:s,games,filter,route}){
    </article>`
  }
  host.innerHTML=`<div class="rf-page"><header class="rf-head"><h2>Friends</h2><button type="button" class="rf-btn" data-add-friend>${icon('add')}Add friend</button></header>
- <div class="rf-body"><div class="rf-tools"><nav aria-label="Friends filters">${Object.keys(groups).map(k=>`<button data-filter="${k}" aria-pressed="${filter===k}">${labels[k]} <small>${groups[k].length}</small></button>`).join('')}</nav><label>${icon('search')}<input type="search" placeholder="Search friends" aria-label="Search friends" autocomplete="off"></label></div>
+ <div class="rf-body"><div class="rf-tools"><nav aria-label="Friends filters">${Object.keys(groups).map(k=>`<button data-filter="${k}" aria-pressed="${filter===k}">${labels[k]} <small>${unavailable?'—':groups[k].length}</small></button>`).join('')}</nav><label>${icon('search')}<input type="search" placeholder="Search friends" aria-label="Search friends" autocomplete="off"></label></div>
+ ${notice}
  <div class="rf-list">${rows.map(line).join('')}</div><div class="rf-empty" role="status" hidden></div></div></div>`;
  const page=host.firstElementChild,search=page.querySelector('input'),items=[...page.querySelectorAll('[data-player-id]')],note=page.querySelector('.rf-empty');
  const current=()=>items.filter(el=>!el.hidden);
@@ -116,7 +121,7 @@ function mount(host,{state:s,games,filter,route}){
  function apply(){
    term=search.value;const q=term.trim().toLowerCase().replace(/^@/,'');
    items.forEach((el,i)=>el.hidden=!!q&&!((rows[i].display_name||'')+' '+rows[i].username).toLowerCase().includes(q));
-   const visible=current();note.hidden=!!visible.length;
+   const visible=current();note.hidden=!!visible.length||failed;
    note.textContent=rows.length?'No matching friends':empty[filter];
    select(visible.find(x=>x.dataset.playerId===active)||visible[0])
  }

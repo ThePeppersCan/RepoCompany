@@ -91,6 +91,11 @@ async function test() {
       assert.deepEqual(child, {url:asset('/toolshed/sprout.html'),origin:'null',node:'undefined',bridge:'undefined'});
       await preview.evaluate(dialog => {
         window.__sproutClose = '';
+        window.__sproutExit = [];
+        window.addEventListener('repo-sprout-dismiss', () => {
+          window.__sproutExit = dialog.getAnimations().filter(a => a.effect.getTiming().fill === 'forwards')
+            .map(a => [a.effect.getTiming().duration, a.effect.getKeyframes().at(-1).opacity]);
+        }, {once:true});
         dialog.addEventListener('close', () => { window.__sproutClose = dialog.returnValue; }, {once:true});
       });
       assert.equal(await preview.locator('button[aria-label="Home · Collection"]').count(),0);
@@ -102,6 +107,7 @@ async function test() {
       await preview.waitFor({state:'detached'});
       await portal.waitForFunction(() => location.hash === '#collection');
       assert.equal(await portal.evaluate(() => window.__sproutClose), 'shell');
+      assert.deepEqual(await portal.evaluate(() => window.__sproutExit), keyboard ? [[360, '0']] : []);
       if (keyboard) assert.equal(await portal.evaluate(() => window.__collectionOpens), 1);
       assert.equal(portal.frames().some(f => f.url().startsWith(asset('/toolshed/sprout.html'))), false);
       const state = await shell.evaluate(() => window.repoLauncher.getState());

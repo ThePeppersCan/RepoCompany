@@ -542,7 +542,7 @@ footer a:hover{color:var(--mint)}
   const { sin, cos, PI } = Math;
 
 
-  function createAurora(w,h) {
+  function* createAurora(w,h) {
    const {sin,cos,abs,exp,PI,min,max,pow}=Math;
    let seed=2469;
    function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
@@ -555,7 +555,7 @@ footer a:hover{color:var(--mint)}
      let a=j/255,color=(i)=>'rgba('+[Math.round(162-148*a),Math.round(255-17*a),Math.round(80+143*a),i]+')';
      const c=g.createLinearGradient(0,0,0,512);
      for(const [y,b] of [[0,0],[.12,.002],[.33,.012],[.51,.045],[.64,.105],[.72,.24],[.785,.56],[.809,.97],[.822,.88],[.84,.43],[.87,.15],[.95,.016],[1,0]])c.addColorStop(y,color(b));
-     g.fillStyle=c;g.fillRect(j,0,1,512)
+     g.fillStyle=c;g.fillRect(j,0,1,512);if(j%32===31)yield;
    }
    const grain=Array.from({length:1400},()=>rand()*.45+.55);
    function halo(c,x,y,r,col,v){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col+'00');c.fillStyle=g;c.globalAlpha=v;c.fillRect(x-r,y-r,r*2,r*2)}
@@ -606,7 +606,7 @@ footer a:hover{color:var(--mint)}
    }
   }
 
-  function createFern(w,h){
+  function* createFern(w,h){
    const {abs,PI,sin,cos,atan2,pow,min,max,exp}=Math, TAU=PI*2
    let seed=350091
    const random=()=>((seed=Math.imul(1664525,seed)+1013904223|0)>>>0)*2.3283064365386963e-10
@@ -680,12 +680,12 @@ footer a:hover{color:var(--mint)}
     g.restore()
     return g.canvas
    }
-   for(let k=0;k<20;k++)leafs.push(blade(k>=10,(k%10-4.5)/5,random(),random()*6))
-   const black=leafs.map(leaf=>{
+   for(let k=0;k<20;k++){leafs.push(blade(k>=10,(k%10-4.5)/5,random(),random()*6));yield;}
+   const black=[];for(const leaf of leafs){
     let g=swatch(leaf.width,leaf.height)
     g.drawImage(leaf,0,0)
-    g.globalCompositeOperation='source-in';g.fillStyle='#032017';g.fillRect(0,0,leaf.width,leaf.height);return g.canvas
-   })
+    g.globalCompositeOperation='source-in';g.fillStyle='#032017';g.fillRect(0,0,leaf.width,leaf.height);black.push(g.canvas);yield;
+   }
    function stem(pts,n,width,col,a,phase,skew,pitch){
     const p=(j,k)=>pts[2*j+k]
     const get=(t,k)=>{
@@ -786,7 +786,7 @@ footer a:hover{color:var(--mint)}
    }
   }
 
-  function createRidge(w,h,resolution) {
+  function* createRidge(w,h,resolution) {
    const {abs,cos,sin,exp,PI,min,max,pow,floor}=Math
    let seed=884;function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
    const rands=Array.from({length:15120},rand)
@@ -827,23 +827,31 @@ footer a:hover{color:var(--mint)}
     const gradient=p.createLinearGradient(0,240+j*50,0,h);
     gradient.addColorStop(0,colors[j]);gradient.addColorStop(1,j<3?'#08231d':'#021913');p.fillStyle=gradient;p.fill(path)
     p.save();p.clip(path)
+    // The same terrain samples describe all 24 contours on this layer.
+    const rows=[];
+    for(let x=-4;x<w+8;x+=4){const y=ridge(x,j);rows.push([x,y,ridge(x*.87+61,j)-y])}
+    yield;
     for(let k=1;k<25;k++){
-     const contour=new Path2D();for(let x=-4;x<w+8;x+=4){let R=ridge(x,j),S=ridge(x*.87+61,j);let y=R+k*(5.5+j*.2)+(S-R)*(1-exp(-k*.068))*.96;
+     if(k%4===0)yield;
+     const mix=(1-exp(-k*.068))*.96;
+     const contour=new Path2D();for(const [x,R,delta] of rows){let y=R+k*(5.5+j*.2)+delta*mix;
       if(x===-4)contour.moveTo(x,y);else contour.lineTo(x,y)}
      p.strokeStyle='#a8ffad';p.lineWidth=.72;p.globalAlpha=.096*exp(-k*.125);p.stroke(contour)
     }
     p.restore()
     if(j>1){
-     const fir=new Path2D()
+     let fir=new Path2D(),trees=0;
+     p.fillStyle=colors[j];
      for(let x=-6;x<w+30;){
+      if(trees++===48){p.fill(fir);fir=new Path2D();trees=1;yield;}
       const sz=(j===2?12:j===3?28:j===4?55:100)*(.19+rand()*.79)*(.62+.38*cos(.02*x+6*j)**2)*(.81+abs(x/w-.5))
       tree(fir,x,ridge(x,j)+1,sz,floor(rand()*12000));x+=sz*(.08+.14*rand())
      }
-     p.fillStyle=colors[j];p.fill(fir)
+     p.fill(fir)
     }else{
      p.lineWidth=.85;p.strokeStyle='#8feaab58';p.stroke(path)
     }
-    screens.push({cv,top})
+    screens.push({cv,top});yield;
    }
    const [sky,p]=layer(w,h)
    let grad=p.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#031715');grad.addColorStop(.24,'#0d352e');grad.addColorStop(.7,'#175240');grad.addColorStop(1,'#032018')
@@ -891,7 +899,7 @@ footer a:hover{color:var(--mint)}
    }
   }
 
-  function createPond(w,h) {
+  function* createPond(w,h) {
    const {PI,sin,cos,hypot,atan2,abs,pow,sqrt,max,min}=Math,T=PI*2;
    let seed=8256;const R=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
    const motes=Array.from({length:188},()=>[1440*R(),804*R(),R(),R()*T]);
@@ -1006,15 +1014,16 @@ footer a:hover{color:var(--mint)}
     }
     line(seq(35,v=>edge(.51+v*.34)),'#aafa90',.4,.76/r);c.restore()
    }
-   const padSprites = pads.map(([x,y,r],i)=>{
+   const padSprites=[];for(let i=0;i<pads.length;i++){
+     const r=pads[i][2];
      const canvas=document.createElement('canvas'), half=Math.ceil((r+4)*1.47);
      canvas.width=canvas.height=half*2;
      c=canvas.getContext('2d');
      c.lineJoin='round';c.lineCap='round';c.translate(half,half);c.scale(1.2,1.2);
      lilypad(r,i)
      c=null
-     return {canvas,size:half/1.2}
-   })
+     padSprites.push({canvas,size:half/1.2});yield;
+   }
    function drawPad([x,y,r,a],i){
     const {canvas,size}=padSprites[i]
     c.save();c.translate(x+sin(t*.35+i*6)*2.6,y+sin(t*.45+i*7.3)*1.9)
@@ -1479,6 +1488,7 @@ footer a:hover{color:var(--mint)}
     let wakeup = 0, frame = 0, cleanup = 0;
     let idle = false, listening = false, lastActivity = 0;
     let art = null, backdrop = null, inks = null, corners = null;
+    let building = null, previewRidge = null;
     let gl = null, gpu = null, ctx = null;
     const visible = () => !disposed && inView && hasSize && !document.hidden;
     const moving = () => prefs.motion && !reduced.matches && prefs.speed > 0 && prefs.intensity > 0;
@@ -1509,8 +1519,35 @@ footer a:hover{color:var(--mint)}
       if (!ctx) throw new Error('Sprout needs a drawing context.');
     }
 
-    function clearArt() {
-      art = backdrop = inks = corners = null;
+    function clearArt(keepRidge = false) {
+      building = art = backdrop = inks = corners = null;
+      if (!keepRidge) previewRidge = null;
+    }
+
+    // Leave the selected thumbnail visible while preparing its sprites.
+    // A new selection, a hidden tab or an offscreen preview cancels this
+    // same RAF via refresh(). Only the size-dependent Ridge layers survive
+    // switching scenes, and only until resize, idle, release or disposal.
+    function prepare() {
+      frame = 0;
+      if (!visible()) return;
+      try {
+        const until = performance.now() + 4;
+        do {
+          const step = building.next();
+          if (step.done) {
+            building = null;
+            art = step.value;
+            if (prefs.scene === 'ridge') previewRidge = art;
+            refresh();
+            return;
+          }
+        } while (performance.now() < until);
+        frame = requestAnimationFrame(prepare);
+      } catch {
+        destroy();
+        canvas.hidden = true;
+      }
     }
 
     function cornerShade() {
@@ -1552,11 +1589,13 @@ footer a:hover{color:var(--mint)}
         ctx.restore();
         dust(ctx, elapsed, inks);
       } else if (intensity > 0) {
-        // Build expensive sprites only for the selected scene, at display
-        // resolution. A scene change releases the previous scene's cache.
+        // Full-size tabs render immediately. Previews arrive already built.
         if (!art) {
           const res = Math.min(1.125, Math.max(.5, canvas.width / WIDTH));
-          art = config.create(WIDTH, HEIGHT, res);
+          const maker = config.create(WIDTH, HEIGHT, res);
+          let step;
+          do { step = maker.next(); } while (!step.done);
+          art = step.value;
         }
         if (scene === 'koi') {
           if (!backdrop) backdrop = makeBackdrop(preview, 1, true);
@@ -1583,6 +1622,10 @@ footer a:hover{color:var(--mint)}
         ctx.restore();
       }
       dirty = false;
+      if (canvas.style.visibility === 'hidden') {
+        canvas.style.visibility = '';
+        if (moving()) canvas.animate([{ opacity: .08 }, { opacity: 1 }], {duration: 440, easing: 'ease-out'});
+      }
     }
 
     function cancel() {
@@ -1655,8 +1698,24 @@ footer a:hover{color:var(--mint)}
         if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
           canvas.width = targetWidth;
           canvas.height = targetHeight;
-          if (prefs.scene === 'ridge') art = null;
+          previewRidge = null;
+          if (prefs.scene === 'ridge') building = art = null;
           dirty = true;
+        }
+        if (prefs.preview && prefs.scene !== 'vein' && prefs.intensity > 0 && !art) {
+          if (prefs.scene === 'ridge') art = previewRidge;
+          if (!art) {
+            // A paused still can be resumed after its sprites were released.
+            clearTimeout(cleanup);
+            cleanup = 0;
+            if (!building) {
+              const res = Math.min(1.125, Math.max(.5, canvas.width / WIDTH));
+              building = scenes[prefs.scene].create(WIDTH, HEIGHT, res);
+              if (dirty) canvas.style.visibility = 'hidden';
+            }
+            frame = requestAnimationFrame(prepare);
+            return;
+          }
         }
         if (dirty) paint();
         if (moving() && !idle) {
@@ -1701,7 +1760,11 @@ footer a:hover{color:var(--mint)}
       const previewChanged = next.preview !== prefs.preview;
       const sceneChanged = next.scene !== prefs.scene;
       if (previewChanged || sceneChanged) {
-        clearArt();
+        clearArt(!previewChanged && next.preview);
+        if (next.preview) {
+          for (const animation of canvas.getAnimations()) animation.cancel();
+          canvas.style.visibility = 'hidden';
+        }
         dirty = true;
         elapsed = .2;
       } else if (next.intensity !== prefs.intensity) {
@@ -1852,6 +1915,14 @@ footer a:hover{color:var(--mint)}
   const motion = one('.motion');
   let paused = false;
   let scene;
+  if(root.classList.contains('launcher'))window.addEventListener('message',event=>{
+    if(event.source!==parent||event.data!=='sprout:leaving')return;
+    // Keep the last canvas frame and current hero pose through the exit fade.
+    scene?.destroy();
+    for(const animation of document.getAnimations()){
+      if(animation.timeline===document.timeline&&animation.playState==='running')animation.pause();
+    }
+  });
   function reflectMotion() {
     root.classList.toggle('paused',paused);
     const label = paused ? 'Play animations' : 'Pause animations';
@@ -1871,7 +1942,6 @@ footer a:hover{color:var(--mint)}
       if (!scene) scene=window.SproutScene.mount(canvas,
         {scene:name, motion:!reduce() && !paused, preview:true, speed:1, intensity:1, pauseIdle:true});
       else scene.update({scene:name});
-      if(!reduce() && !paused)canvas.animate([{opacity:.08},{opacity:1}],{duration:520,easing:'ease-out'});
     } catch {
       canvas.hidden=true;
       motion.hidden=true;

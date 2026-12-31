@@ -226,11 +226,17 @@ function initialize() {
     [data-launcher-cta][data-launcher-long="true"]{font-size:20px!important}
     #launcher-native-message{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);z-index:100000;max-width:min(640px,90vw);background:#18221eef;border:1px solid #cfc6a44d;border-radius:6px;padding:14px 22px;color:#eee5cf;font:13px/1.7 'Segoe UI',sans-serif;box-shadow:0 12px 36px #0007;pointer-events:none}
     #launcher-native-message[hidden]{display:none!important}
+    #account-menu.royal-index > #launcher-native-message{bottom:calc(var(--royal-foot)/2);transform:translate(-50%,50%);padding:7px 14px;overflow-wrap:anywhere}
     @media(max-width:1100px){#launcher-library-panel .launcher-library-row{grid-template-columns:105px minmax(160px,1fr) auto;gap:20px}#launcher-library-panel .launcher-library-art{width:105px;height:66px}#launcher-library-panel .launcher-library-copy h3{font-size:18px}#launcher-library-panel .launcher-library-actions{gap:16px;min-width:210px}#launcher-library-panel .launcher-primary{min-width:115px;padding:12px 18px;font-size:13px}}
   `;
   function toast(message) {
     let node=document.getElementById('launcher-native-message');
-    if(!node){node=document.createElement('div');node.id='launcher-native-message';node.setAttribute('role','status');node.setAttribute('aria-live','polite');document.body.append(node);}
+    if(!node){node=document.createElement('div');node.id='launcher-native-message';node.setAttribute('role','status');node.setAttribute('aria-live','polite');}
+    // The account dialog sits in the browser's top layer. Messages on body
+    // would be obscured and inert while Library or Settings is open.
+    const account=document.getElementById('account-menu');
+    const host=account?.open?account:document.body;
+    if(node.parentNode!==host)host.append(node);
     node.textContent=String(message||'Please try again.');node.hidden=false;
     const feedback=document.getElementById('launcher-library-feedback');if(feedback)feedback.textContent=node.textContent;
     clearTimeout(messageTimer);messageTimer=setTimeout(()=>{node.hidden=true;},8000);
