@@ -15,6 +15,11 @@ function createRoyalPortal(root,serveFile){
        ![entry,previous,'</head>','</body>'].every(m=>html.includes(m)&&html.indexOf(m)===html.lastIndexOf(m)))return html;
    if(bundle.shell&&!html.includes(bundle.shell))return html;
    if(bundle.community&&!html.includes(bundle.community))return html;
+   if('identity' in bundle||'nextIdentity' in bundle){
+     const tag='<script src="'+bundle.identity+'"';
+     if(!bundle.identity||!files.has(bundle.nextIdentity)||!html.includes(tag)||html.indexOf(tag)!==html.lastIndexOf(tag))return html;
+     html=html.replace(tag,'<script src="'+bundle.nextIdentity+'"');
+   }
    if(bundle.shell)html=html.replace(bundle.shell,bundle.nextShell);
    if(bundle.community)html=html.replace(bundle.community,bundle.nextCommunity);
    return html.replace(previous,views).replace(entry,()=>bootstrap+'<script src="'+nextMenu+'"')

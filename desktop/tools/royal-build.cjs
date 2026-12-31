@@ -24,7 +24,10 @@ function checkNames(bundle) {
     seen.add(name.toLowerCase());
   }
   // Only the reviewed portal replacements and their ordered tags are injected.
-  for (const [old, next] of [['previous','views'], ['menu','nextMenu'], ['shell','nextShell'], ['community','nextCommunity']]) {
+  const replacements = [['previous','views'], ['menu','nextMenu'], ['shell','nextShell'], ['community','nextCommunity']];
+  // Earlier verified bundles predate the optional identity replacement.
+  if ('identity' in bundle || 'nextIdentity' in bundle) replacements.push(['identity','nextIdentity']);
+  for (const [old, next] of replacements) {
     const original = modulePath.exec(bundle[old]);
     assert(original && !bundle.files.includes(bundle[old]) && bundle.files.includes(bundle[next]) &&
       modulePath.exec(bundle[next])?.[2] === original[2], 'Invalid Royal replacement ' + next);

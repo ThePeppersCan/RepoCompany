@@ -33,7 +33,7 @@ function initialize() {
   const pending = new Set();
   const actions = new WeakMap();
   let state = {catalog:{games:[]},library:{},running:[],account:{status:'checking'},connectivity:{online:true},launcherUpdate:{}};
-  let libraryActive = false, libraryRequested = false, queued = false, mountedDialog = null;
+  let libraryActive = false, libraryRequested = false, mountTimer = 0, mountedDialog = null;
   let lastLibrarySignature = '', refreshTimer = null, messageTimer = null;
   let embeddedDemo = null;
   let portalVisible = false;
@@ -246,13 +246,15 @@ function initialize() {
     libraryActive=Boolean(active);
     const dialog=document.getElementById('account-menu'),tab=document.getElementById('launcher-library-tab'),panel=document.getElementById('launcher-library-panel');
     if(!dialog||!tab||!panel)return;
-    if(panel.hidden===active)panel.hidden=!active;
+    const changed=panel.hidden===active;
+    if(changed)panel.hidden=!active;
     if(active){if(dialog.dataset.launcherLibrary!=='true')dialog.dataset.launcherLibrary='true';if(document.title!=='Repo Company — Account / Library')document.title='Repo Company — Account / Library';}
-    else {clearTimeout(caseTimer);caseTimer=0;closeCaseMenu();delete dialog.dataset.launcherLibrary;}
+    else {closeCaseMenu();delete dialog.dataset.launcherLibrary;}
     if(tab.getAttribute('aria-selected')!==String(active))tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
     if(active)dialog.querySelectorAll('.account-tabs [data-tab][role="tab"]').forEach(button=>{if(button.getAttribute('aria-selected')!=='false')button.setAttribute('aria-selected','false');if(button.tabIndex!==-1)button.tabIndex=-1;});
     else {const current=dialog.dataset.accountTab||'profile';dialog.querySelectorAll('.account-tabs [data-tab][role="tab"]').forEach(button=>{const on=button.dataset.tab===current;if(button.getAttribute('aria-selected')!==String(on))button.setAttribute('aria-selected',String(on));button.tabIndex=on?0:-1;});}
     if(active&&focus)renderLibrary();
+    if(changed)dispatchEvent(new Event('repo-library-visibility'));
     if(focus){tab.focus({preventScroll:true});tab.scrollIntoView({block:'nearest',inline:'nearest'});}
   }
   function attachActions(panel) {
@@ -266,7 +268,7 @@ function initialize() {
     ['velmora-tales','Fantasy adventure']
   ]);
   const renderedBars = new WeakMap();
-  let selectedCase = '', caseTimer = 0;
+  let selectedCase = '';
   function libraryGames() {
     const list=games().filter(game=>game.delivery!=='web'&&game.id!=='craftydd');
     if(canPlayCraftydd())list.unshift({id:'craftydd',name:'Craftydd',privatePlaytest:true});
@@ -314,7 +316,6 @@ function initialize() {
     return path?`<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}" fill="${name.startsWith('play')?'currentColor':'none'}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`:'';
   }
   function selectCase(panel,id) {
-    clearTimeout(caseTimer);caseTimer=0;
     if(!libraryActive||!panel.isConnected||selectedCase===id||!libraryGames().some(game=>game.id===id))return;
     selectedCase=id;
     renderLibrary();
@@ -326,13 +327,9 @@ function initialize() {
       // A moving cover or a dismissed menu can uncover a button beneath a
       // stationary cursor. Select only when the pointer itself moves onto it.
       button.addEventListener('pointermove',event=>{
-        if(caseTimer||selectedCase===id||event.pointerType==='touch'||button.closest('[inert]')||panel.querySelector('.pa-more[aria-expanded=true]'))return;
-        caseTimer=setTimeout(()=>{
-          caseTimer=0;
-          if(button.matches(':hover')&&!button.closest('[hidden],[inert]'))selectCase(panel,id);
-        },135);
+        if(selectedCase===id||event.pointerType==='touch'||button.closest('[hidden],[inert]')||panel.querySelector('.pa-more[aria-expanded=true]'))return;
+        selectCase(panel,id);
       });
-      for(const type of ['pointerleave','pointercancel'])button.addEventListener(type,()=>{clearTimeout(caseTimer);caseTimer=0;});
       button.addEventListener('click',()=>selectCase(panel,id));
       button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))selectCase(panel,id);});
       button.addEventListener('keydown',event=>{
@@ -580,7 +577,15 @@ function initialize() {
       else if(embeddedDemo.seen){const id=embeddedDemo.id;embeddedDemo=null;void invoke('web-demo-closed',id).catch(()=>{});}
     }
   }
-  function schedule() {if(queued)return;queued=true;setTimeout(()=>{queued=false;mount();},100);}
+  // Coalesce background broadcasts, but never leave user input waiting behind
+  // their 100 ms timer. A zero-delay task lets the portal finish its DOM edits.
+  function schedule(immediate=false) {
+    if(mountTimer){
+      if(!immediate)return;
+      clearTimeout(mountTimer);
+    }
+    mountTimer=setTimeout(()=>{mountTimer=0;mount();},immediate?0:100);
+  }
   let presentationSerial = 0;
   async function presentGameLaunch(id) {
     if(running(id)||document.documentElement.dataset.repoLaunchPresentation!=='1')return;
@@ -596,7 +601,8 @@ function initialize() {
     // The account can change between a native state event and the scheduled DOM update.
     if(action==='play-craftydd'&&!canPlayCraftydd())return;
     const token=action+':'+(id||'');if(pending.has(token))return;
-    pending.add(token);schedule();
+    const interactive=action!=='activity-refresh';
+    pending.add(token);schedule(interactive);
     // The Library menu closes immediately, hiding its inline updater status.
     const libraryCheck=action==='launcher-update'&&libraryActive;
     if(libraryCheck)toast('Checking for launcher updates…');
@@ -622,7 +628,7 @@ function initialize() {
         if(action==='fast-launch')toast(id?'Fast launch is on.':'Fast launch is off.');
       }
     } catch(error){toast(error?.message||String(error));}
-    finally{if(action==='play')dispatchEvent(new Event('repo-launch-presentation-reset'));pending.delete(token);schedule();}
+    finally{if(action==='play')dispatchEvent(new Event('repo-launch-presentation-reset'));pending.delete(token);schedule(interactive);}
   }
   let mediaWasOnline=false;
   function receive(next){if(!next||typeof next!=='object')return;state={...state,...next};const compRunNative=String(games().some(game=>game.id==='comp-run'&&game.installable));if(document.documentElement.dataset.repoCompRunNative!==compRunNative)document.documentElement.dataset.repoCompRunNative=compRunNative;if(next.externalActivity)dispatchEvent(new CustomEvent('repo-registered-games',{detail:next.externalActivity.registered||[]}));const mediaOnline=next.account?.status==='online';if(mediaOnline&&!mediaWasOnline){mediaWasOnline=true;dispatchEvent(new Event('repo-media-request'));dispatchEvent(new Event('repo-messaging-request'));}else if(!mediaOnline)mediaWasOnline=false;document.documentElement.dataset.repoMessageOverlay=String(!!next.messageOverlay);if(typeof next.portalVisible==='boolean')publishPortalVisibility(next.portalVisible);schedule();}
@@ -666,7 +672,7 @@ function initialize() {
     refreshTimer=setTimeout(()=>{void invoke('account-changed').catch(()=>{});},150);
     schedule();
   });
-  addEventListener('repo-panorama-ready',schedule);
+  addEventListener('repo-panorama-ready',()=>schedule(true));
   addEventListener('repo-activity-refresh',()=>{void request('activity-refresh');});
   addEventListener('online',()=>{void invoke('launcher-reconnect').catch(()=>{});});
   let openingSection = false;
@@ -714,7 +720,7 @@ function initialize() {
   ipcRenderer.on('launcher:portal-surface',(_event,shown)=>{
     if(typeof shown==='boolean'&&document.documentElement)document.documentElement.dataset.repoSurfaceHidden=String(!shown);
   });
-  ipcRenderer.on('launcher:portal-library',()=>{leaveSprout();libraryRequested=true;schedule();});
+  ipcRenderer.on('launcher:portal-library',()=>{leaveSprout();libraryRequested=true;mount();});
   const ready=()=>{
     document.documentElement.dataset.repoLauncher='true';
     publishPortalVisibility(portalVisible);
@@ -722,6 +728,13 @@ function initialize() {
     // Social badges also update outside the Wibs and Reparty panels. Ignore
     // their timers and our own rendered output to avoid a second full mount.
     new MutationObserver(records=>{
+      if(libraryRequested&&document.getElementById('account-menu')?.open){mount();return;}
+      // Install the native Settings disclosure before the first paint, while
+      // the mixer is still decorating the newly created settings page.
+      if(records.some(record=>record.type==='childList'&&record.target.id==='account-content')&&
+         document.getElementById('account-menu')?.dataset.accountTab==='settings'&&!document.getElementById('launcher-update-settings')){
+        renderSettings();
+      }
       if(records.some(record=>!record.target.closest?.('#repo-reparty,#repo-reparty-companion,#repo-media-settings,#repo-messages,.repo-playback-launch,.repo-message-count,.repo-voice-chip,#launcher-library-panel,#launcher-update-settings,#launcher-native-message')))schedule();
     }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','aria-hidden','class','data-game-url','href','src','data-open-game','data-selected-game','data-selected-demo','aria-selected']});
     invoke('state').then(receive).catch(()=>{});

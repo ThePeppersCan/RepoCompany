@@ -614,7 +614,9 @@
   function tick(now) {
     if (!active() || !visible.size || media.matches) return sync();
     frame=requestAnimationFrame(tick);
-    const dt=last?now-last:0;
+    // start() already drew the resting pose. Show movement on the first
+    // available frame, including when switching between two game cards.
+    const dt=last?now-last:1000/30;
     if (last && dt<1000/30-1) return;
     last=now;
     const step=min(80,dt)/1000;

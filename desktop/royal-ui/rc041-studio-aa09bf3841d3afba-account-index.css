@@ -1,4 +1,10 @@
 /* Index shell. Keep the launcher-owned hotbar and Library panel in their original DOM. */
+/* The eight-case shelf uses the original 1672 × 941 artwork coordinates.
+   Limit compositing over moving snow to the painted part of each sleeve,
+   including the selected glow. The base also casts a shadow and reflection. */
+html[data-repo-launcher="true"] #dashboard.studio #case-stack[data-case-count="8"] .closed-case:not(:last-child) {
+  clip-path:inset(88px 48px 143px 349px);
+}
 html[data-repo-surface-hidden="true"] #studio-snow>div,
 html[data-repo-surface-hidden="true"] #account-menu .profile-avatar-glint::after,
 body:has(>#sprout-preview[open]:not([data-leaving])) #account-menu .profile-avatar-glint::after {

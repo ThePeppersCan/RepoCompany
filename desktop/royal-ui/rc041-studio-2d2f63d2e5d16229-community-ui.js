@@ -436,20 +436,27 @@ window.repoWibsworthMascot={mount:createMascot,stop:()=>aiRigs.forEach(r=>r.stop
   };
   const muted = document.querySelector('[data-audio]'), muteButtons = [], wibsButtons = [], menus = [];
   const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
+  let leafReady;
   function sproutMark() {
     const leaf = el('button', 'repo-sprout');
     leaf.type = 'button';
     leaf.title = 'Open Sprout';
     leaf.setAttribute('aria-label', 'Sprout');
-    // Keep the leaf visible while the first hover loads the animation.
     function prepare(event) {
-      if (event.pointerType === 'touch' || !matchMedia('(any-hover: hover) and (prefers-reduced-motion: no-preference)').matches) return;
+      if (event?.pointerType === 'touch' || !matchMedia('(any-hover: hover) and (prefers-reduced-motion: no-preference)').matches) return;
       leaf.removeEventListener('pointerenter', prepare);
-      const image = new Image();
-      image.src = '/rc041-studio-55451db445ec924f-sprout-motion.webp';
-      image.decode().then(() => leaf.classList.add('motion-ready'), () => leaf.addEventListener('pointerenter', prepare));
+      if (!leafReady) {
+        const image = new Image();
+        image.fetchPriority = event ? 'auto' : 'low';
+        image.src = '/rc041-studio-55451db445ec924f-sprout-motion.webp';
+        leafReady = image.decode().catch(error => { leafReady = null; throw error; });
+      }
+      leafReady.then(() => leaf.classList.add('motion-ready'), () => leaf.addEventListener('pointerenter', prepare));
     }
     leaf.addEventListener('pointerenter', prepare);
+    if (!navigator.connection?.saveData) window.requestIdleCallback?.(() => {
+      if (!document.hidden && leaf.isConnected && !leaf.classList.contains('motion-ready')) prepare();
+    });
     return leaf;
   }
   document.querySelector('.repo-header-controls > [data-mascot-divider]')?.after(sproutMark());

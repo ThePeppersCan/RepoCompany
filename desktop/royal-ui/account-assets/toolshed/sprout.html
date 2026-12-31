@@ -550,16 +550,20 @@ footer a:hover{color:var(--mint)}
    let seed=2469;
    function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
    const stars=Array.from({length:470},()=>[rand()*w,rand()*h,rand(),rand()*11]);
-   const tex=document.createElement('canvas');tex.width=256;tex.height=512;
+   const texture=typeof OffscreenCanvas==='function' ? new OffscreenCanvas(256,512) : document.createElement('canvas');
+   texture.width=256;texture.height=512;
    // The launcher uses a small preview. Avoid float16 conversions for every
    // strip, especially on Windows systems rendering the UI in software.
-   const g=tex.getContext('2d');
+   const g=texture.getContext('2d');
    for(let j=0;j<256;j++){
      let a=j/255,color=(i)=>'rgba('+[Math.round(162-148*a),Math.round(255-17*a),Math.round(80+143*a),i]+')';
      const c=g.createLinearGradient(0,0,0,512);
      for(const [y,b] of [[0,0],[.12,.002],[.33,.012],[.51,.045],[.64,.105],[.72,.24],[.785,.56],[.809,.97],[.822,.88],[.84,.43],[.87,.15],[.95,.016],[1,0]])c.addColorStop(y,color(b));
      g.fillStyle=c;g.fillRect(j,0,1,512);if(j%32===31)yield;
    }
+   // This source is immutable. Drawing the same bitmap avoids consulting
+   // another live canvas for each of the 1,025 strips in every frame.
+   const tex=texture.transferToImageBitmap?.() || texture;
    const grain=Array.from({length:1400},()=>rand()*.45+.55);
    function halo(c,x,y,r,col,v){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col+'00');c.fillStyle=g;c.globalAlpha=v;c.fillRect(x-r,y-r,r*2,r*2)}
    // Static geometry is shared across the life of this scene.
@@ -572,26 +576,26 @@ footer a:hover{color:var(--mint)}
    }))
    function curtain(c,t,layer){
      const l=layer, travel=t*.22, bend=.7*sin(t*.31+l);
-     const trace=new Path2D();
+     const trace=new Path2D(),tint=sin(travel*.67)*.45;
      const lines=layers[l];
      for(let j=0;j<lines.length;j++){
       const {q,x,d,edge,bias}=lines[j];
-      let y=h-113-349*d*d+60*sin(q*1.89-.95+bend*.72)+33*sin(4.15*q-.8+travel*.62)*d+20*sin(q*1.15+travel);
-      if(l)y=h-62-195*d*d+85*cos(q*1.63+.32-bend*.62)+32*sin(q*3.6+travel*.6)+24*cos(travel*1.27+q);
+      let y=l ? h-62-195*d*d+85*cos(q*1.63+.32-bend*.62)+32*sin(q*3.6+travel*.6)+24*cos(travel*1.27+q)
+              : h-113-349*d*d+60*sin(q*1.89-.95+bend*.72)+33*sin(4.15*q-.8+travel*.62)*d+20*sin(q*1.15+travel);
       y+=max(0,601-y)*bias;
       let focus=.62+.31*sin(q*3.8+travel+l)+.11*cos(10*q+.42*travel);
       let len=303+247*focus+58*sin(q*10+travel)+22*cos(q*24-travel*.5)+grain[j]*32;
-      let col=22+210*(.45+.34*sin(q*.98-3.2+sin(travel*.67)*.45)+.11*sin(q*3+travel*.3));
+      let col=Math.round(22+210*(.45+.34*sin(q*.98-3.2+tint)+.11*sin(q*3+travel*.3)));
       let intensity=(.044+.061*focus)*(.31+.98*edge)*(l?.55:1)*2.55;
       let width=6.8+3.2*focus;
       c.globalAlpha=intensity*grain[j];
-      c.drawImage(tex,Math.round(col),0,1,512,x-width/2,y-len*.81,width,len)
-      if((j%2===0)&&!l){c.globalAlpha=intensity*.86*grain[j];c.drawImage(tex,Math.round(col),0,1,512,x,y-len*.93,1.35,len*1.15)}
+      c.drawImage(tex,col,0,1,512,x-width/2,y-len*.81,width,len)
+      if((j%2===0)&&!l){c.globalAlpha=intensity*.86*grain[j];c.drawImage(tex,col,0,1,512,x,y-len*.93,1.35,len*1.15)}
       j===0?trace.moveTo(x,y):trace.lineTo(x,y)
      }
      c.lineWidth=.85;c.globalAlpha=l?.045:.14;c.strokeStyle='#a6fcca';c.stroke(trace)
    }
-   return function(ctx,t){
+   return function(ctx,t,top=0,bottom=h){
     ctx.save()
     const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#031715');bg.addColorStop(.65,'#062720');bg.addColorStop(1,'#041814');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h)
     halo(ctx,556+130*sin(.22*t),68,656,'#1d6141',.37)
@@ -599,7 +603,9 @@ footer a:hover{color:var(--mint)}
     ctx.globalCompositeOperation='lighter'
     ctx.save();ctx.transform(1,0,-.16,1,76,0);curtain(ctx,t,1);curtain(ctx,t,0);ctx.restore()
     for(let [x,y,a,ph] of stars){
-     let lum=(.58+.4*sin(t*(a*.6+.42)+ph))*a,px=x+8*sin(t*.13+ph),py=y-5*cos(t*.17+a*11)
+     const py=y-5*cos(t*.17+a*11);
+     if(py<top-10||py>bottom+10)continue;
+     let lum=(.58+.4*sin(t*(a*.6+.42)+ph))*a,px=x+8*sin(t*.13+ph)
      const color=a>.81?'#aeffba':'#b4ffe1'
      if(a>.958)halo(ctx,px,py,9,a>.985?'#c9ff8a':'#86ecd1',lum*.2)
      ctx.globalAlpha=lum*.84;ctx.fillStyle=color;let s=1.1*a+.5;ctx.fillRect(px-s/2,py-s/2,s,s)
@@ -695,7 +701,7 @@ footer a:hover{color:var(--mint)}
      const u=1-t
      return u*u*u*p(0,k)+3*u*u*t*p(1,k)+3*u*t*t*p(2,k)+t*t*t*p(3,k)
     }
-    const seq=[]
+    const seq=[],axisX=new Float64Array(71),axisY=new Float64Array(71);
     for(let j=0;j<n;j++){
      for(let sign of [-1,1]){
       let raw=(j+.12+random()*.27+(sign+1)*.14)/n,t=1-pow(1-raw,1.28)
@@ -705,12 +711,18 @@ footer a:hover{color:var(--mint)}
     }
     stems.push((c,tm)=>{
      const wind=sin(tm*.61+phase)+.36*sin(tm*1.4+.71*phase)
-     const position=t=>[get(t,0)+t*t*wind*width*.065+2*t*sin(6*t+tm),get(t,1)+t*t*(cos(tm*.87+phase)*width*.041)]
+     const sway=cos(tm*.87+phase)*width*.041;
+     const position=t=>[get(t,0)+t*t*wind*width*.065+2*t*sin(6*t+tm),get(t,1)+t*t*sway]
      const tip=position(1),base=position(0)
      const sun=.5+.36*sin(tm*.44+phase)
+     // Both passes trace the exact same stem in a frame.
+     for(let j=0;j<=70;j++){
+      const t=j/70;
+      axisX[j]=get(t,0)+t*t*wind*width*.065+2*t*sin(6*t+tm);
+      axisY[j]=get(t,1)+t*t*sway;
+     }
      const drawaxis=()=>{for(let j=0;j<70;j++){
-      let t=j/70,[x,y]=position(t),[xx,yy]=position(t+1/70)
-      c.beginPath();c.moveTo(x,y);c.lineTo(xx,yy);c.lineWidth=(.34+width*.017*(1-t));c.stroke()
+      c.beginPath();c.moveTo(axisX[j],axisY[j]);c.lineTo(axisX[j+1],axisY[j+1]);c.lineWidth=(.34+width*.017*(1-j/70));c.stroke()
      }}
      c.save()
      c.lineCap='round';c.globalAlpha=a*.54;c.strokeStyle=col?'#65dbad':'#b8f14d'
@@ -915,31 +927,37 @@ footer a:hover{color:var(--mint)}
    ];
    let c,t;
    const v=(x,y)=>[x,y];
-   function path(p,closed=true){c.beginPath();c.moveTo(...p[0]);for(let k=1;k<p.length;k++)c.lineTo(...p[k]);if(closed)c.closePath()}
+   function path(p,closed=true){c.beginPath();c.moveTo(p[0][0],p[0][1]);for(let k=1;k<p.length;k++)c.lineTo(p[k][0],p[k][1]);if(closed)c.closePath()}
    function line(p,col,al,sw=.8){path(p,false);stroke(col,al,sw)}
    function fill(col,al){c.fillStyle=col;c.globalAlpha=al;c.fill()}
    function stroke(col,al,sw=.8){c.strokeStyle=col;c.globalAlpha=al;c.lineWidth=sw;c.stroke()}
    function gradient(g,cols){cols.forEach((s,i)=>{if(Array.isArray(s))g.addColorStop(...s);else g.addColorStop(i/(cols.length-1),s)});return g}
    function spot(x,y,r,col,a){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col+'00');c.fillStyle=g;c.globalAlpha=a;c.fillRect(x-r,y-r,2*r,2*r)}
    function circle(x,y,r,f,a){c.beginPath();c.arc(x,y,r,0,T);fill(f,a)}
-   const seq=(n,f)=>Array.from({length:n+1},(_,i)=>f(i/n));
+   const seq=(n,f)=>{const points=new Array(n+1);for(let i=0;i<=n;i++)points[i]=f(i/n);return points};
    const sample=(arr,u)=>{
     let f=u*(arr.length-1),i=max(0,min(arr.length-2,Math.floor(f))),k=f-i;
     let a=arr[max(i-1,0)],b=arr[i],d=arr[i+1],e=arr[min(arr.length-1,i+2)];
     return b+(d-b)*k*k*(3-2*k)+.5*k*(1-k)*((d-a)*(1-k)-(e-b)*k);
    }
+   // Fish are painted sequentially. Reuse one spine and its tangent basis
+   // across all of the markings, fins, scales and fish in a frame.
+   const spine=seq(90,u=>u*135);
+   const girth=[0,12.5,16.4,18.1,19.7,18.8,17.7,15.6,13.9,11,8.2,6.2,4.9,4.1];
+   const half=s=>s<10?12.3*sqrt(s/10):sample(girth,s/135);
+   const xs=new Float64Array(251),ys=new Float64Array(251),ang=new Float64Array(250);
+   const cs=new Float64Array(250),sn=new Float64Array(250);
    function koi([ox,oy,rx,ry,phase,rate,green,size],id){
     let a=phase+t*rate,head=v(ox+rx*cos(a),oy+ry*sin(a)),q=t*1.95+phase*2.4,dir=id===1?-1:1;
     const color=green?'#d1fa8a':'#94ffe0',glass=green?'#58d582':'#43dcbd',deep=green?'#26945e':'#199885',rim=green?'#ebffb7':'#c2ffea';
-    let xy=[head],ang=[];
-    for(let j=0;j<=250;j++){
+    xs[0]=head[0];ys[0]=head[1];
+    for(let j=0;j<250;j++){
      let f=j/135,u=a-j*.0039*size,
       r=atan2(-ry*cos(u),rx*sin(u))+.055*sin(q+.8)+min(.73,pow(f,1.97)*.30)*sin(q-3.65*f)+.16*sin(f*3.35+phase*.3);
-     ang.push(r);xy.push([xy[j][0]+size*cos(r),xy[j][1]+size*sin(r)])
+     ang[j]=r;cs[j]=cos(r);sn[j]=sin(r);
+     xs[j+1]=xs[j]+size*cs[j];ys[j+1]=ys[j]+size*sn[j];
     }
-    function p(s,d=0){s=min(249,max(0,s));let k=s|0,j=s-k;return [xy[k][0]+(j*cos(ang[k])-d*sin(ang[k]))*size,xy[k][1]+(j*sin(ang[k])+d*cos(ang[k]))*size]}
-    const half=s=>s<10?12.3*sqrt(s/10):sample([0,12.5,16.4,18.1,19.7,18.8,17.7,15.6,13.9,11,8.2,6.2,4.9,4.1],s/135);
-    const spine=seq(90,u=>u*135);
+    function p(s,d=0){s=min(249,max(0,s));let k=s|0,j=s-k;return [xs[k]+(j*cs[k]-d*sn[k])*size,ys[k]+(j*sn[k]+d*cs[k])*size]}
     const body=[...spine.map(s=>p(s,half(s))),...spine.slice().reverse().map(s=>p(s,-half(s)))];
     spot(...p(66),155*size,deep,.105);
     c.save();c.translate(6*size,11*size);path(body);fill('#001710',.24);c.restore();
@@ -1610,7 +1628,8 @@ footer a:hover{color:var(--mint)}
           if (!backdrop) backdrop = makeBackdrop(preview, 1, true);
           ctx.drawImage(backdrop, 0, 0, WIDTH, HEIGHT);
         }
-        art(ctx, elapsed);
+        if (preview) art(ctx, elapsed, config.top, config.top+config.height);
+        else art(ctx, elapsed);
         if (!preview && (scene === 'fern' || scene === 'koi')) {
           if (!corners) corners = cornerShade();
           ctx.drawImage(corners, 0, 0, WIDTH, HEIGHT);
@@ -1892,6 +1911,7 @@ footer a:hover{color:var(--mint)}
       if (box.top <= innerHeight * .4 && box.bottom > innerHeight * .4) active = i;
     });
     nav.forEach((link, i) => {
+      if (link.hasAttribute('aria-current') === (active === i)) return;
       if (active === i) link.setAttribute('aria-current','location');
       else link.removeAttribute('aria-current');
     });
@@ -1927,7 +1947,9 @@ footer a:hover{color:var(--mint)}
   const clock = one('time');
   function setTime() {
     const now=new Date();
-    clock.textContent=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    const time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    if (clock.textContent!==time) clock.textContent=time;
+    clockTimer=setTimeout(setTime,60000-now.getSeconds()*1000-now.getMilliseconds());
   }
   const launcher = root.classList.contains('launcher');
   const canvas = one('canvas');
@@ -1959,11 +1981,10 @@ footer a:hover{color:var(--mint)}
   function visibility() {
     const suspended = hidden || document.hidden || leaving;
     root.toggleAttribute('data-suspended',suspended);
-    clearInterval(clockTimer);
+    clearTimeout(clockTimer);
     scene?.suspend(suspended);
     if (suspended) return;
     setTime();
-    clockTimer=setInterval(setTime,15000);
     startScene();
   }
   document.addEventListener('visibilitychange',visibility);
@@ -1987,7 +2008,7 @@ footer a:hover{color:var(--mint)}
         break;
       case 'sprout:leaving':
         leaving=true;
-        clearInterval(clockTimer);
+        clearTimeout(clockTimer);
         scene?.destroy();
         for(const animation of document.getAnimations()){
           if(animation.timeline===document.timeline&&animation.playState==='running')animation.pause();
@@ -2010,6 +2031,7 @@ footer a:hover{color:var(--mint)}
   motion.addEventListener('click',() => { paused = !paused; reflectMotion(); });
   reduced.addEventListener('change',reflectMotion);
   function selectScene(button) {
+    if (selected === button.dataset.scene) return;
     selected=button.dataset.scene;
     all('[data-scene]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
     one('.newtab').style.backgroundImage='url("'+button.querySelector('img').src+'")';
@@ -2022,6 +2044,7 @@ footer a:hover{color:var(--mint)}
   const flowText=flowCopy.textContent;
   flowCopy.setAttribute('aria-live','polite');
   all('[data-layout]').forEach(button=>button.addEventListener('click',()=>{
+    if (button.getAttribute('aria-pressed')==='true') return;
     const standard=button.dataset.layout==='standard';
     one('.compare').classList.toggle('standard',standard);
     all('[data-layout]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
@@ -2030,6 +2053,14 @@ footer a:hover{color:var(--mint)}
       : flowText;
   }));
 
+  if ('IntersectionObserver' in window) {
+    // Long pages often leave the artwork entirely outside the viewport.
+    // Keep the full display-rate sway while any of it is in view.
+    const leaves = new IntersectionObserver(entries=>{
+      for(const entry of entries) entry.target.style.animationPlayState=entry.isIntersecting?'':'paused';
+    },{rootMargin:'80px'});
+    all('.sprig').forEach(el=>leaves.observe(el));
+  }
   if (!reduce() && 'IntersectionObserver' in window) {
     const show = new IntersectionObserver(entries=>{
       for (const entry of entries) {

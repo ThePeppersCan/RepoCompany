@@ -108,11 +108,41 @@ function build(source, output) {
   const nextShell=add('portal-shell.js',replace(
     replace(assets[shell],"'achievements', 'settings'","'achievements', 'toolshed', 'settings'"),
     'achievements|progress|settings','achievements|progress|toolshed|settings'));
+  // Share the shell's frame scheduler. Keep the reviewed clip URL and all
+  // subsequent Wibs, Reparty and login code from the portal unchanged.
+  const identity=current('identity.js'), original=assets[identity];
+  const split=marker(original,'\n;\n// The TV and Wibs keep');
+  const clip=original.slice(0,split).match(/video\.src = '(\/rc041-studio-[a-f0-9]{16}-rc-glass\.webm)'/);
+  assert(clip,'Expected the portal identity clip');
+  const brand=replace(root('desktop/renderer/brand-motion.js'),'assets/rc-glass.webm',clip[1]);
+  const nextIdentity=add('identity.js',brand+original.slice(split).trimEnd()+'\n');
   const community=current('community-ui.js'),local=root('repo-messaging.js');
   // Both hotbars share this factory. Keep the original leaf and hover animation.
-  const live=replace(assets[community],
+  const withLeaf=replace(assets[community],
     "const leaf = el('span', 'repo-sprout');\n    leaf.setAttribute('role', 'img');",
     "const leaf = el('button', 'repo-sprout');\n    leaf.type = 'button';\n    leaf.title = 'Open Sprout';");
+  // Decode the shared sprite at idle so a first hover needn't wait for the
+  // network. Keep pointer entry as a fallback for a busy or metered device.
+  const sheet=section(withLeaf,'    // Keep the leaf visible','    return leaf;');
+  const motion=sheet.match(/image\.src = '(\/rc041-studio-[a-f0-9]+-sprout-motion\.webp)'/);
+  assert(motion,'Expected the reviewed Sprout hover sheet');
+  const live=replace(replace(withLeaf,'  function sproutMark() {',
+    '  let leafReady;\n  function sproutMark() {'),sheet,`    function prepare(event) {
+      if (event?.pointerType === 'touch' || !matchMedia('(any-hover: hover) and (prefers-reduced-motion: no-preference)').matches) return;
+      leaf.removeEventListener('pointerenter', prepare);
+      if (!leafReady) {
+        const image = new Image();
+        image.fetchPriority = event ? 'auto' : 'low';
+        image.src = '${motion[1]}';
+        leafReady = image.decode().catch(error => { leafReady = null; throw error; });
+      }
+      leafReady.then(() => leaf.classList.add('motion-ready'), () => leaf.addEventListener('pointerenter', prepare));
+    }
+    leaf.addEventListener('pointerenter', prepare);
+    if (!navigator.connection?.saveData) window.requestIdleCallback?.(() => {
+      if (!document.hidden && leaf.isConnected && !leaf.classList.contains('motion-ready')) prepare();
+    });
+`);
   const onClick="  document.addEventListener('click', e => { const b = e.target.closest('[data-message-player]');";
   const oldAction=section(live,onClick,'  function renderFriends() {');
   const newAction=section(local,"  document.addEventListener('click',e=>{\n    const b=e.target.closest('[data-message-player]');",'  function renderFriends() {');
@@ -135,6 +165,7 @@ function build(source, output) {
     d.after = replace(d.after, previous, views);
     d.after = replace(d.after, community, nextCommunity);
     d.after = replace(d.after, shell, nextShell);
+    d.after = replace(d.after, identity, nextIdentity);
     d.after = replace(d.after, '<script src="'+menu+'"',bootstrap+'<script src="'+nextMenu+'"');
     d.after = replace(d.after, '</head>', styles+'</head>');
     d.after = replace(d.after, '</body>', scripts+'</body>');
@@ -176,7 +207,7 @@ function build(source, output) {
   const sprout='/account-assets/toolshed/sprout.html';
   fs.writeFileSync(path.join(out,sprout),require('./sprout-page.cjs')());
   files.push(sprout);
-  fs.writeFileSync(path.join(out,'assets.json'),JSON.stringify({files,styles,scripts,bootstrap,previous,views,menu,nextMenu,community,nextCommunity,shell,nextShell}));
+  fs.writeFileSync(path.join(out,'assets.json'),JSON.stringify({files,styles,scripts,bootstrap,previous,views,menu,nextMenu,community,nextCommunity,shell,nextShell,identity,nextIdentity}));
   console.log('Built', output, 'with', retained.length, 'retained assets,', Object.keys(assets).length-retained.length, 'new assets and two desktop pages.');
 }
 

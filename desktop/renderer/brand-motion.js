@@ -27,8 +27,23 @@
       const done = intro.donePlaying;
       done();
     }
-    const nextFrame = () => video.requestVideoFrameCallback ? video.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
+    let frame = null;
+    function nextFrame() {
+      if (frame !== null) return;
+      frame = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
+    }
+    function pause() {
+      running = false;
+      // Pausing a video leaves its frame callback pending for the next play.
+      if (frame !== null) {
+        if (video.requestVideoFrameCallback) video.cancelVideoFrameCallback(frame);
+        else cancelAnimationFrame(frame);
+        frame = null;
+      }
+      video.pause();
+    }
     function draw() {
+      frame = null;
       if (!running) return;
       nextFrame();
       if (video.readyState < 2) return;
@@ -57,10 +72,9 @@
       video.play().catch(() => {}); // Static artwork stays visible if unsupported.
     }
     function rest() {
-      running = false;
-      video.pause();
+      pause();
       host.classList.remove('rc-playing');
-      if (video.readyState) video.currentTime = 0;
+      if (video.readyState && video.currentTime !== 0) video.currentTime = 0;
     }
     function sync() {
       if (timer) {
@@ -74,8 +88,7 @@
         video.loop = true;
         if (!running) start();
       } else if (active && !reduced.matches) {
-        running = false;
-        video.pause();
+        pause();
       } else if (running && visible() && !reduced.matches && host.checkVisibility?.()) {
         video.loop = false; // Finish the turn. Its last frame is the still mark.
       } else if (video.src) rest();
@@ -85,7 +98,7 @@
       }
     }
     video.addEventListener('ended',rest,opts);
-    video.addEventListener('error', () => host.classList.remove('rc-playing'),opts);
+    video.addEventListener('error', () => { pause(); host.classList.remove('rc-playing'); },opts);
     reduced.addEventListener('change',sync,opts);
     document.addEventListener('visibilitychange',sync,opts);
     window.addEventListener('repo-launcher-portal-visibility',sync,opts);
@@ -101,10 +114,10 @@
         sync();
       },
       destroy() {
-        active=running=false;
+        active=false;
         events.abort();
         clearTimeout(timer);
-        video.pause();
+        pause();
         video.removeAttribute('src');
         video.load();
         video.remove();

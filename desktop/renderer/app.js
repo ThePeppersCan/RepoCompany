@@ -71,17 +71,24 @@
   }
 
   function renderConnection() {
+    const fallback = $('.website-fallback');
+    // The portal owns the surface. Repeated library or media updates need only
+    // the title bar until the next login, update, reconnect or game launch.
+    if (fallback.hidden && state.entryVisible === false && !state.requiredUpdate?.locked &&
+        state.account?.status === 'online' && document.body.dataset.locked === 'false' &&
+        fallback.dataset.gameLoading === 'false' && !state.activeGame?.loading &&
+        !authenticating && !state.signingIn && !reconnecting) return;
     if (renderUpdate()) return;
-    $('.website-fallback').hidden = state.entryVisible === false;
-    const busy = authenticating || state.signingIn;
+    fallback.hidden = state.entryVisible === false;
+    const busy = authenticating || !!state.signingIn;
     const account = state.account || { status: 'checking' };
     const gameLoading = state.activeGame?.loading;
     const introId = gameLoading ? state.activeGame.introId : null;
     const error = connectionError || state.portalError || (account.status === 'offline' ? account.error || 'Connect to the internet to continue.' : '');
     const showForm = state.portalReady && account.status === 'signed-out' && !error && !gameLoading;
     const phase = busy ? 'signing-in' : reconnecting || gameLoading ? 'loading' : error ? 'error' : showForm ? 'sign-in' : 'loading';
-    $('.website-fallback').dataset.phase = phase;
-    $('.website-fallback').dataset.gameLoading = String(!!gameLoading);
+    fallback.dataset.phase = phase;
+    fallback.dataset.gameLoading = String(!!gameLoading);
     window.repoBrandMotion?.setVariant(gameLoading ? state.activeGame.id : 'default');
     window.repoBrandMotion?.setIntro(introId, state.activeGame?.introLoops || 2, () => {
       bridge.completeGameIntro(introId).then(receive).catch(() => { connectionError = 'Your game could not open. Return to your library and try again.'; renderConnection(); });
@@ -125,8 +132,11 @@
   }
   function renderGame() {
     const game = state.activeGame;
-    $('.titlebar').hidden = ['kure','craftydd'].includes(game?.id) && state.gameVisible && state.fullscreen;
-    $('#game-toolbar').hidden = !game || !!state.requiredUpdate?.locked;
+    const titlebar = $('.titlebar'), toolbar = $('#game-toolbar');
+    const hideTitle = ['kure','craftydd'].includes(game?.id) && !!state.gameVisible && !!state.fullscreen;
+    const hideToolbar = !game || !!state.requiredUpdate?.locked;
+    if (titlebar.hidden !== hideTitle) titlebar.hidden = hideTitle;
+    if (toolbar.hidden !== hideToolbar) toolbar.hidden = hideToolbar;
     if (!game) return;
     $('#game-title').textContent = toolbarError || game.name + (game.loading ? ' · Opening…' : '');
     $('#game-title').title = toolbarError || game.name;

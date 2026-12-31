@@ -258,7 +258,7 @@
     // and half resolution at 15 fps beyond the summit. Keep position smooth.
     const a=turn-PI/2, near=cos(a), depth=1-.44*near, far=loop>=.5;
     const frame=Math.floor((far?(loop-.5)*180:loop*360)+1e-7)%(far?90:180);
-    const cols=far?30:15, w=flight.naturalWidth/cols, h=w*8/9;
+    const cols=far?30:15, w=flight.width/cols, h=w*8/9;
     const x=452-181*sin(a)/depth, y=162+47*near-16*cos(2*a)+14*sin(2*a)+3*sin(turn*10);
     const span=164/depth;
     c.save();
@@ -640,23 +640,54 @@
   function prepare(key){
     if(!bank.has(key)){
       const loaded=Promise.all(directions[key][1].map(async name=>{
+        // Drawing this very large WebP from an Image can synchronously decode
+        // it again on first use. Decode the original bytes off the UI thread.
+        if(name==='thirteenth'&&window.createImageBitmap){
+          try{
+            const response=await fetch(panSources[name]);
+            if(response.ok)return await createImageBitmap(await response.blob());
+          }catch{/* Fall back to the normal same-origin image path. */}
+        }
         const image=new Image();
         image.src=panSources[name];
         await image.decode();
         return image;
-      })).catch(error=>{bank.delete(key);throw error;});
+      })).catch(error=>{
+        // A failed decode from a previous visit must not evict a newer one.
+        if(bank.get(key)===loaded)bank.delete(key);
+        throw error;
+      });
       bank.set(key,loaded);
     }
     return bank.get(key);
   }
   const active=()=>!media.matches&&!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false';
   const visible=button=>active()&&button.isConnected&&!button.closest('[inert],[hidden],dialog:not([open])')&&button.matches(':hover');
+  let warming=null;
+  async function warmShelf(){
+    const fold=document.querySelector('#launcher-library-panel:not([hidden]) .pa-fold');
+    if(!active()||!fold||fold.closest('dialog:not([open])')||warming?.fold===fold)return;
+    const visit={fold};
+    warming=visit;
+    // Decode at most two normal scenes at a time. Craftydd's 128 MiB flight
+    // sheet is only needed on actual hover, during the initial foil glint.
+    const queue=[...fold.querySelectorAll('.pan-volume')].map(b=>b.dataset.title)
+      .filter(key=>key!=='craftydd'&&Object.hasOwn(directions,key));
+    while(queue.length&&warming===visit&&active()&&fold.isConnected){
+      await Promise.allSettled(queue.splice(0,2).map(prepare));
+      // Let the first pair and the opening shelf paint before warming more.
+      // A real hover calls prepare directly, even if this queue is waiting.
+      if(queue.length&&window.requestIdleCallback&&warming===visit){
+        await new Promise(resolve=>requestIdleCallback(resolve,{timeout:150}));
+      }
+    }
+  }
   let hovered, target, frameId=0, generation=0;
   function stop(){
     ++generation;
     cancelAnimationFrame(frameId);
     frameId=0;
-    target?.classList.remove('is-playing');
+    target?.classList.remove('is-playing','is-glinting');
     target=null;
   }
   async function play(button) {
@@ -666,6 +697,9 @@
     if(!Object.hasOwn(directions,key)||!playable())return;
     stop();
     target=button;
+    const flight=key==='craftydd';
+    const reveal=performance.now()+(flight?1000:0);
+    if(flight)button.classList.add('is-glinting');
     const token=generation,[painter,,cx,h,cue]=directions[key];
     const ready=()=>token===generation&&visible(button)&&playable();
     let images;
@@ -674,16 +708,18 @@
     const canvas=button.querySelector('canvas'),ctx=canvas?.getContext('2d',{alpha:false});
     if(!ctx){stop();return;}
     const dpr=Math.min(2,Math.max(1.5,devicePixelRatio||1));
-    canvas.width=Math.round(504*dpr);canvas.height=Math.round(500*dpr);
+    const width=Math.round(504*dpr),height=Math.round(500*dpr);
+    if(canvas.width!==width)canvas.width=width;
+    if(canvas.height!==height)canvas.height=height;
     const start=performance.now();
     let last=-100;
     function frame(t){
       if(!ready()){if(token===generation)stop();return;}
       frameId=requestAnimationFrame(frame);
-      if(t-last<1000/36-1)return;
+      if(t-last<1000/36-1||(last>=0&&t<reveal))return;
       last=t;
       // Give the embroidery or the side print one second of reflected light.
-      const elapsed=Math.max(0,(t-start)*.001-(key==='craftydd'?1:0));
+      const elapsed=max(0,(t-max(start,reveal))*.001);
       const focus=ease(elapsed/.98),depth=key==='craftydd'?1:1+.028*focus+.008*sin(elapsed*.83);
       const dx=key==='craftydd'?0:5*sin(elapsed*.66);
       const scale=canvas.height/h*depth;
@@ -692,11 +728,28 @@
       ctx.imageSmoothingQuality='high';
       painter(ctx,images,elapsed+cue,focus);
       ctx.restore();
-      if(!button.classList.contains('is-playing'))button.classList.add('is-playing');
+      if(!button.classList.contains('is-playing')){
+        if(flight)button.style.setProperty('--glint-left',max(0,reveal-performance.now())+'ms');
+        button.classList.add('is-playing');
+      }
     }
     frame(start);
   }
   function leave(){hovered=null;stop();}
+  function syncShelf(){
+    if(active()&&document.querySelector('#launcher-library-panel:not([hidden]) .pa-fold')){
+      warmShelf();
+      return;
+    }
+    leave();
+    warming=null;
+    bank.get('craftydd')?.then(([,sheet])=>sheet.close?.(),()=>{});
+    bank.clear();
+    valley=vapour=null;
+    for(const canvas of document.querySelectorAll('#launcher-library-panel .pan-volume canvas')){
+      if(canvas.width!==1||canvas.height!==1)canvas.width=canvas.height=1;
+    }
+  }
   function updateDetails(){
     const bar=document.querySelector('#launcher-library-panel .pa-bar');
     if(!bar?.dataset.game)return;
@@ -729,12 +782,14 @@
   window.addEventListener('repo-library-selection',()=>{
     updateDetails();
     if(hovered)play(hovered);
+    warmShelf();
   });
   for(const event of ['repo-account-state','repo-achievement-state'])window.addEventListener(event,updateDetails);
-  media.addEventListener('change',leave);
+  media.addEventListener('change',syncShelf);
   window.addEventListener('blur',leave);
-  document.addEventListener('visibilitychange',leave);
-  window.addEventListener('repo-launcher-portal-visibility',leave);
+  document.addEventListener('visibilitychange',syncShelf);
+  window.addEventListener('repo-library-visibility',syncShelf);
+  window.addEventListener('repo-launcher-portal-visibility',syncShelf);
   document.documentElement.dataset.repoPanorama='1';
   dispatchEvent(new Event('repo-panorama-ready'));
 })();

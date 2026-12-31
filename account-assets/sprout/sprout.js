@@ -18,6 +18,7 @@
       if (box.top <= innerHeight * .4 && box.bottom > innerHeight * .4) active = i;
     });
     nav.forEach((link, i) => {
+      if (link.hasAttribute('aria-current') === (active === i)) return;
       if (active === i) link.setAttribute('aria-current','location');
       else link.removeAttribute('aria-current');
     });
@@ -53,7 +54,9 @@
   const clock = one('time');
   function setTime() {
     const now=new Date();
-    clock.textContent=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    const time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    if (clock.textContent!==time) clock.textContent=time;
+    clockTimer=setTimeout(setTime,60000-now.getSeconds()*1000-now.getMilliseconds());
   }
   const launcher = root.classList.contains('launcher');
   const canvas = one('canvas');
@@ -85,11 +88,10 @@
   function visibility() {
     const suspended = hidden || document.hidden || leaving;
     root.toggleAttribute('data-suspended',suspended);
-    clearInterval(clockTimer);
+    clearTimeout(clockTimer);
     scene?.suspend(suspended);
     if (suspended) return;
     setTime();
-    clockTimer=setInterval(setTime,15000);
     startScene();
   }
   document.addEventListener('visibilitychange',visibility);
@@ -113,7 +115,7 @@
         break;
       case 'sprout:leaving':
         leaving=true;
-        clearInterval(clockTimer);
+        clearTimeout(clockTimer);
         scene?.destroy();
         for(const animation of document.getAnimations()){
           if(animation.timeline===document.timeline&&animation.playState==='running')animation.pause();
@@ -136,6 +138,7 @@
   motion.addEventListener('click',() => { paused = !paused; reflectMotion(); });
   reduced.addEventListener('change',reflectMotion);
   function selectScene(button) {
+    if (selected === button.dataset.scene) return;
     selected=button.dataset.scene;
     all('[data-scene]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
     one('.newtab').style.backgroundImage='url("'+button.querySelector('img').src+'")';
@@ -148,6 +151,7 @@
   const flowText=flowCopy.textContent;
   flowCopy.setAttribute('aria-live','polite');
   all('[data-layout]').forEach(button=>button.addEventListener('click',()=>{
+    if (button.getAttribute('aria-pressed')==='true') return;
     const standard=button.dataset.layout==='standard';
     one('.compare').classList.toggle('standard',standard);
     all('[data-layout]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
@@ -156,6 +160,14 @@
       : flowText;
   }));
 
+  if ('IntersectionObserver' in window) {
+    // Long pages often leave the artwork entirely outside the viewport.
+    // Keep the full display-rate sway while any of it is in view.
+    const leaves = new IntersectionObserver(entries=>{
+      for(const entry of entries) entry.target.style.animationPlayState=entry.isIntersecting?'':'paused';
+    },{rootMargin:'80px'});
+    all('.sprig').forEach(el=>leaves.observe(el));
+  }
   if (!reduce() && 'IntersectionObserver' in window) {
     const show = new IntersectionObserver(entries=>{
       for (const entry of entries) {

@@ -10,6 +10,7 @@ const portal = 'https://portal.test';
 const other = 'https://services.test';
 const config = {portalOrigin:portal, approvedOrigins:[portal,other], games:[]};
 const assets = {
+  '/ui-new-identity.js':'/* local identity */',
   '/ui-new-views.js':'/* local views */',
   '/ui-new-menu.js':'/* local menu */',
   '/ui-bootstrap.js':'/* local bootstrap */',
@@ -18,6 +19,7 @@ const assets = {
 };
 const bundle = {
   files:Object.keys(assets),
+  identity:'/live-identity.js', nextIdentity:'/ui-new-identity.js',
   previous:'/live-account-views.js', menu:'/live-account-menu.js',
   views:'/ui-new-views.js', nextMenu:'/ui-new-menu.js',
   bootstrap:'<script src="/ui-bootstrap.js"></script>',
@@ -25,8 +27,10 @@ const bundle = {
   scripts:'<script src="/ui-account-silk.js"></script>'
 };
 const live = '<html><head><title>Launcher</title></head><body><main>Player</main>' +
+  '<script src="/live-identity.js"></script>' +
   '<script src="/live-account-views.js"></script><script src="/live-account-menu.js" defer></script></body></html>';
 const expected = '<html><head><title>Launcher</title>' + bundle.styles + '</head><body><main>Player</main>' +
+  '<script src="/ui-new-identity.js"></script>' +
   '<script src="/ui-new-views.js"></script>' + bundle.bootstrap +
   '<script src="/ui-new-menu.js" defer></script>' + bundle.scripts + '</body></html>';
 const policies = {
@@ -120,6 +124,8 @@ test('unknown, ambiguous, companion, login and already upgraded HTML retain body
     '<html><head></head><body>Please sign in</body></html>',
     live.replace(bundle.menu,'/future-menu.js'),
     live.replace(bundle.previous,'/future-views.js'),
+    live.replace(bundle.identity,'/future-identity.js'),
+    live.replace('</body>','<script src="/live-identity.js"></script></body>'),
     live.replace('<body>','<body data-repo-companion="true">'),
     live.replace('</body>',bundle.scripts+'</body>'),
     live.replace('</body>','<script src="/live-account-menu.js"></script></body>'),

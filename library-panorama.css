@@ -33,7 +33,7 @@
   box-sizing:border-box;
 }
 #launcher-library-panel .pan-foot h3{margin:0 0 clamp(5px,1.1vh,12px);color:inherit;font:600 clamp(23px,2.26vw,40px)/1.24 "Segoe UI",sans-serif;letter-spacing:-.036em}
-#launcher-library-panel .pan-foot.pa-enter{animation:pa-foot-in .365s cubic-bezier(.18,.82,.25,1) both}
+#launcher-library-panel .pan-foot.pa-enter{animation:pa-foot-in .17s cubic-bezier(.18,.82,.25,1) both}
 @keyframes pa-foot-in{from{opacity:.24;transform:translateY(7px)}}
 #launcher-library-panel .pa-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 0;color:#e5e3d8;font-size:clamp(12px,1.02vw,17px);font-variant-numeric:tabular-nums}
 #launcher-library-panel .pa-meta>*{display:inline-flex;gap:8px;align-items:center;padding:0 clamp(8px,1.1vw,19px);border-left:1px solid #fce4b83b;line-height:1}
@@ -77,12 +77,12 @@
 #launcher-library-panel .case-velmora-tales{--art:url("account-assets/panorama/velmora-tales-cover.webp");--word:url("account-assets/panorama/velmora-tales-mark.webp")}
 #launcher-library-panel .pan-volume{--c:#f4d195;--paper:#1f1b15;--letter:33.4cqh;--label:10.4cqh;--artpoint:50% 50%;--front:50% 50%;--mast:64cqh;--h:18.8cqh;
  display:block;position:relative;overflow:hidden;isolation:isolate;flex:0 0 var(--spine);min-width:0;height:100%;padding:0;border:none;border-radius:7px;
- background:var(--paper);box-shadow:0 12px 24px #02060355;transition:flex-basis .7s cubic-bezier(.22,.77,.2,1),box-shadow .5s}
+ background:var(--paper);box-shadow:0 12px 24px #02060355;transition:flex-basis .22s cubic-bezier(.17,.79,.24,1),box-shadow .22s}
 #launcher-library-panel .pan-volume[aria-pressed=true]{flex-basis:var(--open);box-shadow:0 14px 39px #02040288}
 #launcher-library-panel .pan-volume *{position:absolute;display:block;pointer-events:none}
 #launcher-library-panel .pan-volume .pan-main,
 #launcher-library-panel .pan-volume .pan-spine{left:50%;top:0;transform:translateX(-50%);height:100%}
-#launcher-library-panel .pan-main{width:var(--open);opacity:0;transition:opacity .31s ease-out}
+#launcher-library-panel .pan-main{width:var(--open);opacity:0;transition:opacity .13s ease-out}
 #launcher-library-panel .pan-back,
 #launcher-library-panel .pan-print,
 #launcher-library-panel .pan-grading,
@@ -90,16 +90,16 @@
 #launcher-library-panel .pan-lip,
 #launcher-library-panel .pan-main canvas{inset:0;width:100%;height:100%}
 #launcher-library-panel .pan-back{background:var(--paper) var(--art) var(--front)/cover no-repeat}
-#launcher-library-panel .pan-volume .pan-main canvas{opacity:0;transition:opacity .43s ease-in-out}
-#launcher-library-panel .pan-volume.is-playing .pan-main canvas{opacity:1;transition:opacity .55s .05s ease-out}
+#launcher-library-panel .pan-volume .pan-main canvas{opacity:0;transition:opacity .16s ease-in-out}
+#launcher-library-panel .pan-volume.is-playing .pan-main canvas{opacity:1;transition:opacity .18s ease-out}
 #launcher-library-panel .pan-grading{background:linear-gradient(0deg,#060809e8 0%,#0506076b 19%,transparent 46%),radial-gradient(ellipse at 50% 31%,transparent 37%,#0707086b 106%)}
 #launcher-library-panel .pan-signature{width:min(var(--mast),83%);height:var(--h);bottom:8cqh;left:50%;background:var(--word) center bottom/contain no-repeat;filter:drop-shadow(0 3px 3px #0d0806c9) drop-shadow(0 4px 12px #0009);
- transform:translate(-50%,8px) scale(.95);opacity:0;transition:opacity .18s,transform .37s}
-#launcher-library-panel .pan-volume[aria-pressed=true] .pan-main{opacity:1;transition:.46s .055s}
-#launcher-library-panel .pan-volume[aria-pressed=true] .pan-signature{opacity:1;transform:translate(-50%,0);transition:opacity .35s .22s, transform .68s .14s cubic-bezier(.18,.74,.17,1)}
-#launcher-library-panel .pan-volume[aria-pressed=true].is-playing .pan-signature{transform:translate(-50%,-5px);transition:opacity .35s .2s,transform .78s .12s cubic-bezier(.24,.75,.29,1)}
-#launcher-library-panel .pan-spine{width:100%;opacity:1;background:var(--paper);transition:opacity .42s .11s ease-out}
-#launcher-library-panel .pan-volume[aria-pressed=true] .pan-spine{opacity:0;transition:opacity .23s ease-out}
+ transform:translate(-50%,8px) scale(.95);opacity:0;transition:opacity .12s,transform .2s}
+#launcher-library-panel .pan-volume[aria-pressed=true] .pan-main{opacity:1;transition:opacity .18s ease-out}
+#launcher-library-panel .pan-volume[aria-pressed=true] .pan-signature{opacity:1;transform:translate(-50%,0);transition:opacity .16s ease-out,transform .3s cubic-bezier(.18,.74,.17,1)}
+#launcher-library-panel .pan-volume[aria-pressed=true].is-playing .pan-signature{transform:translate(-50%,-5px);transition:opacity .16s ease-out,transform .35s cubic-bezier(.24,.75,.29,1)}
+#launcher-library-panel .pan-spine{width:100%;opacity:1;background:var(--paper);transition:opacity .16s ease-out}
+#launcher-library-panel .pan-volume[aria-pressed=true] .pan-spine{opacity:0;transition:opacity .1s ease-out}
 #launcher-library-panel .pan-print{height:66.8cqh;background:var(--art) var(--artpoint)/cover no-repeat}
 #launcher-library-panel .pan-shade{background:linear-gradient(0deg,#0005 0%,transparent 17%,var(--paper) 34%,var(--paper) 40%,transparent 62%),linear-gradient(90deg,#10090230,transparent 18%,transparent 87%,#02020431)}
 #launcher-library-panel .pan-mark{height:min(var(--label),calc(var(--spine) * .83));width:var(--letter);bottom:calc(24.2cqh - var(--label)/2);left:50%;transform:translateX(-50%) rotate(-90deg);background:var(--word) center/contain no-repeat;filter:drop-shadow(0 1px 2px #000b)}
@@ -132,7 +132,7 @@
   mask-image:linear-gradient(114deg,transparent 41%,black 50%,transparent 57%);
   mask-size:260% 100%;mask-position:100% 0;
 }
-#launcher-library-panel .case-craftydd.is-playing .pan-back::after{animation:pa-glint 1.04s ease-in-out both}
+#launcher-library-panel .case-craftydd.is-glinting .pan-back::after{animation:pa-glint 1.04s ease-in-out both}
 @keyframes pa-glint{0%{opacity:0;mask-position:86% 0}47%{opacity:.65}100%{opacity:0;mask-position:15% 0}}
 /* The inset uses the same eye as the pressed disc. Keep the foil title on
    dark linen even while the upper window opens to the Abovelands. */
@@ -160,7 +160,7 @@
   content:"";position:absolute;inset:0;opacity:0;
   background:linear-gradient(110deg,transparent 33%,#fff1ab3d 48%,transparent 52%) 100% 50% / 350% 100% no-repeat;
 }
-#launcher-library-panel .case-craftydd.is-playing .pan-print::after{animation:pa-eye 1s ease-in-out both}
+#launcher-library-panel .case-craftydd.is-glinting .pan-print::after{animation:pa-eye 1s ease-in-out both}
 @keyframes pa-eye{0%{opacity:0;background-position:92% 50%}50%{opacity:.73}100%{opacity:0;background-position:8% 50%}}
 #launcher-library-panel .case-craftydd .pan-shade{
   background:linear-gradient(90deg,#05050288,transparent 13%,transparent 85%,#03030384),
@@ -175,9 +175,9 @@
   mask-image:linear-gradient(black,transparent 22% 35%,black 53%,transparent 66% 84%,black);
 }
 #launcher-library-panel .case-craftydd.is-playing[aria-pressed=false] .pan-main{
-  opacity:1;mask-image:linear-gradient(black 41%,transparent 54%);transition:opacity .45s .99s;
+  opacity:1;mask-image:linear-gradient(black 41%,transparent 54%);transition:opacity .45s var(--glint-left,1s);
 }
-#launcher-library-panel .case-craftydd.is-playing[aria-pressed=false] .pan-print{opacity:0;transition:opacity .55s 1s}
+#launcher-library-panel .case-craftydd.is-playing[aria-pressed=false] .pan-print{opacity:0;transition:opacity .55s var(--glint-left,1s)}
 /* KURE. Cut the branching ink illustration high on the parchment. */
 #launcher-library-panel .case-kure{--paper:#cda773;--c:#4a2413;--label:8.4cqh;--letter:28.6cqh;--h:13.4cqh;--mast:50.8cqh}
 #launcher-library-panel .case-kure .pan-back{background-size:110% auto;background-position:50% 52%;mask-image:linear-gradient(black 74%,transparent 85%)}
@@ -214,8 +214,8 @@
 #launcher-library-panel .pan-main canvas{object-fit:cover}
 #launcher-library-panel .case-other{--art:radial-gradient(ellipse at top,#84694b,#12221d);--paper:#15211d;--word:none}
 #launcher-library-panel .case-other :is(.pan-mark,.pan-signature){font-size:clamp(17px,5cqh,34px);color:#ffe6b6;font-weight:600;letter-spacing:-.035em}
-#launcher-library-panel .case-craftydd.is-playing .pan-main canvas{transition:opacity .64s 1s ease-in-out}
-#launcher-library-panel .case-craftydd.is-playing[aria-pressed=false] .pan-main canvas{transition-delay:.83s;object-position:49% center}
+#launcher-library-panel .case-craftydd.is-playing .pan-main canvas{transition:opacity .64s var(--glint-left,1s) ease-in-out}
+#launcher-library-panel .case-craftydd.is-playing[aria-pressed=false] .pan-main canvas{transition-delay:max(0s,calc(var(--glint-left,1s) - .17s));object-position:49% center}
 @media (max-width:1050px),(max-height:690px){
   #launcher-library-panel .pa-heading{flex-basis:clamp(57px,10vh,76px)}
   #launcher-library-panel .pa-bar{padding-top:8px;flex-basis:90px}
