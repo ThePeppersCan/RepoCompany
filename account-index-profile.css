@@ -1,5 +1,5 @@
-/* Index / the signed-in player's profile. The account shell supplies the animated backdrop. */
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) {
+/* Index / shared profiles. The account shell supplies the animated backdrop. */
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page {
  --ix-ink:#f7f4eb;
  --ix-muted:#bbbfb8;
  --ix-quiet:#a7ada4;
@@ -10,36 +10,36 @@
  color:var(--ix-ink);line-height:1.35;font-variant-numeric:tabular-nums;
  container: own-profile / inline-size;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-identity {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-identity {
  --portrait:clamp(94px,10.6cqw,144px);
  display:grid;grid-template-columns:var(--portrait) minmax(0,1fr) 25%;
  align-items:center;gap:clamp(25px,2.9cqw,42px);
  min-height:var(--royal-hero,251px);margin:0;padding:24px var(--ix-inset) 24px calc(var(--ix-inset) + 3px);
  border-bottom:1px solid var(--ix-line);
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-avatar-button {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-avatar-button {
  display:block;width:var(--portrait);height:var(--portrait);isolation:isolate;
  border-radius:14px;outline-offset:8px;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-avatar {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-avatar {
  width:100%;height:100%;border-radius:inherit;align-self:center;
  font-size:calc(var(--portrait) * .4);box-shadow:0 9px 26px #0005;
 }
 /* Only the thin outer rim reflects the light. Keep the canvas, frame and uploaded photo unmasked. */
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-avatar-glint {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-avatar-glint {
  position:absolute;inset:-5px;pointer-events:none;overflow:hidden;border-radius:19px;
  box-shadow:inset 0 0 0 1px #f5df9b8c;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-avatar.has-avatar-frame + .profile-avatar-glint {border-radius:50%}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-avatar.has-avatar-frame + .profile-avatar-glint {border-radius:50%}
 @supports (mask-composite:exclude) or (-webkit-mask-composite:xor) {
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-avatar-glint {
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-avatar-glint {
   padding:1.5px;
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   mask-composite:exclude;
  }
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-avatar-glint::after {
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-avatar-glint::after {
   content:"";position:absolute;inset:0;
   background:linear-gradient(115deg,transparent 30%,#ffd98166 42%,#fff6ce 50%,#f4c16766 58%,transparent 70%);
   animation:royal-profile-glint 7.6s linear -3.5s infinite;
@@ -51,39 +51,39 @@
  100%{transform:translateX(105%);opacity:0}
 }
 @media (prefers-reduced-motion:reduce) {
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-avatar-glint::after {animation:none;display:none}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-avatar-glint::after {animation:none;display:none}
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-camera {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-camera {
  position:absolute;z-index:4;bottom:-8px;right:-8px;display:grid;place-items:center;
  width:38px;height:38px;border-radius:50%;background:#26281f;color:var(--ix-ink);
  border:1px solid #dac49299;box-shadow:0 4px 8px #0004;pointer-events:none;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-avatar-button:is(:hover,:focus-visible) .profile-camera {background:#4b4028;border-color:var(--ix-gold)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .account-profile-copy {min-width:0}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .account-profile-copy h2 {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-avatar-button:is(:hover,:focus-visible) .profile-camera {background:#4b4028;border-color:var(--ix-gold)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .account-profile-copy {min-width:0}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .account-profile-copy h2 {
  font-size:clamp(34px,4.22cqw,64px);font-weight:600;line-height:1.12;letter-spacing:-.035em;
  padding:0;margin:-5px 0 8px -2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-byline {display:flex;align-items:center;gap:15px;min-width:0}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .account-bio {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-byline {display:flex;align-items:center;gap:15px;min-width:0}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .account-bio {
  min-width:0;padding:0;margin:0;line-height:1.35;
  font-size:17px!important;font-weight:400;color:var(--ix-muted);overflow-wrap:anywhere;
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-presence {flex:none;gap:9px;font-size:15px;font-weight:500;color:#b9e8ae}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .account-bio + .profile-presence::before {content:"";width:1px;height:14px;background:#f4e8bd3b;margin-right:6px}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-presence i {width:8px;height:8px;background:#a6df90;box-shadow:0 0 11px #97db824b}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-presence.offline {color:var(--ix-muted)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-presence.offline i {background:#949892;box-shadow:none}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-actions {display:flex;flex-wrap:wrap;align-items:center;gap:5px 15px;margin-top:19px}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-edit {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-presence {flex:none;gap:9px;font-size:15px;font-weight:500;color:#b9e8ae}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .account-bio + .profile-presence::before {content:"";width:1px;height:14px;background:#f4e8bd3b;margin-right:6px}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-presence i {width:8px;height:8px;background:#a6df90;box-shadow:0 0 11px #97db824b}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-presence.offline {color:var(--ix-muted)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-presence.offline i {background:#949892;box-shadow:none}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-actions {display:flex;flex-wrap:wrap;align-items:center;gap:5px 15px;margin-top:19px}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-edit {
  display:inline-flex;align-items:center;justify-content:center;gap:9px;margin:0;padding:0 6px;
  height:38px;border:0;border-radius:7px;color:#e8e7df;font-size:14.5px;font-weight:500;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-edit[data-edit-profile] {padding:0 19px;font-weight:600;color:#1b1d15;background:#f6eed9}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-edit[data-edit-profile]:hover {background:#fff9e5}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-edit[data-edit-avatar]:hover {color:var(--ix-gold)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-score {grid-column:auto;margin:0;padding:0;text-align:center}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-edit[data-edit-profile] {padding:0 19px;font-weight:600;color:#1b1d15;background:#f6eed9}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-edit[data-edit-profile]:hover {background:#fff9e5}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-edit[data-edit-avatar]:hover {color:var(--ix-gold)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-score {grid-column:auto;margin:0;padding:0;text-align:center}
 /* Royal insignia */
 #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-score .royal-badge {
  display:inline-flex;flex-direction:column;justify-content:center;align-items:center;
@@ -139,121 +139,241 @@
  68% {transform:translateY(.4px) rotate(-1.5deg)}
 }
 /* End insignia */
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-columns {display:block;padding:clamp(24px,2.9cqw,44px) var(--ix-inset) 10px}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-activity .profile-section-title {margin:0 0 22px;align-items:center;flex-wrap:wrap;gap:10px 16px}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-activity .profile-section-title h3 {font-size:clamp(22px,2.24cqw,32px);font-weight:600;letter-spacing:-.025em}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-total-time {display:flex;align-items:center;gap:6px;max-width:none;font-size:15px;color:var(--ix-muted)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-total-time svg {color:var(--ix-gold);margin-right:3px}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-total-time b {font-weight:500;color:var(--ix-ink)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-head,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-recent-game {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-columns {display:block;padding:clamp(24px,2.9cqw,44px) var(--ix-inset) 10px}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-activity .profile-section-title {margin:0 0 22px;align-items:center;flex-wrap:wrap;gap:10px 16px}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-activity .profile-section-title h3 {font-size:clamp(22px,2.24cqw,32px);font-weight:600;letter-spacing:-.025em}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-total-time {display:flex;align-items:center;gap:6px;max-width:none;font-size:15px;color:var(--ix-muted)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-total-time svg {color:var(--ix-gold);margin-right:3px}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-total-time b {font-weight:500;color:var(--ix-ink)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-head,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-recent-game {
  display:grid;align-items:center;grid-template-columns:47% 14% 24% 15%;gap:0;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-head {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-head {
  min-height:40px;color:#abb1a6;font-size:12px;text-transform:uppercase;letter-spacing:1.6px;font-weight:600;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-head [aria-sort] {display:flex;align-items:center;gap:7px;color:var(--ix-gold)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-recent-game {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-head [aria-sort] {display:flex;align-items:center;gap:7px;color:var(--ix-gold)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-recent-game {
  position:relative;min-height:clamp(98px,9.83cqw,148px);padding:15px 0;
  border:0;border-top:1px solid var(--ix-line);
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-link {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-link {
  display:flex;align-items:center;gap:clamp(14px,1.82cqw,28px);text-align:left;width:100%;padding-right:15px;
 }
 /* Make the whole row open the game, leaving the achievements link independently actionable. */
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-link::after {content:"";position:absolute;inset:0 -12px;z-index:1;border-radius:8px}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-link:hover::after {background:#ecd8bd09}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-link:is(:hover,:focus-visible) b {color:var(--ix-gold)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-link :is(.profile-game-banner,.profile-demo-art) {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-link::after {content:"";position:absolute;inset:0 -12px;z-index:1;border-radius:8px}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-link:hover::after {background:#ecd8bd09}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-link:is(:hover,:focus-visible) b {color:var(--ix-gold)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-link :is(.profile-game-banner,.profile-demo-art) {
  width:clamp(138px,17.77cqw,285px);height:auto;aspect-ratio:3/1;flex:none;border-radius:7px;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .banner-craftydd .profile-banner-art {object-position:50% 48%;mask-image:linear-gradient(90deg,#0005,#0009 42%,#000 74%)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .banner-craftydd .profile-banner-logo {width:57%;filter:drop-shadow(0 2px 4px #000b)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-link .profile-game-description {display:block;min-width:0;overflow-wrap:anywhere}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-description b {font-size:clamp(17px,1.65cqw,24px);font-weight:600;letter-spacing:-.02em}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-description small {text-align:left;margin-top:6px;font-size:14px;color:var(--ix-muted)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-playtime {display:block;font-size:15px;color:var(--ix-muted)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-playtime b {font-weight:500;color:var(--ix-ink);font-size:18px}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-achievement-line {display:block;grid-column:auto;color:var(--ix-quiet);font-size:15px}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-achievement-link {
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .banner-craftydd .profile-banner-art {object-position:50% 48%;mask-image:linear-gradient(90deg,#0005,#0009 42%,#000 74%)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .banner-craftydd .profile-banner-logo {width:57%;filter:drop-shadow(0 2px 4px #000b)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-link .profile-game-description {display:block;min-width:0;overflow-wrap:anywhere}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-description b {font-size:clamp(17px,1.65cqw,24px);font-weight:600;letter-spacing:-.02em}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-description small {text-align:left;margin-top:6px;font-size:14px;color:var(--ix-muted)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-playtime {display:block;font-size:15px;color:var(--ix-muted)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-playtime b {font-weight:500;color:var(--ix-ink);font-size:18px}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-achievement-line {display:block;grid-column:auto;color:var(--ix-quiet);font-size:15px}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-achievement-link {
  position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
  min-height:44px;width:min(80%,13.7cqw);gap:10px;color:var(--ix-muted);text-align:left;font-size:15px;
 }
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-achievement-link b {font-size:16px;color:var(--ix-ink);font-weight:500}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-achievement-link:hover {text-decoration:none;color:var(--ix-gold)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-meter {width:100%;height:4px;border-radius:3px;overflow:hidden;background:#d5d6bc22}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-meter i {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#e6b460,#fce0ad)}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-last-played {display:flex;align-items:center;justify-content:space-between;color:#e5e7df;font-size:16px}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-last-played svg {color:var(--ix-quiet);flex:none}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-sidebar {margin-block:28px}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-friend-score img {margin-right:6px;vertical-align:middle}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-start-games .profile-banner-title {gap:0}
-#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-start-games .profile-banner-title span {font:inherit;margin:0}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-achievement-link b {font-size:16px;color:var(--ix-ink);font-weight:500}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-achievement-link:hover {text-decoration:none;color:var(--ix-gold)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-meter {width:100%;height:4px;border-radius:3px;overflow:hidden;background:#d5d6bc22}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-meter i {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#e6b460,#fce0ad)}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-last-played {display:flex;align-items:center;justify-content:space-between;color:#e5e7df;font-size:16px}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-last-played svg {color:var(--ix-quiet);flex:none}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-sidebar {margin-block:28px}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-friend-score img {margin-right:6px;vertical-align:middle}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-start-games .profile-banner-title {gap:0}
+#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-start-games .profile-banner-title span {font:inherit;margin:0}
 
 /* Fit three recent games between the identity panel and fixed footer on
    shorter laptop displays. Additional activity still scrolls naturally. */
 @media (min-width:951px) and (max-height:850px) {
- #account-menu.royal-index #account-content .profile-page:not(.player-profile) .profile-columns {padding-block:2.9vh 8px}
- #account-menu.royal-index #account-content .profile-page:not(.player-profile) .profile-activity .profile-section-title {margin-bottom:1.6vh}
- #account-menu.royal-index #account-content .profile-page:not(.player-profile) .profile-game-head {min-height:4.6vh}
- #account-menu.royal-index #account-content .profile-page:not(.player-profile) .profile-recent-game {min-height:clamp(80px,13vh,9.83cqw);padding-block:1.45vh}
- #account-menu.royal-index #account-content .profile-page:not(.player-profile) .profile-game-link :is(.profile-game-banner,.profile-demo-art) {width:clamp(138px,17.77cqw,27vh)}
+ #account-menu.royal-index #account-content .profile-page .profile-columns {padding-block:2.9vh 8px}
+ #account-menu.royal-index #account-content .profile-page .profile-activity .profile-section-title {margin-bottom:1.6vh}
+ #account-menu.royal-index #account-content .profile-page .profile-game-head {min-height:4.6vh}
+ #account-menu.royal-index #account-content .profile-page .profile-recent-game {min-height:clamp(80px,13vh,9.83cqw);padding-block:1.45vh}
+ #account-menu.royal-index #account-content .profile-page .profile-game-link :is(.profile-game-banner,.profile-demo-art) {width:clamp(138px,17.77cqw,27vh)}
 }
 @container own-profile (max-width:900px) {
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-identity {grid-template-columns:var(--portrait) minmax(0,1fr) 21%;gap:24px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-actions {gap:6px;margin-top:14px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-edit {font-size:14px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-edit[data-edit-profile] {padding:0 12px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .account-bio {font-size:15px!important}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-presence {font-size:14px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-score .royal-badge strong {font-size:35px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-score .royal-badge span {font-size:10px;letter-spacing:.15em}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-head {font-size:11px;letter-spacing:1px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-head,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-recent-game {grid-template-columns:45% 14% 23% 18%}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-description small {font-size:12px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-description b,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-playtime b {font-size:16px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-last-played,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-achievement-link,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-total-time,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-playtime {font-size:14px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-identity {grid-template-columns:var(--portrait) minmax(0,1fr) 21%;gap:24px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-actions {gap:6px;margin-top:14px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-edit {font-size:14px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-edit[data-edit-profile] {padding:0 12px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .account-bio {font-size:15px!important}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-presence {font-size:14px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-score .royal-badge strong {font-size:35px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-score .royal-badge span {font-size:10px;letter-spacing:.15em}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-head {font-size:11px;letter-spacing:1px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-head,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-recent-game {grid-template-columns:45% 14% 23% 18%}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-description small {font-size:12px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-description b,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-playtime b {font-size:16px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-last-played,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-achievement-link,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-total-time,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-playtime {font-size:14px}
 }
 @container own-profile (max-width:710px) {
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-identity {--portrait:82px;gap:22px;padding-block:20px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .account-profile-copy h2 {font-size:30px;margin-bottom:5px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-camera {width:31px;height:31px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-camera svg {width:16px;height:16px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-actions {margin-top:10px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-edit {font-size:13px;height:34px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-score .royal-insignia {width:68px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-score .royal-badge strong {font-size:29px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-byline {gap:3px 12px;flex-wrap:wrap}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .account-bio + .profile-presence::before {display:none}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-head {position:absolute;overflow:hidden;width:1px;height:1px;min-height:0;clip-path:inset(50%);white-space:nowrap}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-recent-game {
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-identity {--portrait:82px;gap:22px;padding-block:20px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .account-profile-copy h2 {font-size:30px;margin-bottom:5px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-camera {width:31px;height:31px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-camera svg {width:16px;height:16px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-actions {margin-top:10px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-edit {font-size:13px;height:34px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-score .royal-insignia {width:68px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-score .royal-badge strong {font-size:29px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-byline {gap:3px 12px;flex-wrap:wrap}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .account-bio + .profile-presence::before {display:none}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-head {position:absolute;overflow:hidden;width:1px;height:1px;min-height:0;clip-path:inset(50%);white-space:nowrap}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-recent-game {
   grid-template-columns:1fr minmax(86px,30%) 1fr;grid-template-rows:auto auto;gap:10px 8px;
  }
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-cell {grid-column:1/-1}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-link {padding-right:0}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-link :is(.profile-game-banner,.profile-demo-art) {width:45%}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-achievement-link {width:100%;gap:6px;align-items:center}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-no-awards {display:none}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-achievement-link span:first-child::before {content:"★";color:var(--ix-gold);font-size:12px;margin-right:6px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-last-played {justify-content:flex-end}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-last-played svg {position:absolute;top:20px;right:0}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-description {padding-right:18px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-start-games {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-cell {grid-column:1/-1}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-link {padding-right:0}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-link :is(.profile-game-banner,.profile-demo-art) {width:45%}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-achievement-link {width:100%;gap:6px;align-items:center}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-no-awards {display:none}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-achievement-link span:first-child::before {content:"★";color:var(--ix-gold);font-size:12px;margin-right:6px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-last-played {justify-content:flex-end}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-last-played svg {position:absolute;top:20px;right:0}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-description {padding-right:18px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-start-games {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container own-profile (max-width:540px) {
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-identity {--portrait:72px;grid-template-columns:var(--portrait) minmax(0,1fr);gap:14px 23px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .account-profile-copy {display:contents}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-avatar-button {grid-column:1;grid-row:1/3}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .account-profile-copy h2 {grid-column:2;margin:0;align-self:end;font-size:27px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-byline {grid-column:2;align-self:start}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-actions {grid-column:1/-1;grid-row:3;margin:0}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-score {grid-column:1/-1;text-align:left}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-score .royal-badge {flex-direction:row;gap:7px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-identity {--portrait:72px;grid-template-columns:var(--portrait) minmax(0,1fr);gap:14px 23px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .account-profile-copy {display:contents}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-avatar-button {grid-column:1;grid-row:1/3}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .account-profile-copy h2 {grid-column:2;margin:0;align-self:end;font-size:27px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-byline {grid-column:2;align-self:start}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-actions {grid-column:1/-1;grid-row:3;margin:0}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-score {grid-column:1/-1;text-align:left}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-score .royal-badge {flex-direction:row;gap:7px}
  .royal-badge::before {inset:-40% -15%}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-score .royal-insignia {width:40px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-score .royal-badge strong {font-size:20px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-activity .profile-section-title {margin-bottom:16px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-game-link {gap:12px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-start-games {grid-template-columns:1fr}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-achievement-link,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-last-played,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-playtime {font-size:13px}
- #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page:not(.player-profile) .profile-achievement-link b {font-size:14px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-score .royal-insignia {width:40px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-score .royal-badge strong {font-size:20px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-activity .profile-section-title {margin-bottom:16px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-game-link {gap:12px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-start-games {grid-template-columns:1fr}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-achievement-link,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-last-played,#account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-playtime {font-size:13px}
+ #account-menu.royal-index :is(#account-content,.silk-ghost) .profile-page .profile-achievement-link b {font-size:14px}
+}
+
+/* A visit shares the profile grid, photo treatment and crown with the owner. */
+#account-menu.royal-index #account-content .player-profile {
+ .profile-identity {position:relative;padding-block:51px 28px}
+ .player-back {position:absolute;top:clamp(9px,1.8vh,21px);left:var(--ix-inset);display:flex;align-items:center;gap:8px;min-height:27px;color:#d0d1bf;font:500 13px/1.3 "Segoe UI",sans-serif}
+ .player-back:hover,.player-mutual:hover {color:var(--ix-gold)}
+ .player-portrait {position:relative;cursor:default}
+ .account-bio {font-size:16px!important;white-space:nowrap;text-overflow:ellipsis;display:block}
+ .player-bio,.player-note {font-size:15px!important;line-height:1.4;margin:6px 0 0;color:#ddded6}
+ .player-bio {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .profile-actions {gap:7px 10px;margin-top:16px}
+ .player-bio+.profile-actions {margin-top:12px}
+ .profile-edit {padding:0 14px;border:1px solid #fae6bc40;background:#f7eacd08;white-space:nowrap}
+ .profile-edit:is(:hover,:focus-visible,:has(+ :popover-open)) {background:#f7eacd1a;border-color:#fae6bc85}
+ .player-primary {font-weight:600;color:#1b1d15;background:#f6eed9;border-color:transparent;padding:0 19px}
+ .player-primary:is(:hover,:focus-visible) {background:#fff9e5;box-shadow:0 3px 18px #ffd99125}
+ .profile-edit:disabled {opacity:.65;cursor:progress}
+ .player-more svg:first-child:not(:last-child) {color:#ccdfac}
+ .player-more:has(svg:only-child) {padding:0 9px}
+ .player-more svg:last-child:not(:first-child),.player-mutual svg {opacity:.78}
+ .player-mutual {display:flex;align-items:center;gap:8px;padding:0 4px 0 9px;font-weight:500;font-size:14px;color:#e0e0d7;white-space:nowrap;height:38px}
+ .player-stack {display:flex;padding-left:7px}
+ .player-stack .profile-initials {width:27px;height:27px;font-size:11px;border-radius:50%;margin-left:-7px;overflow:hidden;box-shadow:0 0 0 2px #25291f}
+ .player-pop {
+  position:fixed;position-area:bottom span-right;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline;
+  margin:7px 0;padding:6px;inset:auto;min-width:min(184px,84vw);max-width:88vw;max-height:min(320px,48vh);
+  border:1px solid #ead4a842;background:linear-gradient(150deg,#282b23,#171d18);color:var(--ix-ink);
+  box-shadow:0 12px 38px #0008;border-radius:12px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;
+ }
+ .player-pop button {width:100%;text-align:left;color:inherit;border-radius:7px}
+ .player-pop button:is(:hover,:focus-visible){background:#ffebc414}
+ #player-options button {display:flex;align-items:center;gap:12px;padding:12px 14px;font-size:14px}
+ #player-options button[data-block-player] {color:#ffb4a4}
+ #player-mutuals {width:min(310px,85vw)}
+ #player-mutuals h3 {font-weight:600;font-size:16px;margin:9px 11px 7px}
+ #player-mutuals h3 span {font-size:14px;color:var(--ix-gold);margin-left:6px}
+ #player-mutuals .profile-friend {display:flex;align-items:center;padding:10px;gap:10px}
+ #player-mutuals .profile-friend .profile-initials {width:38px;height:38px;flex:none}
+ #player-mutuals .profile-friend span:nth-child(2) {flex:1;min-width:0}
+ #player-mutuals .profile-friend b {font-size:15px;white-space:nowrap;display:block;text-overflow:ellipsis;overflow:hidden}
+ #player-mutuals .profile-friend-score {font-size:14px;white-space:nowrap;display:flex;align-items:center}
+ #player-mutuals .profile-friend-score small {display:none}
+ .profile-score .royal-badge {cursor:default}
+ .profile-score .royal-badge::before {inset:-20% -20%}
+ .profile-game-head,.profile-recent-game {grid-template-columns:46% 19% 19% 16%}
+ .player-time {display:flex;flex-direction:column;align-items:flex-start;gap:9px;line-height:1.2;text-align:left}
+ .player-time-label {display:none}
+ .player-time>span:first-of-type+span {white-space:nowrap}
+ .player-time .profile-meter {display:block;width:min(72%,150px)}
+ .player-time .profile-meter i {transform-origin:left}
+ .player-time+.player-time .profile-meter i {background:linear-gradient(90deg,#82a98a,#bcdeac)}
+ .player-time+.player-time b {color:#dce6d6}
+ .profile-empty-activity {display:flex;align-items:center;gap:14px;border-block:1px solid var(--ix-line);padding:32px 0;color:var(--ix-gold)}
+ .profile-empty-activity p {color:var(--ix-muted);margin:0}
+ .player-placeholder,.player-seal {width:var(--portrait);aspect-ratio:1;display:grid;place-items:center;border-radius:14px;background:#ead3a80c;color:var(--ix-gold);border:1px solid #f8d69142}
+ .player-loading i {display:block;width:min(70%,260px);height:27px;background:#ede7ce12;border-radius:6px}
+ .player-loading i+i {width:min(40%,140px);margin-top:15px;height:12px}
+ .player-loading i:last-child {height:34px;width:min(60%,215px)}
+ &[data-state]:not([data-state=ready]) .account-profile-copy {grid-column:2/-1}
+ &[data-state=error] h2 {font-size:clamp(26px,3.3cqw,44px)}
+}
+@media (prefers-reduced-motion:no-preference){
+ html:not([data-royal-reduced]) #account-menu .player-profile {
+  .profile-edit,.player-mutual,.player-back,.profile-game-link::after,.player-pop button {transition:color .16s,background-color .19s,border-color .19s,box-shadow .19s,transform .19s}
+  .player-pop:popover-open {animation:player-unfold .19s cubic-bezier(.15,.74,.2,1)}
+  .profile-edit:active,.player-mutual:active {transform:scale(.97)}
+  .player-back svg,.profile-last-played svg,.player-more svg:last-child,.player-mutual>svg {transition:transform .24s ease}
+  .player-back:hover svg {transform:translateX(-3px)}
+  .profile-recent-game:is(:hover,:focus-within) .profile-last-played svg {transform:translateX(3px);color:var(--ix-gold)}
+  :is(.player-more,.player-mutual):has(+ :popover-open)>svg:last-child:not(:first-child) {transform:rotate(180deg)}
+  .player-loading,.player-placeholder {animation:player-loading 1.35s ease-in-out infinite alternate}
+ }
+}
+@keyframes player-unfold {from{opacity:0;transform:translateY(-4px) scale(.99)}}
+@keyframes player-loading {0%,15%{opacity:0}45%{opacity:.6}100%{opacity:1}}
+@container own-profile (max-width:995px) {
+ #account-menu.royal-index #account-content .player-profile {
+  .profile-identity {padding-block:45px 23px;gap:22px;grid-template-columns:var(--portrait) minmax(0,1fr) 19%}
+  .profile-actions {gap:6px;margin-top:13px}
+  .profile-edit {padding:0 10px;gap:6px;height:35px;font-size:14px}
+  .player-mutual {padding-left:4px;gap:5px;font-size:13px;height:34px}
+  .player-stack .profile-initials {width:23px;height:23px}
+  .player-stack .profile-initials:not(:first-child){display:none}
+  .player-time .profile-meter {width:76%}
+  .player-back {top:9px}
+  .profile-game-head,.profile-recent-game {grid-template-columns:47% 17% 17% 19%}
+ }
+}
+@container own-profile (max-width:710px) {
+ #account-menu.royal-index #account-content .player-profile {
+  .profile-recent-game {grid-template-columns:1fr 1fr 1fr}
+  .profile-last-played {align-self:end;padding-bottom:8px}
+  .player-time {gap:5px}
+  .player-time-label {display:block;color:var(--ix-quiet);font-size:12px}
+  .profile-presence {max-width:100%;flex-shrink:1}
+  .profile-byline {flex-wrap:wrap}
+  .profile-score .royal-badge strong {font-size:24px}
+  .profile-score .royal-badge span {font-size:9px}
+  .profile-actions {margin-top:8px}
+  .profile-identity {gap:14px 18px}
+  .profile-avatar-button {--portrait:76px}
+ }
+}
+@container own-profile (max-width:540px){
+ #account-menu.royal-index #account-content .player-profile {
+  .profile-identity {grid-template-columns:72px minmax(0,1fr);padding:46px var(--ix-inset) 20px}
+  .player-bio,.player-note,.profile-score,.profile-actions,.player-bio+.profile-actions {grid-column:1/-1;grid-row:auto;margin:0}
+  .profile-score .royal-badge::before {inset:-20% -8%}
+  .profile-score .royal-badge strong {font-size:21px}
+  .player-bio,.player-note {white-space:normal;overflow-wrap:anywhere}
+  .player-back {top:10px}
+  .profile-byline {gap:3px 8px}
+  .profile-presence i {flex:none}
+  .player-seal,.player-placeholder {grid-row:1/3}
+  .player-loading {grid-row:1/3;grid-column:2}
+  &[data-state]:not([data-state=ready]) .account-profile-copy {display:flex;align-items:start;flex-direction:column;gap:9px}
+  &[data-state]:is([data-state=error],[data-state=private]) .profile-identity {display:flex;flex-direction:column;align-items:start}
+  .player-pop {position-area:none;inset:0;margin:auto;height:fit-content}
+ }
 }

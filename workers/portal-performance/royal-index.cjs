@@ -29,7 +29,7 @@ function section(text, start, end) {
 }
 
 function desktopViews(original) {
-  // Only replace render() in this module. Keep the worker's player, hub,
+  // Reuse the owner's profile components for player visits. Retain the portal hub,
   // achievements, artwork (including Craftydd) and shared friendItem intact.
   const old = section(original, '// account-profile.js\n', '// achievement-model.js\n');
   const next = ' function achievements({state,games})';
@@ -52,7 +52,9 @@ function desktopViews(original) {
   const compact=section(local,' function lastPlayed(value,compact=false)', ' function catalog(games)');
   const updated=replace(replace(old,target,self),dates,compact)
     .replace(' function artwork(game){',' function artwork(game){const motion=window.repoGameBanners?.artwork(game.id);if(motion)return motion;');
-  const result = replace(original,old,replace(updated, 'Object.freeze({render,achievements,player,hub})',
+  const visitor=root('workers/portal-performance/player-profile.js').replaceAll('friendItem(', 'selfFriendItem(');
+  const profiles=replace(updated,section(old,' function relationshipActions(player)', ' function hub({state,games,filter})'),visitor);
+  const result = replace(original,old,replace(profiles, 'Object.freeze({render,achievements,player,hub})',
     'Object.freeze({render,achievements,player,hub,profileFriends})'));
   return result.slice(0,marker(result,'// account-achievements.js\n'))+'// account-achievements.js\n'+root('account-achievements.js');
 }
@@ -100,7 +102,23 @@ function build(source, output) {
   }
   const views = add('account-views.js', desktopViews(assets[previous]));
   const mount = section(root('account-menu.js'),"  else if(current==='settings'&&state.ready","  else content.innerHTML=!state.ready");
-  const menuBody = replace(assets[menu],'  else content.innerHTML=!state.ready',mount+'  else content.innerHTML=!state.ready');
+  const portalMenu=assets[menu];
+  let menuBody = replace(portalMenu,'  else content.innerHTML=!state.ready',mount+'  else content.innerHTML=!state.ready');
+  menuBody=replace(menuBody,section(portalMenu,' function profileView()', ' function achievementsView()'),
+    root('workers/portal-performance/player-navigation.js'));
+  menuBody=replace(menuBody,section(portalMenu,' async function loadPlayer()', ' function confirmFriend('),'');
+  menuBody=replace(menuBody,"if(route){achievementGame='';viewedName='';viewedPlayer=null;profileRequest++;}",
+    "if(route){achievementGame='';resetPlayer();}");
+  menuBody=replace(menuBody,'if(viewedName!==target){',
+    'if(route||!target){trail.length=0;returning=null;}if(viewedName!==target){');
+  menuBody=replace(menuBody,"if(profileUser!==state.user?.id){viewedPlayer=null;",
+    "if(profileUser!==state.user?.id){trail.length=0;returning=null;viewedPlayer=null;");
+  menuBody=replace(menuBody,'if(b.dataset.friendProfile)return friendProfile(b.dataset.friendProfile);',
+    "if(b.dataset.friendProfile)return friendProfile(b.dataset.friendProfile,b.dataset.fromLibrary==='true');");
+  menuBody=replace(menuBody,'if(dialog.open){render(current,{route:false});if(viewedName)loadPlayer();}',
+    'if(dialog.open){if(shouldRefreshPlayer())render(current,{route:false});if(viewedName)loadPlayer();}');
+  menuBody=replace(menuBody,"if(b.hasAttribute('data-retry-profile'))return loadPlayer();",
+    "if(b.hasAttribute('data-retry-profile')){b.disabled=true;return loadPlayer();}");
   const nextMenu=add('account-menu.js',replace(
     replace(menuBody,"'achievements','settings'","'achievements','toolshed','settings'"),
     "settings:'Settings'","toolshed:'Toolshed',settings:'Settings'"));

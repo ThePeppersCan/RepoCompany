@@ -245,7 +245,7 @@
     if(!b)return;
     e.preventDefault();
     const name=b.dataset.messagePlayer;
-    if(b.closest('.rf-page')&&userId&&!drawer.open&&window.RoyalFriends?.chat){
+    if(b.closest('.rf-page,.player-profile')&&userId&&!drawer.open&&window.RoyalFriends?.chat){
       releaseRoyalChat=window.RoyalFriends.chat({button:b,drawer,conversation,history,input,composer,friend:friend(name),close});
       if(releaseRoyalChat){select(name);inboxAt=0;announce();tick();return}
     }

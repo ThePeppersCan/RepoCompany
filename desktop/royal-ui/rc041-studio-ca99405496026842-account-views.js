@@ -146,7 +146,7 @@
   const value=ready?`<span><b>${fmt(summary.unlocked)}</b> / ${fmt(summary.total)}</span><span class="profile-meter" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,100*summary.unlocked/summary.total))}%"></i></span>`:'View awards';
   return `<button class="profile-achievement-link" data-open-achievements="${esc(game.id)}" aria-label="${esc(game.name)} · ${label}">${value}</button>`;
  }
- function profileGameRow(activity,game){
+ function profileGameRow(activity,game,comparison=null){
   const date=lastPlayed(activity.last_played,true);
   return `<article class="profile-recent-game" role="row">
    <div role="cell" class="profile-game-cell">
@@ -154,14 +154,29 @@
      <span class="profile-game-description"><b>${esc(game.name)}</b><small>${esc(game.genre)}</small></span>
     </button>
    </div>
-   <div role="cell" class="profile-playtime"><b>${hours(activity.played_ms)}</b> hrs</div>
-   <div role="cell" class="profile-achievement-line">${profileProgress(game)}</div>
+   ${comparison??`<div role="cell" class="profile-playtime"><b>${hours(activity.played_ms)}</b> hrs</div>
+   <div role="cell" class="profile-achievement-line">${profileProgress(game)}</div>`}
    <div role="cell" class="profile-last-played"><span>${date||'—'}</span>${profileIcon('next')}</div>
   </article>`;
  }
  function profileFriends(state){
   const friends=(state.social?.friends||[]).filter(f=>f.status==='accepted').sort((a,b)=>Number(b.online)-Number(a.online)||a.username.localeCompare(b.username));
   return `<section><div class="profile-section-title"><h3>Friends <span>${friends.length}</span></h3><button data-tab="friends">View all →</button></div>${friends.length?`<div class="profile-friends">${friends.slice(0,5).map(friend=>selfFriendItem(friend,true)).join('')}</div>`:`<p class="profile-sidebar-note"></p><button class="account-soft-button" data-add-friend>+ Add friend</button>`}</section>`;
+ }
+ function profileBadge(profile,own=true){
+  return `<div class="profile-score">
+     <${own?'button':'div'} class="royal-badge" ${own?`data-tab="achievements" aria-label="View achievements, ${profile?fmt(profile.repo_score):'—'} RepoScore"`:''}>
+      <svg class="royal-insignia" viewBox="-31 -4 162 108" aria-hidden="true">
+       <use class="rw-orbit" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-orbit"/>
+       <use class="rw-crown" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-crown"/>
+       <use class="rw-ear-left" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-ear-left"/>
+       <use class="rw-ear-right" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-ear-right"/>
+       <use class="rw-face" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-face"/>
+       <use class="rw-eyes" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-eyes"/>
+      </svg>
+      <strong>${profile?fmt(profile.repo_score):'—'}</strong><span>RepoScore</span>
+     </${own?'button':'div'}>
+    </div>`;
  }
  function render({state,games}){
   const profile=state.social?.profile,name=profile?.display_name||state.character?.username||'';
@@ -196,19 +211,7 @@
       <button class="profile-edit" data-edit-avatar>${profile?.avatar?'Edit avatar':'Create avatar'}</button>
      </div>
     </div>
-    <div class="profile-score">
-     <button class="royal-badge" data-tab="achievements" aria-label="View achievements, ${profile?fmt(profile.repo_score):'—'} RepoScore">
-      <svg class="royal-insignia" viewBox="-31 -4 162 108" aria-hidden="true">
-       <use class="rw-orbit" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-orbit"/>
-       <use class="rw-crown" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-crown"/>
-       <use class="rw-ear-left" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-ear-left"/>
-       <use class="rw-ear-right" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-ear-right"/>
-       <use class="rw-face" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-face"/>
-       <use class="rw-eyes" href="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg#rw-eyes"/>
-      </svg>
-      <strong>${profile?fmt(profile.repo_score):'—'}</strong><span>RepoScore</span>
-     </button>
-    </div>
+    ${profileBadge(profile)}
    </section>
    <div class="profile-columns">
     <section class="profile-activity">
@@ -227,22 +230,104 @@
   const total=(state.social?.activity||[]).reduce((sum,a)=>sum+Number(a.played_ms||0),0);
   return `<div class="profile-achievements"><div class="account-section-heading"><h2>Achievements</h2></div><div class="account-progress-summary"><div><span>RepoScore</span><strong>${state.social?fmt(state.social.profile.repo_score):'—'}</strong><small>Your permanent achievement total</small></div><div><span>Hours on record</span><strong>${hours(total)}</strong><small>Recorded while your games are open and visible</small></div></div><div class="profile-achievement-games">${games.filter(game=>game.achievements!==false).map(g=>`<article><button data-game="${g.id}">${artwork(g)}<span><b>${esc(g.name)}</b><small>View achievements</small></span><i>→</i></button>${achievementLine(g,false)}</article>`).join('')}</div><p class="profile-tracking-note">Earn permanent RepoScore as you play.</p></div>`;
  }
- function relationshipActions(player){
-  const name=esc(player.username),action=(id,label)=>`<button class="account-soft-button" data-friend-action="${id}" data-player="${name}">${label}</button>`;
-  if(player.relationship==='accepted')return `<span class="profile-connection">✓ Friends</span><button class="account-soft-button" data-message-player="${name}">Message</button><button class="account-soft-button" data-remove-friend="${name}">Remove friend</button>`;
-  if(player.relationship==='outgoing')return `<span class="profile-connection">Request sent</span>${action('cancel','Cancel request')}`;
-  if(player.relationship==='incoming')return action('accept','Accept request')+action('decline','Decline');
-  return action('request','+ Add friend');
+// Included in the Royal profile module, alongside the owner's identity and activity helpers.
+ function playerIcon(key,size=17){
+  const paths={
+   back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
+   chat:'<path d="M20.5 14.5a3 3 0 0 1-3 3H10L4 21v-4.3a3 3 0 0 1-1-2.2v-8a3 3 0 0 1 3-3h11.5a3 3 0 0 1 3 3zM7 9h9m-9 4h5"/>',
+   check:'<path d="m4 12 5 5L20 6"/>',more:'<path d="M5 12h.2m6.7 0h.2m6.7 0h.2" stroke-width="3.6"/>',
+   down:'<path d="m6 9 6 6 6-6"/>',
+   add:'<circle cx="9" cy="7.5" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2m3-14v6m-3-3h6"/>',
+   lock:'<rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/>',
+   retry:'<path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/>',
+   remove:'<circle cx="9" cy="7.5" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2m0-11h6"/>',
+   block:'<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>'
+  };
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[key]}</svg>`;
  }
- function player({player,games}){
-  const back='<button class="profile-back-link" data-tab="friends">← Back to Friends</button>';
-  if(!player)return back+'<p role="status" class="profile-loading">Loading player profile…</p>';
-  if(player.error)return back+`<div class="profile-locked"><h2>Profile unavailable</h2><p>${esc(player.error)}</p><button class="account-soft-button" data-retry-profile>Try again</button></div>`;
-  const actions=relationshipActions(player);
-  if(player.locked)return back+`<section class="profile-locked"><span class="profile-lock-icon" aria-hidden="true">◇</span><p class="account-eyebrow">PRIVATE PROFILE</p><h2>@${esc(player.username)}</h2><p>This player shares their profile and game activity with accepted friends only.</p><div class="profile-player-actions">${actions}</div></section>`;
-  const p=player.profile,name=p.display_name||player.username,all=games,activity=player.activity.filter(a=>all.some(g=>g.id===a.game)).sort((a,b)=>b.last_played-a.last_played),recent=activity.slice(0,3),friends=player.mutual_friends||[];
-  const game=all.find(g=>g.id===p.current_game),presence=p.online?(game?'Playing '+game.name:'Online'):'Offline';
-  return `${back}<div class="profile-page player-profile"><section class="profile-identity"><span class="profile-initials profile-avatar">${esc(initials(name))}${window.repoAvatar?.markup(p.avatar,name)||''}${window.repoProfilePhotos?.markup(player.username,p.photo_version)||''}</span><div class="account-profile-copy"><p class="account-eyebrow">PLAYER PROFILE · @${esc(player.username)}</p><h2>${esc(name)}</h2><p class="account-bio">${esc(p.bio||'')}</p><span class="profile-presence ${p.online?'':'offline'}"><i></i>${esc(presence)}</span></div><div class="profile-score"><div><strong>${fmt(p.repo_score)}</strong> <span>RepoScore</span></div><p>Achievement score</p></div></section><div class="profile-columns"><section><div class="profile-section-title"><h3>Recent activity</h3><span>${hours(activity.reduce((n,a)=>n+Number(a.played_ms||0),0))} hours on record</span></div>${recent.length?recent.map(a=>{const g=all.find(g=>g.id===a.game);return `<article class="profile-recent-game"><button class="profile-game-link" data-game="${esc(g.id)}">${artwork(g)}<span><b>${esc(g.name)}</b><small>${esc(g.genre)}</small></span></button><div class="profile-playtime"><b>${hours(a.played_ms)} hrs on record</b><small>${lastPlayed(a.last_played)}</small></div>${achievementLine(g,false)}</article>`;}).join(''):'<div class="profile-empty-activity"><p>No game time recorded yet.</p></div>'}<p class="profile-tracking-note">Achievements award permanent RepoScore as you play.</p></section><aside class="profile-sidebar"><section><div class="profile-section-title"><h3>Your connection</h3></div><div class="profile-player-actions">${actions}</div><button class="profile-block-link" data-block-player="${esc(player.username)}">Block player</button></section><section class="profile-collection"><div class="profile-section-title"><h3>Mutual friends <span>${friends.length}</span></h3></div><div class="profile-friends">${friends.length?friends.slice(0,5).map(friendItem).join(''):'<p class="profile-sidebar-note">No mutual friends yet.</p>'}</div></section></aside></div></div>`;
+ function playerActions(player){
+  const user=esc(player.username),accepted=player.relationship==='accepted';
+  const action=(id,label,icon='',primary=true)=>`<button type="button" class="profile-edit ${primary?'player-primary':''}" data-friend-action="${id}" data-player="${user}">${icon?playerIcon(icon):''}${label}</button>`;
+  const main=accepted?`<button type="button" class="profile-edit player-primary" data-message-player="${user}">${playerIcon('chat')}Message</button>`
+   :player.relationship==='incoming'?action('accept','Accept request','check')+action('decline','Decline','',false)
+   :player.relationship==='outgoing'?action('cancel','Cancel request')
+   :action('request','Add friend','add');
+  return `${main}
+   <button type="button" class="profile-edit player-more" data-player-more popovertarget="player-options" aria-label="${accepted?'Friends, manage friendship':'More options'}">${accepted?playerIcon('check')+'Friends'+playerIcon('down',14):playerIcon('more',20)}</button>
+   <div popover id="player-options" class="player-pop" role="group" aria-label="Player options">
+    ${accepted?`<button data-remove-friend="${user}">${playerIcon('remove')}Remove friend</button>`:''}
+    <button data-block-player="${user}">${playerIcon('block')}Block player</button>
+   </div>`;
+ }
+ function mutualFriends(list){
+  if(!list.length)return '';
+  const friends=[...list].sort((a,b)=>Number(b.online)-Number(a.online)||a.username.localeCompare(b.username));
+  const avatars=friends.slice(0,3).map(f=>{
+   const name=f.display_name||f.username;
+   return `<span class="profile-initials">${esc(initials(name))}${window.repoAvatar?.markup(f.avatar,name)||''}${window.repoProfilePhotos?.markup(f.username,f.photo_version)||''}</span>`;
+  }).join('');
+  return `<button type="button" class="player-mutual" popovertarget="player-mutuals"><span class="player-stack" aria-hidden="true">${avatars}</span>${fmt(friends.length)} mutual friend${friends.length===1?'':'s'}${playerIcon('down',14)}</button>
+    <div popover id="player-mutuals" class="player-pop" role="group" aria-label="Mutual friends">
+     <h3>Mutual friends <span>${fmt(friends.length)}</span></h3>
+     ${friends.map(f=>selfFriendItem(f,true)).join('')}
+    </div>`;
+ }
+ function compareTime(activity,mine){
+  const scale=Math.max(Number(activity.played_ms)||0,Number(mine?.played_ms)||0,1);
+  function cell(a,label){
+   const ms=Number(a?.played_ms)||0;
+   return `<div class="profile-playtime player-time" role="cell"><span class="player-time-label">${label}</span>
+    ${a?`<span><b>${hours(ms)}</b> hrs</span><span class="profile-meter" aria-hidden="true"><i style="width:${100*ms/scale}%"></i></span>`:'<span aria-label="No recorded time">—</span>'}
+   </div>`;
+  }
+  return cell(activity,"Their time")+cell(mine,"Your time");
+ }
+ function player({player,games,state,target,backLabel}){
+  const back=`<button type="button" class="player-back" data-player-back>${playerIcon('back',16)}${esc(backLabel||'Back to Friends')}</button>`;
+  const page=(hero,body='',mode='ready')=>`<div class="profile-page player-profile" data-player="${esc(target)}" data-state="${mode}">
+   <section class="profile-identity">${back}${hero}</section>${body}</div>`;
+  if(!player)return page(`<span class="player-placeholder"></span><div class="player-loading" role="status"><span class="visually-hidden">Loading player profile…</span><i></i><i></i><i></i></div>`,'','loading');
+  if(player.error||!player.username||(!player.locked&&!player.profile)){
+   return page(`<span class="player-seal">${playerIcon('retry',38)}</span>
+    <div class="account-profile-copy" role="alert"><h2>Profile unavailable</h2>
+     <p class="player-note">${esc(player.error||'We couldn’t load this player’s profile.')}</p>
+     <div class="profile-actions"><button class="profile-edit player-primary" data-retry-profile>Try again</button></div></div>`,'','error');
+  }
+  if(player.locked)return page(`<span class="player-seal">${playerIcon('lock',38)}</span>
+   <div class="account-profile-copy"><h2>@${esc(player.username)}</h2>
+    <p class="player-note">This profile is private. Only friends can see this player’s activity.</p>
+    <div class="profile-actions">${playerActions(player)}</div></div>`,'','private');
+  const p=player.profile,name=p.display_name||player.username;
+  const game=games.find(g=>g.id===p.current_game),presence=p.online?(game?'Playing '+game.name:'Online'):'Offline';
+  const hero=`<div class="profile-avatar-button player-portrait">
+    <span class="profile-initials profile-avatar">${esc(initials(name))}${window.repoAvatar?.markup(p.avatar,name)||''}${window.repoProfilePhotos?.markup(player.username,p.photo_version)||''}</span>
+    <span class="profile-avatar-glint" aria-hidden="true"></span>
+   </div>
+   <div class="account-profile-copy">
+    <h2 title="${esc(name)}">${esc(name)}</h2>
+    <div class="profile-byline">
+     <p class="account-bio" title="@${esc(player.username)}">@${esc(player.username)}</p>
+     <span class="profile-presence ${p.online?'':'offline'}"><i></i>${esc(presence)}</span>
+    </div>
+    ${p.bio?`<p class="player-bio" title="${esc(p.bio)}">${esc(p.bio)}</p>`:''}
+    <div class="profile-actions">${playerActions(player)}${mutualFriends(player.mutual_friends||[])}</div>
+   </div>
+   ${profileBadge(p,false)}`;
+  const activity=(player.activity||[]).filter(a=>games.some(g=>g.id===a.game)).sort((a,b)=>b.last_played-a.last_played);
+  const total=activity.reduce((sum,a)=>sum+Number(a.played_ms||0),0);
+  const mine=state.socialError?[]:state.social?.activity||[];
+  const rows=activity.slice(0,3).map(a=>profileGameRow(a,games.find(g=>g.id===a.game),compareTime(a,mine.find(m=>m.game===a.game)))).join('');
+  return page(hero,`<div class="profile-columns"><section class="profile-activity">
+   <div class="profile-section-title"><h3>Recent activity</h3>
+    ${activity.length?`<span class="profile-total-time">${profileIcon('clock')} <b>${hours(total)} hrs</b> on record</span>`:''}
+   </div>
+   ${rows?`<div class="profile-recent-games" role="table" aria-label="Recent activity">
+    <div class="profile-game-head" role="row">
+     <span role="columnheader">Game</span><span role="columnheader">Their time</span><span role="columnheader">Your time</span>
+     <span role="columnheader" aria-sort="descending">Last played ${profileIcon('down',14)}</span>
+    </div>${rows}</div>`:
+    `<div class="profile-empty-activity">${profileIcon('clock',24)}<p>No game time recorded yet.</p></div>`}
+   </section></div>`);
  }
  function hub({state,games,filter}){
   const all=state.social?.friends||[],accepted=all.filter(f=>f.status==='accepted'),online=accepted.filter(f=>f.online),pending=all.filter(f=>f.status==='pending'),blocked=state.social?.blocks||[],incoming=pending.filter(f=>f.requester!==state.social?.username?.toLowerCase());

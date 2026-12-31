@@ -539,7 +539,8 @@ function chat({button,drawer,conversation,history,input,composer,friend,close}){
    });
  }
  const watch=new MutationObserver(upgrade);watch.observe(history,{childList:true});upgrade();
- const leave=new MutationObserver(()=>{if(!menu.open||menu.dataset.accountTab!=='friends'||menu.dataset.launcherLibrary==='true'||!conversation.classList.contains('has-peer')||account()!==owner)close()});
+ const openedFrom=menu.dataset.accountTab;
+ const leave=new MutationObserver(()=>{if(!menu.open||menu.dataset.accountTab!==openedFrom||menu.dataset.launcherLibrary==='true'||!conversation.classList.contains('has-peer')||account()!==owner)close()});
  const owner=account();
  leave.observe(menu,{attributes:true,attributeFilter:['open','data-account-tab','data-launcher-library']});
  leave.observe(conversation,{attributes:true,attributeFilter:['class']});
@@ -558,7 +559,7 @@ function chat({button,drawer,conversation,history,input,composer,friend,close}){
  },{capture:true,signal:ctx.signal});
  if(!motion.matches){
    room.animate([{opacity:0},{opacity:1}],{duration:280,easing:'ease-out'});
-   const origin=button.closest('.rf-card'),box=origin?.getBoundingClientRect(),dest=header.getBoundingClientRect();
+   const origin=button.closest('.rf-card,.profile-identity'),box=origin?.getBoundingClientRect(),dest=header.getBoundingClientRect();
    if(box)deco.animate([{transform:'translateY('+(box.top-dest.top)+'px) scale(.91,'+box.height/Math.max(dest.height,1)+')'},{transform:'none'}],{duration:630,easing:'cubic-bezier(.19,.76,.19,1)'});
    composer.animate([{opacity:0,translate:'0 18px'},{opacity:1,translate:'none'}],{duration:425,delay:140,fill:'backwards',easing:'ease-out'})
  }
@@ -569,7 +570,9 @@ function chat({button,drawer,conversation,history,input,composer,friend,close}){
   drawer.close();oldParent.insertBefore(conversation,after?.parentNode===oldParent?after:null);
   wrap.remove();container.insertBefore(drawer,next?.parentNode===container?next:null);
   room.remove();history.querySelector('.rf-welcome')?.remove();
-  if(button.isConnected&&menu.open)button.focus({preventScroll:true})
+  if(button.isConnected&&menu.open)button.focus({preventScroll:true});
+  if(openedFrom==='profile'&&menu.open&&menu.dataset.accountTab===openedFrom&&!motion.matches)
+   stage.animate([{opacity:.5,translate:'0 -4px'},{opacity:1,translate:'none'}],{duration:255,easing:'ease-out'});
  };
 }
 

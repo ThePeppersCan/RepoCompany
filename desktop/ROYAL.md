@@ -1,10 +1,12 @@
 # Repo Company Royal for Windows x64
 
-Version 0.1.53 targets stable sequence 53. The release uses the existing launcher identity, account directory and signed update channel. The Windows executable is not Authenticode signed. The app verifies a separate signed manifest that pins the installer bytes and source commit.
+Version 0.1.54 targets stable sequence 54. The release uses the existing launcher identity, account directory and signed update channel. The Windows executable is not Authenticode signed. The app verifies a separate signed manifest that pins the installer bytes and source commit.
 
-**Keep the installer private until the matching feed is available.** Starting a packaged 0.1.53 client against the 0.1.52 feed will leave the update gate locked. Use isolated development profiles for pre-release checks.
+**Keep the installer private until the matching feed is available.** Starting a packaged 0.1.54 client against the 0.1.53 feed will leave the update gate locked. Use isolated development profiles for pre-release checks.
 
 ## What to check
+
+- Open a player from Friends, search or the sidebar. Check presence, public RepoScore, mutual friends and both playtime columns. Confirm the Friends dropdown opens the removal and blocking confirmations. Try a private player, a failed request, rapid player changes and reduced motion. Use Back to return from a mutual friend and then to the original list.
 
 - The green leaf in either hotbar and the Sprout tile in Toolshed request activation of the registered Windows app. When unavailable, the launcher opens its bundled Sprout homepage. The animation starts at the selected leaf. The house in the native window bar returns to Collection with a 360 ms fade. The covered ribbon pauses until the return. Escape or the close button returns to the previous screen. Both Sprout downloads stay disabled.
 - The shared ribbon eases into the space between the Achievements title and the totals. Selecting badges leaves the grid clear. Interruptible page transitions take 960 ms. Reduced motion applies to the ribbon and the Sprout preview.
@@ -53,4 +55,4 @@ From the repository root, run the catalogue checks with node tools/test-account-
 2. Confirm the current stable version, sequence, immutable URLs, public download route and portal references. If another update has shipped, build a new version and sign a new sequence.
 3. Publish the exact reviewed source commit on the release branch. Use desktop/tools/publish-launcher-release.cjs with the staged installer and signed manifest. Check the public asset bytes before promoting the feed.
 4. Promote the signed release through the existing launcher feed Worker. Preserve historic manifests, add the versioned route and verify the stable feed and Windows download redirect. Do not deploy the whole dashboard from this branch.
-5. On an isolated Windows account, verify the 0.1.52 update, restart, login, game access and Home navigation. A client that has accepted sequence 53 requires a newer signed corrective release for rollback.
+5. On an isolated Windows account, verify the 0.1.53 update, restart, login, game access and Home navigation. A client that has accepted sequence 54 requires a newer signed corrective release for rollback.

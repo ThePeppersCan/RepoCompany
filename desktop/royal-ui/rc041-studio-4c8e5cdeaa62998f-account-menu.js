@@ -22,13 +22,101 @@
  const status=(text,bad=false)=>`<p role="status" class="account-live-status${bad?' is-error':''}">${esc(text)}</p>`;
  const button=(attr,label)=>`<button class="account-soft-button" ${attr}>${label}</button>`;
  function signedOut(){return `${heading('YOUR REPO COMPANY ACCOUNT','Sign in','Sign in with your existing username to see your Repoints and friends.')}<div class="account-signin-actions">${button('data-login','Sign in →')}${button('data-register','Request an account')}</div>`;}
- function profileView(){return viewedName?window.repoProfile.player({player:viewedPlayer,games}):window.repoProfile.render({state,games});}
+// Runs within the account menu closure so profile navigation uses its request guards and routing.
+ const trail=[];
+ let returning=null,viewerState='';
+ function viewerSnapshot(){
+  return JSON.stringify([state.bank?.gp,state.social?.activity,state.socialError,state.social?.friends]);
+ }
+ function shouldRefreshPlayer(){
+  return !viewedName||!viewedPlayer||!state.ready||!state.user||state.error||
+    !content.querySelector('.player-profile')||viewerSnapshot()!==viewerState;
+ }
+ function profileView(){
+  if(viewedName)viewerState=viewerSnapshot();
+  const last=trail.at(-1);
+  return viewedName?window.repoProfile.player({player:viewedPlayer,games,state,target:viewedName,backLabel:last?.label}):window.repoProfile.render({state,games});
+ }
+ function resetPlayer(){
+  trail.length=0;returning=null;viewerState='';
+  viewedName='';viewedPlayer=null;profileRequest++;
+ }
+ function friendProfile(player,library=false){
+  if(!/^[a-zA-Z0-9_-]{3,16}$/.test(player))return;
+  const target=player.toLowerCase();
+  if(viewedName===target)return;
+  if(detail.open)detail.close();
+  const tab=current,prior=viewedName;
+  const label=library?'Back to Library':prior?'Back to @'+prior:'Back to '+(tab==='profile'?'my profile':labels[tab]);
+  const search=content.querySelector('.rf-page input[type="search"]')?.value||'';
+  const entry={tab,prior,label,search,library,scroll:content.scrollTop,target,key:window.navigation?.currentEntry?.key};
+  if(trail.length===24)trail.shift();
+  trail.push(entry);
+  returning=null;
+  history.pushState({scene:'account',returnHash:origin},'',routeURL('account/profile/'+target));
+  open({tab:'profile',player:target,route:false});
+  content.scrollTop=0;content.focus({preventScroll:true});
+ }
+ function restoreView(entry){
+  if(entry.library){dialog.querySelector('#launcher-library-tab')?.click();return;}
+  const input=content.querySelector('.rf-page input[type="search"]');
+  if(input&&entry.search){input.value=entry.search;input.dispatchEvent(new Event('input'));}
+  content.scrollTop=entry.scroll;
+  const link=[...content.querySelectorAll('[data-friend-profile]'),...dialog.querySelectorAll('.royal-roster [data-friend-profile]')]
+   .find(el=>el.dataset.friendProfile.toLowerCase()===entry.target&&el.offsetWidth&&!el.closest('[inert]'));
+  (link||content).focus({preventScroll:true});
+ }
+ // Use the portal's existing Back route so mouse Back and on-screen Back
+ // consume one history entry. Keep only transient list state in memory.
+ window.addEventListener('popstate',()=>{
+  if(!dialog.open||!viewedName)return;
+  const entry=trail.at(-1);
+  if(!entry||entry.key!==window.navigation?.currentEntry?.key){trail.length=0;returning=null;return;}
+  trail.pop();
+  if(entry.prior)returning=entry;
+  else requestAnimationFrame(()=>{if(dialog.open&&!viewedName&&current===entry.tab)restoreView(entry);});
+ },true);
+ function playerBack(){
+  if(trail.length)history.back();
+  else render('friends',{focus:true});
+ }
+ async function loadPlayer(){
+  if(!viewedName||!state.user)return;
+  const target=viewedName,userId=state.user.id,ticket=++profileRequest;profileUser=userId;
+  if(viewedPlayer?.error&&content.querySelector('[data-retry-profile]:disabled')){viewedPlayer=null;render('profile',{route:false});}
+  let result;
+  try{
+   result=await service.api('profile?username='+encodeURIComponent(target));
+   if(result.username?.toLowerCase()!==target)throw Error('This profile is unavailable.');
+  }catch(error){result={error:error.message||'Profile unavailable.'};}
+  if(ticket!==profileRequest||viewedName!==target||state.user?.id!==userId||!dialog.open||current!=='profile')return;
+  if(!returning&&content.querySelector('.player-profile')&&JSON.stringify(result)===JSON.stringify(viewedPlayer))return;
+  const first=!viewedPlayer;
+  viewedPlayer=result;render('profile',{route:false});
+  if(returning){restoreView(returning);returning=null;}
+  if(first&&!(window.RoyalMixer?.motion||matchMedia('(prefers-reduced-motion: reduce)')).matches){
+   for(const bar of content.querySelectorAll('.player-time .profile-meter i')){
+    bar.animate([{transform:'scaleX(0)'},{transform:'none'}],{duration:470,delay:105,fill:'backwards',easing:'cubic-bezier(.24,.74,.22,1)'});
+   }
+   const parts=content.querySelectorAll('.player-portrait,.account-profile-copy,.profile-score,.profile-activity');
+   parts.forEach((node,i)=>node.animate(
+     [{opacity:0,transform:node.matches('.player-portrait')?'scale(.96)':'translateY(7px)'},{opacity:1,transform:'none'}],
+     {duration:345,delay:i*28,fill:'backwards',easing:'cubic-bezier(.22,.79,.22,1)'}));
+  }
+ }
+ dialog.addEventListener('close',()=>{if(!dialog.open)resetPlayer();});
+ dialog.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b)return;
+  b.closest('.player-pop:popover-open')?.hidePopover();
+  if(b.hasAttribute('data-player-back'))playerBack();
+ });
  function achievementsView(){return window.repoProfile.achievements({state,games});}
  function friendsView(){return window.repoProfile.hub({state,games,filter});}
  function settingsView(){const p=audio.preferences();return `<div class="account-section-heading"><h2>Settings</h2></div><div class="account-settings-layout"><div><h3 class="account-settings-label">Audio</h3><div class="account-settings-row"><div><b>Sound</b><p>Mute or unmute the dashboard.</p></div><button class="account-switch" data-mute role="switch" aria-checked="${!p.muted}" aria-label="Dashboard sound"><span></span></button></div>${[['music','Background music'],['effects','Interface sounds'],['disc','Disc sound']].map(([key,label])=>`<label class="account-settings-row account-range"><span><b>${label}</b></span><span class="account-range-control"><input type="range" min="0" max="100" step="5" value="${Math.round(p[key]*100)}" data-mix="${key}" aria-label="${label}"><output>${Math.round(p[key]*100)}%</output></span></label>`).join('')}<div class="account-settings-row"><div><b>Reduced motion</b><p>Follows your device’s accessibility preference.</p></div><span>System</span></div><div class="account-settings-row"><div><b>Private profile</b><p>Only accepted friends can see your avatar, RepoScore and game activity. Pending requests do not grant access.</p></div><button class="account-switch" data-private-profile role="switch" aria-checked="${!!state.social?.profile?.private_profile}" aria-label="Private profile"><span></span></button></div><div class="account-settings-row"><div><b>Appear offline</b><p>Hide your online status and current game from friends.</p></div><button class="account-switch" data-invisible role="switch" aria-checked="${!!state.social?.profile?.invisible}" aria-label="Appear offline"><span></span></button></div></div><aside class="account-settings-aside"><p class="account-eyebrow">PROFILE</p><h3>${esc(name())}</h3>${button('data-edit-profile','Edit profile →')}${button('data-edit-avatar',state.social?.profile?.avatar?'Edit avatar →':'Create avatar →')}<p class="account-section-note">Browse the achievement catalogue from the Achievements tab.</p>${button('data-signout','Sign out')}</aside></div>`;}
  const views={profile:profileView,friends:friendsView,achievements:achievementsView,settings:settingsView};
  function render(tab=current,{route=true,focus=false,background=false}={}){
-  if(route){achievementGame='';viewedName='';viewedPlayer=null;profileRequest++;}
+  if(route){achievementGame='';resetPlayer();}
   if(tab==='progress')tab='achievements';
   current=tabs.includes(tab)?tab:'profile';dialog.dataset.accountTab=current;
   dialog.querySelectorAll('[data-tab][role="tab"]').forEach(b=>{const on=b.dataset.tab===current;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;});
@@ -60,7 +148,7 @@
   achievementGame=['moratales','manager','morogue','comp-run'].includes(game)?game:'';
   if(!dialog.open){opener=document.activeElement;priorTitle=document.title;origin=from||routeOrigin();root.dispatchEvent(new Event('account-opening'));audio.spin(false);dialog.showModal();root.inert=true;document.body.classList.add('account-is-open');if(route)history.pushState({scene:'account',returnHash:origin},'',routeURL('account/'+tab));}
   const target=tab==='profile'&&/^[a-zA-Z0-9_-]{3,16}$/.test(player)&&player.toLowerCase()!==username().toLowerCase()?player.toLowerCase():'';
-  if(viewedName!==target){viewedName=target;viewedPlayer=null;profileRequest++;}
+  if(route||!target){trail.length=0;returning=null;}if(viewedName!==target){viewedName=target;viewedPlayer=null;profileRequest++;}
   alignAccountHeader();render(tab,{route:false});if(route)history.replaceState({scene:'account',returnHash:origin},'',routeURL('account/'+current+(viewedName?'/'+viewedName:achievementGame?'/'+achievementGame:'')));if(viewedName)loadPlayer();dialog.querySelector('.account-back').focus({preventScroll:true});
  }
  function close({route=true}={}){if(!dialog.open||detailBusy||window.repoAvatarStudio?.busy)return;if(document.getElementById('avatar-creator')?.open)document.getElementById('avatar-creator').close();if(detail.open)detail.close();dialog.close();root.inert=false;document.body.classList.remove('account-is-open');if(route){history.pushState({scene:'collection'},'',routeURL('collection'));dispatchEvent(new PopStateEvent('popstate'));}}
@@ -71,19 +159,6 @@
  function showMessage(title,text){showDetail(`<div class="account-achievement-detail"><h2 id="account-detail-title">${esc(title)}</h2><p>${esc(text)}</p></div>`);}
  async function friendAction(action,player){await service.api('friends',{action,username:player});await service.refreshSocial();}
  function addFriend(){showDetail(`<form class="account-profile-form" id="friend-search"><p class="account-eyebrow">ADD A FRIEND</p><h2 id="account-detail-title">Add friend</h2><label>Exact username<input name="username" required minlength="3" maxlength="16" pattern="(?:[A-Za-z0-9_]|-){3,16}" autocomplete="off" placeholder="Player username"></label><button class="account-primary">Find player</button><div id="friend-results" role="status"></div></form>`);detail.querySelector('form').onsubmit=async e=>{e.preventDefault();const result=detail.querySelector('#friend-results');result.textContent='Searching…';try{const value=String(new FormData(e.currentTarget).get('username')).trim();const data=await service.api('search?username='+encodeURIComponent(value));result.innerHTML=data.players.length?data.players.map(p=>`<p><button type="button" data-search-profile="${esc(p.username)}">${esc(p.username)} →</button></p>${button(`type="button" data-send-request="${esc(p.username)}"`,'Send friend request')}`).join(''):'No player found with that username.';result.querySelector('[data-search-profile]')?.addEventListener('click',e=>friendProfile(e.currentTarget.dataset.searchProfile));result.querySelector('[data-send-request]')?.addEventListener('click',async e=>{e.currentTarget.disabled=true;try{await friendAction('request',e.currentTarget.dataset.sendRequest);result.textContent='Friend request sent.';}catch(error){result.textContent=error.message;}});}catch(error){result.textContent=error.message;}};}
- async function loadPlayer(){
-  if(!viewedName||!state.user)return;
-  const target=viewedName,userId=state.user.id,ticket=++profileRequest;profileUser=userId;
-  let result;try{result=await service.api('profile?username='+encodeURIComponent(target));}catch(error){result={error:error.message};}
-  if(ticket!==profileRequest||viewedName!==target||state.user?.id!==userId||!dialog.open)return;
-  viewedPlayer=result;render('profile',{route:false});
- }
- function friendProfile(player){
-  if(!/^[a-zA-Z0-9_-]{3,16}$/.test(player))return;
-  if(detail.open)detail.close();
-  history.pushState({scene:'account',returnHash:origin},'',routeURL('account/profile/'+player.toLowerCase()));
-  open({tab:'profile',player,route:false});content.scrollTop=0;content.focus({preventScroll:true});
- }
  function confirmFriend(action,player){showDetail(`<div class="account-achievement-detail"><h2 id="account-detail-title">${action==='block'?'Block':'Remove'} ${esc(player)}?</h2><p>${action==='block'?'This removes the friendship and prevents further friend requests between you.':'They will be removed from your Friends list.'}</p><p id="friend-action-feedback" role="status"></p><button class="account-primary" id="confirm-friend-action">${action==='block'?'Block player':'Remove friend'}</button></div>`);detail.querySelector('#confirm-friend-action').onclick=async e=>{e.currentTarget.disabled=true;try{await friendAction(action,player);detail.close();}catch(error){detail.querySelector('#friend-action-feedback').textContent=error.message;e.target.disabled=false;}};}
  dialog.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;try{
   if(b.matches('.account-back,.account-return'))return close();if(b.dataset.tab)return render(b.dataset.tab,{focus:b.hasAttribute('role')});
@@ -93,8 +168,8 @@
   if(b.hasAttribute('data-add-friend'))return addFriend();
   if(b.dataset.filter){filter=b.dataset.filter;return render();}
   if(b.dataset.friendAction){b.disabled=true;return await friendAction(b.dataset.friendAction,b.dataset.player);}
-  if(b.dataset.friendProfile)return friendProfile(b.dataset.friendProfile);
-  if(b.hasAttribute('data-retry-profile'))return loadPlayer();
+  if(b.dataset.friendProfile)return friendProfile(b.dataset.friendProfile,b.dataset.fromLibrary==='true');
+  if(b.hasAttribute('data-retry-profile')){b.disabled=true;return loadPlayer();}
   if(b.dataset.removeFriend)return confirmFriend('remove',b.dataset.removeFriend);
   if(b.dataset.blockPlayer)return confirmFriend('block',b.dataset.blockPlayer);
   if(b.hasAttribute('data-private-profile')){if(!state.social)throw Error('Your profile is not available. Try again.');b.disabled=true;await service.api('privacy',{privateProfile:!state.social.profile.private_profile});return await service.refreshSocial();}
@@ -108,7 +183,7 @@
  const mute=document.querySelector('[data-audio]');function syncMute(){const on=mute.getAttribute('aria-pressed')==='true';dialog.querySelector('.account-audio').setAttribute('aria-label',on?'Unmute audio':'Mute audio');dialog.querySelector('.account-waves').style.opacity=on?0:1;dialog.querySelector('[data-mute]')?.setAttribute('aria-checked',String(!on));}
  new MutationObserver(syncMute).observe(mute,{attributes:true,attributeFilter:['aria-pressed']});syncMute();
  addEventListener('repo-achievement-state',()=>{if(dialog.open&&current==='profile'&&!viewedName)render(current,{route:false});});
- addEventListener('repo-account-state',()=>{if(profileUser!==state.user?.id){viewedPlayer=null;profileRequest++;profileUser=state.user?.id;}if(dialog.open){render(current,{route:false});if(viewedName)loadPlayer();}});
+ addEventListener('repo-account-state',()=>{if(profileUser!==state.user?.id){trail.length=0;returning=null;viewedPlayer=null;profileRequest++;profileUser=state.user?.id;}if(dialog.open){if(shouldRefreshPlayer())render(current,{route:false});if(viewedName)loadPlayer();}});
  function openAchievements(game=''){
   const returnHash=dialog.open?origin:routeOrigin();
   const target=['moratales','manager','morogue','comp-run'].includes(game)?game:'';

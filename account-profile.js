@@ -50,7 +50,7 @@
   const value=ready?`<span><b>${fmt(summary.unlocked)}</b> / ${fmt(summary.total)}</span><span class="profile-meter" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,100*summary.unlocked/summary.total))}%"></i></span>`:'View awards';
   return `<button class="profile-achievement-link" data-open-achievements="${esc(game.id)}" aria-label="${esc(game.name)} · ${label}">${value}</button>`;
  }
- function profileGameRow(activity,game){
+ function profileGameRow(activity,game,comparison=null){
   const date=lastPlayed(activity.last_played,true);
   return `<article class="profile-recent-game" role="row">
    <div role="cell" class="profile-game-cell">
@@ -58,14 +58,29 @@
      <span class="profile-game-description"><b>${esc(game.name)}</b><small>${esc(game.genre)}</small></span>
     </button>
    </div>
-   <div role="cell" class="profile-playtime"><b>${hours(activity.played_ms)}</b> hrs</div>
-   <div role="cell" class="profile-achievement-line">${profileProgress(game)}</div>
+   ${comparison??`<div role="cell" class="profile-playtime"><b>${hours(activity.played_ms)}</b> hrs</div>
+   <div role="cell" class="profile-achievement-line">${profileProgress(game)}</div>`}
    <div role="cell" class="profile-last-played"><span>${date||'—'}</span>${profileIcon('next')}</div>
   </article>`;
  }
  function profileFriends(state){
   const friends=(state.social?.friends||[]).filter(f=>f.status==='accepted').sort((a,b)=>Number(b.online)-Number(a.online)||a.username.localeCompare(b.username));
   return `<section><div class="profile-section-title"><h3>Friends <span>${friends.length}</span></h3><button data-tab="friends">View all →</button></div>${friends.length?`<div class="profile-friends">${friends.slice(0,5).map(friend=>friendItem(friend,true)).join('')}</div>`:`<p class="profile-sidebar-note"></p><button class="account-soft-button" data-add-friend>+ Add friend</button>`}</section>`;
+ }
+ function profileBadge(profile,own=true){
+  return `<div class="profile-score">
+     <${own?'button':'div'} class="royal-badge" ${own?`data-tab="achievements" aria-label="View achievements, ${profile?fmt(profile.repo_score):'—'} RepoScore"`:''}>
+      <svg class="royal-insignia" viewBox="-31 -4 162 108" aria-hidden="true">
+       <use class="rw-orbit" href="account-assets/royal-wibs.svg#rw-orbit"/>
+       <use class="rw-crown" href="account-assets/royal-wibs.svg#rw-crown"/>
+       <use class="rw-ear-left" href="account-assets/royal-wibs.svg#rw-ear-left"/>
+       <use class="rw-ear-right" href="account-assets/royal-wibs.svg#rw-ear-right"/>
+       <use class="rw-face" href="account-assets/royal-wibs.svg#rw-face"/>
+       <use class="rw-eyes" href="account-assets/royal-wibs.svg#rw-eyes"/>
+      </svg>
+      <strong>${profile?fmt(profile.repo_score):'—'}</strong><span>RepoScore</span>
+     </${own?'button':'div'}>
+    </div>`;
  }
  function render({state,games}){
   const profile=state.social?.profile,name=profile?.display_name||state.character?.username||'';
@@ -100,19 +115,7 @@
       <button class="profile-edit" data-edit-avatar>${profile?.avatar?'Edit avatar':'Create avatar'}</button>
      </div>
     </div>
-    <div class="profile-score">
-     <button class="royal-badge" data-tab="achievements" aria-label="View achievements, ${profile?fmt(profile.repo_score):'—'} RepoScore">
-      <svg class="royal-insignia" viewBox="-31 -4 162 108" aria-hidden="true">
-       <use class="rw-orbit" href="account-assets/royal-wibs.svg#rw-orbit"/>
-       <use class="rw-crown" href="account-assets/royal-wibs.svg#rw-crown"/>
-       <use class="rw-ear-left" href="account-assets/royal-wibs.svg#rw-ear-left"/>
-       <use class="rw-ear-right" href="account-assets/royal-wibs.svg#rw-ear-right"/>
-       <use class="rw-face" href="account-assets/royal-wibs.svg#rw-face"/>
-       <use class="rw-eyes" href="account-assets/royal-wibs.svg#rw-eyes"/>
-      </svg>
-      <strong>${profile?fmt(profile.repo_score):'—'}</strong><span>RepoScore</span>
-     </button>
-    </div>
+    ${profileBadge(profile)}
    </section>
    <div class="profile-columns">
     <section class="profile-activity">

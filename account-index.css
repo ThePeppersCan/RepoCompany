@@ -37,7 +37,7 @@ body:has(>#sprout-preview[open]:not([data-leaving])) #account-menu .profile-avat
   scrollbar-gutter:auto;scrollbar-width:thin;scrollbar-color:#e6c18935 transparent;
 }
 #account-menu.royal-index>.account-content{position:relative;z-index:1;margin:0 0 0 var(--rail);min-width:0;overscroll-behavior:contain}
-#account-menu.royal-index.royal-owner>#account-content,#account-menu.royal-index .silk-ghost:has(.profile-page:not(.player-profile)){padding:0}
+#account-menu.royal-index>#account-content:has(>.profile-page),#account-menu.royal-index .silk-ghost:has(.profile-page){padding:0}
 #account-menu.royal-index .silk-ghost{position:absolute;inset:0;overflow:hidden;z-index:1;pointer-events:none}
 #account-menu.royal-index .profile-sidebar:empty{display:none!important}
 #account-menu.royal-index .account-footer{height:var(--royal-foot);min-height:var(--royal-foot);padding:0 clamp(24px,3.6vw,74px) 0 27px;position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ri-rule)}

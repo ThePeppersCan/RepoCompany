@@ -92,6 +92,10 @@ window.RoyalSilk=class RoyalSilk{
      return cloth([[-55,111],[276,118],[399,-32+17*d],[645,53+10*a],[891,138+20*a-17*d],[1093,14+b*11],[1306,-11]].map(([x,h])=>[x,h*y]),65*y,.62,1,band);
    }
    const y=band/251;
+   if(key==='player'){
+     // Let the fold rise beyond the controls, then fall behind the crest.
+     return cloth([[-88,213],[270,303+16*d],[460,254+18*a],[690,107+13*b],[920,-40+26*b-18*a],[1050,188+10*d],[1310,110]].map(([x,h])=>[x,h*y]),93*y,.73,1,band);
+   }
    return cloth([[-88,230],[337,331+16*a],[562,-62+21*d],[809,53+14*b],[1056,168+28*b-21*d],[1138,221],[1300,-23]].map(([x,h])=>[x,h*y]),121*y,.72,1,band);
  }
 

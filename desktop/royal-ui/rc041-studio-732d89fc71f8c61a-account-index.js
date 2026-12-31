@@ -134,7 +134,7 @@
       dialog.classList.toggle('royal-owner',!!own);
       layout();
       if(!user)silk.stop();
-      else silk.show(key,panel,()=>panel.querySelector('.profile-identity,.rf-head,.a-top')?.offsetHeight||({library:201,achievements:160,friends:127,settings:132}[key]||166));
+      else silk.show(panel.querySelector('.player-profile')?'player':key,panel,()=>panel.querySelector('.profile-identity,.rf-head,.a-top')?.offsetHeight||({library:201,achievements:160,friends:127,settings:132}[key]||166));
     }
     // The preload selects Library by changing data-launcher-library. Observe only
     // route changes and direct panel replacements, not avatar/slider mutations.
@@ -142,6 +142,8 @@
     // Let the launcher deactivate its panel before the menu opens the player.
     friends.addEventListener('click',event=>{
       if(dialog.dataset.launcherLibrary==='true' && event.target.closest('[data-friend-profile],[data-add-friend]')){
+        const player=event.target.closest('[data-friend-profile]');
+        if(player)player.dataset.fromLibrary='true';
         nav.querySelector('[data-tab="profile"]')?.click();
       }
     },true);
