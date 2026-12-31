@@ -1,14 +1,14 @@
 # Repo Company Royal for Windows x64
 
-Version 0.1.50 targets stable sequence 50. The release uses the existing launcher identity, account directory and signed update channel. The Windows executable is not Authenticode signed. The app verifies a separate signed manifest that pins the installer bytes and source commit.
+Version 0.1.51 targets stable sequence 51. The release uses the existing launcher identity, account directory and signed update channel. The Windows executable is not Authenticode signed. The app verifies a separate signed manifest that pins the installer bytes and source commit.
 
-**Keep the installer private until the matching feed is available.** Starting a packaged 0.1.50 client against the 0.1.48 feed will leave the update gate locked. Use isolated development profiles for pre-release checks.
+**Keep the installer private until the matching feed is available.** Starting a packaged 0.1.51 client against the 0.1.50 feed will leave the update gate locked. Use isolated development profiles for pre-release checks.
 
 ## What to check
 
 - The green leaf in either hotbar and the Sprout tile in Toolshed request activation of the registered Windows app. When unavailable, the launcher opens its bundled Sprout homepage. The animation starts at the selected leaf. The house in the native window bar returns to Collection with a 360 ms fade. The covered ribbon pauses until the return. Escape or the close button returns to the previous screen. Both Sprout downloads stay disabled.
 - The shared ribbon eases into the space between the Achievements title and the totals. Selecting badges leaves the grid clear. Interruptible page transitions take 960 ms. Reduced motion applies to the ribbon and the Sprout preview.
-- Settings opens on Account. Expand Windows launcher under the account card for native controls. Appearance includes the Friends card editor. Edits remain pending locally until the backend is present and the user saves them.
+- Settings opens on Account. Expand Windows launcher under the account card for native controls. Appearance includes the Friends card editor. An unsaved edit survives a delayed load. Retry a failed save with the backend available.
 - Craftydd keeps its playtest access checks. Hovering reveals the scene with the original wordmark and no extra caption.
 - Maintenance shows disk space and three apps. Only RIV 0.9.0 has a download. It saves the Windows installer to a new filename, checks the size and SHA-256, and never runs it. Release details refer to the bundled catalogue. The automatic updates preference is saved for future installations. Toolshed currently has no background installer.
 
@@ -47,8 +47,8 @@ From the repository root, run the catalogue checks with node tools/test-account-
 
 ## Release order
 
-1. Follow workers/friend-cards/README.md for the additive D1 migration and exact-route Worker. Test with two accepted friends, an unrelated account and a block before promotion.
+1. The Friends Worker and its migration shipped with 0.1.50. Confirm its existing endpoint. Test with two accepted friends, an unrelated account and a block before promotion.
 2. Confirm the current stable version, sequence, immutable URLs, public download route and portal references. If another update has shipped, build a new version and sign a new sequence.
 3. Publish the exact reviewed source commit on the release branch. Use desktop/tools/publish-launcher-release.cjs with the staged installer and signed manifest. Check the public asset bytes before promoting the feed.
 4. Promote the signed release through the existing launcher feed Worker. Preserve historic manifests, add the versioned route and verify the stable feed and Windows download redirect. Do not deploy the whole dashboard from this branch.
-5. On an isolated Windows account, verify the 0.1.48 update, restart, login, game access and Home navigation. A client that has accepted sequence 50 requires a newer signed corrective release for rollback.
+5. On an isolated Windows account, verify the 0.1.50 update, restart, login, game access and Home navigation. A client that has accepted sequence 51 requires a newer signed corrective release for rollback.

@@ -1,4 +1,9 @@
 /* Index shell. Keep the launcher-owned hotbar and Library panel in their original DOM. */
+html[data-repo-surface-hidden="true"] #studio-snow>div,
+html[data-repo-surface-hidden="true"] #account-menu .profile-avatar-glint::after,
+body:has(>#sprout-preview[open]:not([data-leaving])) #account-menu .profile-avatar-glint::after {
+  animation-play-state:paused!important;
+}
 #account-menu.royal-index {
   --rail:0px;--royal-top:124px;--royal-foot:56px;
   --royal-hero:clamp(205px,27.9vh,278px);

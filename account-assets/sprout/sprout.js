@@ -28,10 +28,15 @@
   }
   window.addEventListener('scroll',refresh,{passive:true});
   window.addEventListener('resize',refresh);
-  track();
+  refresh();
 
   function closeMenu() { menu.setAttribute('aria-expanded','false'); }
-  menu.addEventListener('click',() => menu.setAttribute('aria-expanded',String(menu.getAttribute('aria-expanded')!=='true')));
+  menu.addEventListener('click',event => {
+    const opening = menu.getAttribute('aria-expanded') !== 'true';
+    menu.setAttribute('aria-expanded',String(opening));
+    if (opening && !event.detail) nav[0]?.focus({preventScroll:true});
+  });
+  matchMedia('(max-width:700px)').addEventListener('change',closeMenu);
   document.addEventListener('click',e => { if (!menu.contains(e.target)) closeMenu(); });
   document.addEventListener('focusin',e => { if (!e.target.closest('.mast')) closeMenu(); });
   document.addEventListener('keydown',e => {
@@ -47,19 +52,73 @@
   // browsing session or user preferences are passed into this demonstration.
   const clock = one('time');
   function setTime() {
-    clock.textContent = new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+    const now=new Date();
+    clock.textContent=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
   }
-  setTime();
-  setInterval(setTime,15000);
+  const launcher = root.classList.contains('launcher');
+  const canvas = one('canvas');
+  const product = one('.product');
   const motion = one('.motion');
-  let paused = false;
-  let scene;
-  if(root.classList.contains('launcher'))window.addEventListener('message',event=>{
-    if(event.source!==parent||event.data!=='sprout:leaving')return;
-    // Keep the last canvas frame and current hero pose through the exit fade.
-    scene?.destroy();
-    for(const animation of document.getAnimations()){
-      if(animation.timeline===document.timeline&&animation.playState==='running')animation.pause();
+  let paused = false, leaving = false, hidden = false;
+  let entered = !launcher, settled = !launcher || reduce();
+  let scene, selected = 'aurora', clockTimer;
+  // The original thumbnail is already under the canvas. Wait until both
+  // reveals settle before preparing the first live frame.
+  function startScene() {
+    if (!entered || !settled || hidden || document.hidden || leaving || canvas.hidden) return;
+    try {
+      if (!scene) scene=window.SproutScene.mount(canvas,
+        {scene:selected, motion:!reduce() && !paused, preview:true, speed:1, intensity:1, pauseIdle:true});
+      else scene.update({scene:selected, motion:!paused && !reduce()});
+    } catch {
+      canvas.hidden=true;
+      motion.hidden=true;
+    }
+  }
+  function settle(e) {
+    if (e.target!==product || e.animationName!=='arrive') return;
+    settled=true;
+    startScene();
+  }
+  product.addEventListener('animationend',settle);
+  product.addEventListener('animationcancel',settle);
+  function visibility() {
+    const suspended = hidden || document.hidden || leaving;
+    root.toggleAttribute('data-suspended',suspended);
+    clearInterval(clockTimer);
+    scene?.suspend(suspended);
+    if (suspended) return;
+    setTime();
+    clockTimer=setInterval(setTime,15000);
+    startScene();
+  }
+  document.addEventListener('visibilitychange',visibility);
+  visibility();
+  if(launcher)window.addEventListener('message',event=>{
+    if(event.source!==parent || leaving)return;
+    switch(event.data) {
+      case 'sprout:entered':
+        entered=true;
+        startScene();
+        break;
+      case 'sprout:hidden':
+      case 'sprout:visible':
+        hidden=event.data==='sprout:hidden';
+        visibility();
+        break;
+      case 'sprout:reduce':
+      case 'sprout:animate':
+        root.toggleAttribute('data-reduced',event.data==='sprout:reduce');
+        reflectMotion();
+        break;
+      case 'sprout:leaving':
+        leaving=true;
+        clearInterval(clockTimer);
+        scene?.destroy();
+        for(const animation of document.getAnimations()){
+          if(animation.timeline===document.timeline&&animation.playState==='running')animation.pause();
+        }
+        break;
     }
   });
   function reflectMotion() {
@@ -67,27 +126,23 @@
     const label = paused ? 'Play animations' : 'Pause animations';
     motion.title = label;
     motion.setAttribute('aria-label',label);
-    scene?.update({motion:!paused && !reduce()});
-    if (paused || reduce()) all('.waiting').forEach(el=>el.classList.remove('waiting'));
+    if (paused || reduce()) {
+      settled=true;
+      for (const animation of canvas.getAnimations()) animation.cancel();
+      all('.waiting').forEach(el=>el.classList.remove('waiting'));
+    }
+    startScene();
   }
   motion.addEventListener('click',() => { paused = !paused; reflectMotion(); });
   reduced.addEventListener('change',reflectMotion);
   function selectScene(button) {
-    const name=button.dataset.scene;
+    selected=button.dataset.scene;
     all('[data-scene]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
-    const canvas=one('canvas');
     one('.newtab').style.backgroundImage='url("'+button.querySelector('img').src+'")';
-    try {
-      if (!scene) scene=window.SproutScene.mount(canvas,
-        {scene:name, motion:!reduce() && !paused, preview:true, speed:1, intensity:1, pauseIdle:true});
-      else scene.update({scene:name});
-    } catch {
-      canvas.hidden=true;
-      motion.hidden=true;
-    }
+    settled=true;
+    startScene();
   }
   all('[data-scene]').forEach(button=>button.addEventListener('click',()=>selectScene(button)));
-  selectScene(one('[data-scene="aurora"]'));
 
   const flowCopy=one('#explain');
   const flowText=flowCopy.textContent;
@@ -109,11 +164,10 @@
         show.unobserve(entry.target);
       }
     },{rootMargin:'0px 0px -4% 0px'});
-    for (const section of all('.reveal')) {
-      if(section.getBoundingClientRect().top>innerHeight) {
-        section.classList.add('waiting');
-        show.observe(section);
-      }
+    const belowFold=all('.reveal').filter(section=>section.getBoundingClientRect().top>innerHeight);
+    for (const section of belowFold) {
+      section.classList.add('waiting');
+      show.observe(section);
     }
   }
 })();

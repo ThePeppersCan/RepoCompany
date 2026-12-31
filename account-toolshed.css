@@ -21,6 +21,16 @@ button.repo-sprout:focus-visible,#sprout-preview button:focus-visible{outline:2p
 /* A fullscreen page already covers the portal. The global dialog blur
    would soften Home during the fade and snap clear on the last frame. */
 #sprout-preview::backdrop{background:transparent;backdrop-filter:none}
+#account-menu.royal-index.rt-arriving[open]::backdrop{background:transparent;backdrop-filter:none}
+#account-menu.royal-index.rt-arriving[open]{animation:rt-enter-shell .46s cubic-bezier(.22,.72,.2,1) both}
+#account-menu.royal-index.rt-arriving .royal-field{animation:rt-enter-gold .72s cubic-bezier(.23,.76,.23,1) both}
+#account-menu.royal-index.rt-arriving .rt-page{animation:rt-enter-page .5s .04s cubic-bezier(.21,.76,.23,1) both}
+@keyframes rt-enter-shell{from{opacity:0}to{opacity:1}}
+@keyframes rt-enter-page{from{opacity:0;transform:translateX(15px)}to{opacity:1;transform:none}}
+@keyframes rt-enter-gold{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){
+  #account-menu.royal-index.rt-arriving[open],#account-menu.royal-index.rt-arriving :is(.royal-field,.rt-page){animation:none}
+}
 #sprout-preview iframe{display:block;border:0;width:100%;height:100%}
 #sprout-preview button{
   position:absolute;z-index:1;margin:0;top:18px;right:max(26px,calc((100% - 1470px)/2));height:40px;width:40px;

@@ -13,7 +13,7 @@ window.RoyalSilk=class RoyalSilk{
  const part=()=>window.RoyalMixer?.tab?.()??3;
  let panel=null,band=250,rail=658,seat=300,forge=340,gap=[355,802,0,0],effect,readHeader;
  const canvas=document.createElement('canvas');
- canvas.width=W;canvas.height=H;canvas.setAttribute('aria-hidden','true');field.append(canvas);
+ canvas.width=canvas.height=1;canvas.setAttribute('aria-hidden','true');field.append(canvas);
  const ctx=canvas.getContext('2d');
  const covered=()=>!!document.querySelector('#sprout-preview[open]:not([data-leaving])');
  let underSprout=covered();
@@ -132,9 +132,14 @@ window.RoyalSilk=class RoyalSilk{
  for(const [f,c] of [[0,'#19231c'],[.34,'#27291f'],[.72,'#382f20'],[1,'#222218']])outline.addColorStop(f,c);
  const ambient=ctx.createRadialGradient(788,83,0,788,83,417);
  ambient.addColorStop(0,'#eda55423');ambient.addColorStop(1,'#ae7e3500');
+ let dirtyHeight=0;
  function paint(shape,values,t,u){
    const [width,light,fade,height,back,inset]=values;
-   ctx.clearRect(0,0,W,H);
+   // Once the ribbon settles in a header, the rest of the canvas is blank.
+   // The previous extent must also be cleared on the last travelling frame.
+   const extent=height>1&&fade===1?Math.ceil(height)+1:H;
+   ctx.clearRect(0,0,W,max(extent,dirtyHeight));
+   dirtyHeight=extent;
    if(!light)return;
    ctx.save();
    if(height>1){
@@ -201,7 +206,7 @@ window.RoyalSilk=class RoyalSilk{
    lane(guide,1.24,.91);
    const seeds=36;
    ctx.fillStyle='#ffd995';
-   for(let j=1;j<seeds;j++){
+   for(let j=1;inset<1&&j<seeds;j++){
      const f=(j*.618034+t*.003)%1;
      const [x,y]=samplePose(shape,f),k=.5+.5*cos(t*.82+j*13.168);
      const yy=y+sin(j*62.13+.39*t)*(45+width*.89);
@@ -214,8 +219,24 @@ window.RoyalSilk=class RoyalSilk{
  }
 
  const thread={
-   key:null,shape:null,values:null,route:null,raf:0,time:0,last:0,seat:300,sub:3,
-   wake(){if(!this.raf&&!paused())this.raf=requestAnimationFrame(this.draw)},
+   key:null,shape:null,values:null,route:null,raf:0,alarm:0,time:0,last:0,seat:300,sub:3,
+   wake(){
+     if(this.alarm){clearTimeout(this.alarm);this.alarm=0}
+     if(!this.raf&&!paused())this.raf=requestAnimationFrame(this.draw);
+   },
+   sleep(){
+     if(this.alarm)clearTimeout(this.alarm);
+     if(this.raf)cancelAnimationFrame(this.raf);
+     this.alarm=this.raf=0;
+   },
+   next(){
+     // Travel at display rate. At rest, skip callbacks between 30 Hz paints
+     // instead of waking on every refresh of a high refresh-rate display.
+     if(this.route){this.wake();return}
+     const wait=28-(performance.now()-this.last);
+     if(wait>1)this.alarm=setTimeout(()=>{this.alarm=0;this.wake()},wait);
+     else this.wake();
+   },
    begin(key,travel,duration=FLOW_LENGTH){
      const changing=this.key!==key;
      if(changing)this.seat=seat;
@@ -256,7 +277,7 @@ window.RoyalSilk=class RoyalSilk{
        this.route=null;
        if(!this.values[1])return;
      }
-     if(!reduceMotion.matches)this.wake();
+     if(!reduceMotion.matches)this.next();
    }
  };
  thread.draw=thread.draw.bind(thread);
@@ -287,6 +308,7 @@ window.RoyalSilk=class RoyalSilk{
    else changes.observe(panel,{subtree:true,attributes:true,attributeFilter:['aria-pressed','data-mix-tab']});
  }
  this.show=(key,next,getHeader)=>{
+   if(canvas.width!==W){canvas.width=W;canvas.height=H}
    const changed=thread.key!==key||next!==panel,travel=!!panel&&changed&&!reduceMotion.matches&&!paused();
    if(panel!==next){
      panel?.removeEventListener('scroll',align);
@@ -309,11 +331,11 @@ window.RoyalSilk=class RoyalSilk{
    resize.disconnect();changes.disconnect();effect?.cancel();
    panel?.removeEventListener('scroll',align);
    panel=null;thread.key=thread.shape=thread.values=thread.route=null;
-   cancelAnimationFrame(thread.raf);thread.raf=thread.last=0;
-   ctx.clearRect(0,0,W,H);
+   thread.sleep();thread.last=0;
+   if(canvas.width!==1)canvas.width=canvas.height=1;
  };
  const visibility=()=>{
-   if(paused()){cancelAnimationFrame(thread.raf);thread.raf=0}
+   if(paused())thread.sleep();
    else{thread.last=0;align()}
  };
  document.addEventListener('visibilitychange',visibility);

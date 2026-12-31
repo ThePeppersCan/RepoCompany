@@ -37,6 +37,18 @@ test('isolated preload starts hidden before website scripts and relays only expl
   ]);
 });
 
+test('a hidden surface suspends decoration without changing foreground or inbox state', () => {
+  const h = preload(), signal = h.handlers.get('launcher:portal-surface');
+  signal({},false);
+  assert.equal(h.document.documentElement.dataset.repoSurfaceHidden,'true');
+  signal({},'true');
+  assert.equal(h.document.documentElement.dataset.repoSurfaceHidden,'true');
+  signal({},true);
+  assert.equal(h.document.documentElement.dataset.repoSurfaceHidden,'false');
+  assert.equal(h.document.documentElement.dataset.repoPortalVisible,'false');
+  assert.equal(h.events.length,1);
+});
+
 test('the initial visibility marker is installed when the parser creates html, without waiting for DOMContentLoaded', () => {
   const h = preload({ rootReady: false });
   assert.equal(h.events.length, 0); assert.equal(h.observers.length, 1);

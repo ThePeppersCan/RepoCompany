@@ -25,7 +25,9 @@ function portal() {
   }
   const controls = new Element(), dialog = new Element(), section = new Element();
   dialog.dataset.accountTab = 'settings';
-  section.querySelector = selector => selector === '#launcher-client-controls' ? controls : new Element();
+  const check = new Element(), restart = new Element();
+  const client = { '#launcher-client-controls': controls, '#launcher-client-check': check, '#launcher-client-restart': restart };
+  section.querySelector = selector => client[selector] || new Element();
   const nodes = {
     'account-menu': dialog, 'account-content': new Element(), 'launcher-update-settings': section,
     'launcher-account-style': new Element(), 'launcher-library-tab': new Element()
@@ -53,13 +55,30 @@ function portal() {
     for (const listener of clicks) listener({ target, isTrusted, preventDefault() {}, stopImmediatePropagation() {} });
   }
   return {
-    dialog, requests, click, buttons: () => controls.children,
+    dialog, requests, click, check, restart, buttons: () => controls.children,
+    update: launcherUpdate => ipc.get('launcher:state')({}, { launcherUpdate }),
     send: account => ipc.get('launcher:state')({}, { account }),
     render: () => timers.splice(0).forEach(callback => callback())
   };
 }
 
 const allowed = { status: 'online', canPlayCraftydd: true };
+test('Settings disables launcher actions until the native request settles, even before a state event', async () => {
+  for (const [button, action] of [['check', 'launcher-update'], ['restart', 'launcher-restart']]) {
+    const h = portal();
+    h.update({ status: 'ready', canRestart: true }); h.render();
+    assert.equal(h[button].disabled, false);
+    h.click(h[button]); h.render();
+    assert.equal(h[button].disabled, true);
+    assert.deepEqual(h.requests[0].args, ['launcher:portal', action, undefined]);
+    h.requests[0].resolve();
+    await new Promise(setImmediate); h.render();
+    assert.equal(h[button].disabled, false);
+    h.update({ status: 'downloading', canRestart: false }); h.render();
+    assert.equal(h[button].disabled, true);
+  }
+});
+
 test('only explicit native permission on an online account adds one Craftydd button in client settings', () => {
   const h = portal();
   for (const account of [

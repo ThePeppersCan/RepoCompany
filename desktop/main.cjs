@@ -47,7 +47,7 @@ const { SunoPlayback } = require('./lib/suno-playback.cjs');
 let sunoPlayback;
 let companionState = mediaControls.empty();
 let workspaceView = 'wibs';
-let messageOverlay = false, portalNavigation = false, socialState = emptySocialState(), portalViewVisible = false, lastPortalVisibility = null;
+let messageOverlay = false, portalNavigation = false, socialState = emptySocialState(), portalViewVisible = false, lastPortalVisibility = null, lastPortalSurface = null;
 let mediaPermissions = null, mediaAccountId = null;
 let launcherCheckTimer = null, launcherReconnectTimer = null, launcherCheckPending = null, lastLauncherCheck = 0, previousConnectionStatus = null;
 let launcherQuitPending = null, launcherQuitFinished = false, launcherRestartRequested = false;
@@ -203,6 +203,14 @@ function isPortalVisible() {
 function pollBackgroundMessages(){if(!quitting&&account?.state.status==='online'&&!isPortalVisible())activePortal()?.send('launcher:background-messages');}
 function notifyPortalVisibility(force = false) {
   const visible = isPortalVisible();
+  // An unfocused window may still be on screen. Only suspend the remaining
+  // decorative layers when the surface is actually hidden or minimized.
+  const displayed = visible || !!(portalViewVisible && portalReady && activePortal() &&
+    windowContents(mainWindow) && mainWindow.isVisible?.() && !mainWindow.isMinimized?.());
+  if (force || displayed !== lastPortalSurface) {
+    lastPortalSurface = displayed;
+    activePortal()?.send('launcher:portal-surface', displayed);
+  }
   if (force || visible !== lastPortalVisibility) {
     lastPortalVisibility = visible;
     // The portal intentionally keeps running for calls and account services.

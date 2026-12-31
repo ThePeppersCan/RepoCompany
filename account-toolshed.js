@@ -74,8 +74,22 @@
     el.addEventListener('click',()=>{
       const menu=document.getElementById('account-menu');
       const tab=menu?.querySelector('#account-tab-toolshed');
-      if(menu?.open&&tab)tab.click();
-      else window.accountMenu?.open({tab:'toolshed'});
+      if(menu?.open&&tab){tab.click();return}
+      const enter=scope==='home'&&menu&&!menu.open&&!window.RoyalMixer?.motion.matches;
+      if(enter)menu.classList.add('rt-arriving');
+      window.accountMenu?.open({tab:'toolshed'});
+      if(enter){
+        if(!menu.open){menu.classList.remove('rt-arriving');return}
+        // A fresh dialog has no preceding ribbon to interpolate from.
+        // Reveal the surface first and let the gold fold settle behind it.
+        const group=menu.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith('rt-enter-'));
+        const end=()=>{
+          menu.removeEventListener('close',end);
+          menu.classList.remove('rt-arriving');
+        };
+        menu.addEventListener('close',end,{once:true});
+        Promise.allSettled(group.map(a=>a.finished)).then(end);
+      }
     });
     return el;
   }
@@ -259,7 +273,7 @@
     page.setAttribute('aria-labelledby','rt-title');
     page.innerHTML=`<header class="rt-head"><h2 id="rt-title">Toolshed</h2>
       <div><button type="button" data-detail-button="downloads">${icon('download')}Downloads</button>
-      <button class="rt-check" type="button" data-check>${icon('check',16)}Release details</button></div>
+      <button class="rt-check" type="button" data-check data-detail-button="updates">${icon('check',16)}Release details</button></div>
     </header>
     <div class="rt-system">
       <button type="button" class="rt-storage" data-detail-button="location">
@@ -329,11 +343,9 @@
     const from=trigger?.closest('.repo-sprout,[data-open-sprout]')?.getBoundingClientRect();
     const x=from?from.left+from.width/2:innerWidth*.8;
     const y=from?from.top+from.height/2:40;
-    const radius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))+24;
-    const circle=r=>'circle('+r+'px at '+x+'px '+y+'px)';
     const cleanup=new AbortController();
     const {signal}=cleanup;
-    let destination='',opening,exitTimer;
+    let destination='',opening,exitTimer,entered=motion.matches;
     dialog.id='sprout-preview';
     dialog.setAttribute('aria-label','Sprout browser');
     close.type='button';
@@ -342,6 +354,23 @@
     close.innerHTML=icon('close',21);
     frame.title='Sprout browser preview';
     frame.setAttribute('sandbox','allow-scripts');
+    const tell=message=>frame.contentWindow?.postMessage('sprout:'+message,'*');
+    const visibility=()=>tell(document.hidden||document.documentElement.dataset.repoPortalVisible==='false'?'hidden':'visible');
+    const preference=()=>{
+      tell(motion.matches?'reduce':'animate');
+      if(motion.matches&&opening&&opening.playState==='running')opening.finish();
+    };
+    frame.addEventListener('load',()=>{
+      if(destination){tell('leaving');return}
+      visibility();preference();
+      if(entered)tell('entered');
+      if(!motion.matches)frame.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'});
+      frame.style.opacity='1';
+    },{signal});
+    frame.style.opacity='0';
+    window.addEventListener('repo-launcher-portal-visibility',visibility,{signal});
+    document.addEventListener('visibilitychange',visibility,{signal});
+    motion.addEventListener('change',preference,{signal});
     frame.src='/account-assets/toolshed/sprout.html?launcher'+(motion.matches?'&reduced':'');
     function leave(reason){
       if(!dialog.open)return;
@@ -360,12 +389,11 @@
       if(motion.matches||document.hidden){finish();return}
       // Stop painting the product preview underneath the composited exit.
       // The sandbox has an opaque origin. No account data crosses this boundary.
-      frame.contentWindow?.postMessage('sprout:leaving','*');
-      // Freeze a partial reveal at the last painted circle. Cancelling it
-      // without the clip would flash a full-screen page on an early return.
-      if(opening&&opening.playState!=='finished'){
+      tell('leaving');
+      const interrupted=opening&&opening.playState!=='finished';
+      if(interrupted){
         const computed=getComputedStyle(dialog);
-        dialog.style.clipPath=computed.clipPath;
+        dialog.style.transform=computed.transform;
         dialog.style.opacity=computed.opacity;
         opening.cancel();
       }
@@ -373,7 +401,10 @@
       // Keep its first paint covered, then reveal it with compositor-only work.
       const home=reason==='shell',duration=home?360:260;
       const opacity=Number(dialog.style.opacity||1);
-      const exit=dialog.animate([
+      const exit=dialog.animate(interrupted?[
+        {opacity,transform:dialog.style.transform},
+        {opacity:0,transform:'scale(.938)'}
+      ]:[
         {opacity,transform:'none'},
         {opacity:opacity*.96,transform:'translateY(1px) scale(.998)',offset:.13},
         {opacity:0,transform:home?'translateY(9px) scale(.975)':'translateY(6px) scale(.986)'}
@@ -399,11 +430,16 @@
     dialog.showModal();
     dispatchEvent(new Event('repo-sprout-visibility'));
     if(!motion.matches){
-      // The first fold expands from the actual hotbar leaf or Toolshed tile.
-      // The page uses its own staggered type, product and shoot animations.
-      opening=dialog.animate([{clipPath:circle(14),opacity:.5},{clipPath:circle(radius),opacity:1}],
-        {duration:620,easing:'cubic-bezier(.24,.78,.2,1)'});
-      frame.animate([{opacity:0},{opacity:1}],{duration:310,easing:'ease-out'});
+      // Keep both layers on the compositor. A changing full-window clip
+      // otherwise competes with the first paint of the embedded browser.
+      dialog.style.transformOrigin=x+'px '+y+'px';
+      opening=dialog.animate([{transform:'scale(.945)',opacity:0},{transform:'scale(1)',opacity:1}],
+        {duration:495,easing:'cubic-bezier(.22,.74,.2,1)'});
+      opening.finished.then(()=>{
+        if(destination||!dialog.open)return;
+        dialog.style.transformOrigin='';
+        entered=true;tell('entered');
+      },()=>{});
     }
   }
   window.addEventListener('repo-sprout-preview',showSprout);

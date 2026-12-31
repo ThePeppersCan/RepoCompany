@@ -1050,7 +1050,11 @@ test('Reparty clock and duplicate inbox samples keep playback synchronized witho
 
 test('portal visibility distinguishes the foreground inbox from a running hidden website', async () => {
   const h = nativePresenceHarness(), notifications = [], host = h.context.fixture.mainWindow;
-  h.contents.send = (channel, value) => { if (channel === 'launcher:portal-visibility') notifications.push(value); };
+  const surfaces = [];
+  h.contents.send = (channel, value) => {
+    if (channel === 'launcher:portal-visibility') notifications.push(value);
+    if (channel === 'launcher:portal-surface') surfaces.push(value);
+  };
   h.run('setPortalVisible(true)'); assert.equal(h.run('state()').portalVisible, true);
   await h.run('play("manager")'); assert.equal(h.run('state()').portalVisible, false);
   await h.run('openMessages()'); assert.equal(h.run('state()').portalVisible, true);
@@ -1061,6 +1065,7 @@ test('portal visibility distinguishes the foreground inbox from a running hidden
   host.shown = true; h.run('notifyPortalVisibility()'); assert.equal(h.run('state()').portalVisible, true);
   await h.run('executeCommand("resume-game")'); assert.equal(h.run('state()').portalVisible, false);
   assert.deepEqual(notifications, [true, false, true, false, true, false, true, false]);
+  assert.deepEqual(surfaces, [true, false, true, false, true, false, true, false]);
   assert.equal(h.windows[0].destroyed, false, 'visibility signals do not stop game or call lifecycles');
 });
 

@@ -340,11 +340,12 @@
     const all = selector => page.querySelectorAll(selector);
     const controls = new AbortController();
     const listen = (el,type,handler,options={}) => el.addEventListener(type,handler,{...options,signal:controls.signal});
-    let selected = initial, editor, frame=0, lastPaint=0, testAt=-Infinity, tone;
+    let selected = initial, editor, frame=0, timer=0, lastPaint=0, testAt=-Infinity, tone;
     let preview = null, changed = true, dragging, undo;
     const prefs = () => audio.preferences();
     const active = () => dialog.open && !document.hidden && page.isConnected && !page.hidden &&
-      dialog.dataset.launcherLibrary !== 'true' && document.documentElement.dataset.repoPortalVisible !== 'false';
+      dialog.dataset.launcherLibrary !== 'true' && document.documentElement.dataset.repoPortalVisible !== 'false' &&
+      !document.querySelector('#sprout-preview[open]:not([data-leaving])');
     const theme = () => window.repoWinter?.theme || 'standard';
     const watchers = [];
     function observe(el,options,handler) {
@@ -354,12 +355,34 @@
     }
 
     function requestPaint() {
-      if (!frame && active() && selected < 2) frame = requestAnimationFrame(paint);
+      if (frame || timer || !active() || selected > 1) return;
+      const wait=changed ? 0 : lastPaint+38-performance.now();
+      if (wait>0) timer=setTimeout(()=>{
+        timer=0;
+        if (active() && selected<2) frame=requestAnimationFrame(paint);
+      },wait);
+      else frame=requestAnimationFrame(paint);
+    }
+    function cancelPaint() {
+      clearTimeout(timer);cancelAnimationFrame(frame);timer=frame=0;
     }
     function invalidate() {
       changed = true;
+      clearTimeout(timer);timer=0;
       requestPaint();
     }
+    // The mixer can scroll out of view in short windows. Resume it, or a
+    // theme preview, as soon as it comes back into the visible scroll area.
+    const offscreen = new WeakSet();
+    const visibility = new IntersectionObserver(entries=>{
+      for (const entry of entries) {
+        if (entry.isIntersecting) offscreen.delete(entry.target);
+        else offscreen.add(entry.target);
+      }
+      invalidate();
+    });
+    for (const canvas of all('[data-panel] canvas')) visibility.observe(canvas);
+    watchers.push(visibility);
     function paint(time) {
       frame = 0;
       if (!active() || selected > 1) return;
@@ -369,13 +392,14 @@
       const t = still ? 0 : time / 1000;
       let more = false;
       for (const c of all('[data-panel]:not([hidden],[inert]) canvas')) {
+        if (offscreen.has(c)) continue;
         const signal = c.classList.contains('rs-signal');
         const single = c.dataset.scene;
         const animate = !still && (signal ? !levels.muted : !single || single === preview);
-        more ||= animate;
         if (!changed && !animate) continue;
         const w=c.offsetWidth, h=c.offsetHeight;
         if (!w || !h) continue;
+        more ||= animate;
         const d=w<500 ? 1.6 : 1.15;
         if (c.width !== Math.round(w*d)) c.width=Math.round(w*d);
         if (c.height !== Math.round(h*d)) c.height=Math.round(h*d);
@@ -398,7 +422,7 @@
     function dispose() {
       controls.abort();
       stopTone();
-      cancelAnimationFrame(frame);
+      cancelPaint();
       size.disconnect();
       watchers.forEach(observer => observer.disconnect());
       editor?.remove();
@@ -412,14 +436,15 @@
     observe(dialog,{attributes:true,attributeFilter:['open','data-launcher-library']},()=>{
       if (!dialog.open) dispose();
       else if (active()) invalidate();
-      else stopTone();
+      else {cancelPaint();stopTone();}
     });
     function resume() {
       if (active()) invalidate();
-      else stopTone();
+      else {cancelPaint();stopTone();}
     }
     listen(document,'visibilitychange',resume);
     listen(window,'repo-launcher-portal-visibility',resume);
+    listen(window,'repo-sprout-visibility',resume);
 
     function toneTest() {
       const levels=prefs();
@@ -561,6 +586,8 @@
         panel.hidden=panel!==incoming;
         panel.inert=panel.hidden;
       }
+      // Repaint on the first frame before the new intersection records arrive.
+      for (const canvas of incoming.querySelectorAll('canvas')) offscreen.delete(canvas);
       if (animate) content.scrollTop=0;
       invalidate();
       if (!animate || motion.matches) return;
@@ -597,6 +624,7 @@
     }
     function enterEditor() {
       editor=window.RoyalFriends.editor(leaveEditor);
+      cancelPaint();
       page.hidden=true;
       content.append(editor);
       content.scrollTop=0;

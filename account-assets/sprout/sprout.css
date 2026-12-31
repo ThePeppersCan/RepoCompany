@@ -272,9 +272,12 @@ footer a:hover{color:var(--mint)}
 }
 .paused *,.paused *::before,.paused *::after{animation:none!important;transition:none!important}
 .paused{scroll-behavior:auto}
-.launcher .hero h1{animation-delay:.15s}
-.launcher .hero p{animation-delay:.22s}
-.launcher .hero .cta{animation-delay:.29s}
-.launcher .product{animation-delay:.32s}
+/* The launcher already reveals the page. Let its first frame contain the copy. */
+@keyframes welcome{from{opacity:.72;transform:translateY(9px)}to{opacity:1;transform:none}}
+.launcher .hero h1{animation:welcome .58s var(--ease) both}
+.launcher .hero p{animation:welcome .62s .035s var(--ease) both}
+.launcher .hero .cta{animation:welcome .66s .07s var(--ease) both}
+.launcher .product{animation-duration:.84s;animation-delay:.09s}
+.launcher[data-suspended] *{animation-play-state:paused!important}
 .launcher[data-reduced],.launcher[data-reduced] *,.launcher[data-reduced] *::before,.launcher[data-reduced] *::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
 .launcher[data-reduced] .motion{display:none}

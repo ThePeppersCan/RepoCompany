@@ -916,18 +916,24 @@
   function mount(canvas, initial = {}) {
     controllers.get(canvas)?.destroy();
     if (document.hidden) {
-      let pending = normalize(initial), live = null, stopped = false;
+      let pending = normalize(initial), live = null, stopped = false, suspended = false;
       function detach() {
         document.removeEventListener('visibilitychange', start);
         if (controllers.get(canvas) === deferred) controllers.delete(canvas);
       }
       function start() {
-        if (stopped || document.hidden) return;
+        if (stopped || suspended || document.hidden) return;
         detach();
         try { live = mount(canvas, pending); }
         catch { stopped = true; canvas.hidden = true; }
       }
       const deferred = Object.freeze({
+        suspend(value) {
+          if (stopped) return;
+          suspended = value;
+          if (live) live.suspend(value);
+          else if (!suspended) start();
+        },
         update(patch = {}) {
           if (stopped) return;
           if (live) live.update(patch);
@@ -948,7 +954,7 @@
     const original = canvas;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let prefs = normalize(initial);
-    let disposed = false, inView = true, hasSize = false, dirty = true;
+    let disposed = false, inView = true, hasSize = false, dirty = true, suspended = false;
     let targetWidth = 0, targetHeight = 0, pendingSize = false, released = false;
     let elapsed = .2, last = 0, deadline = 0;
     let wakeup = 0, frame = 0, cleanup = 0;
@@ -956,7 +962,7 @@
     let art = null, backdrop = null, inks = null, corners = null;
     let building = null, previewRidge = null;
     let gl = null, gpu = null, ctx = null;
-    const visible = () => !disposed && inView && hasSize && !document.hidden;
+    const visible = () => !disposed && !suspended && inView && hasSize && !document.hidden;
     const moving = () => prefs.motion && !reduced.matches && prefs.speed > 0 && prefs.intensity > 0;
     const activity = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'];
 
@@ -1305,7 +1311,11 @@
       inView = state;
       refresh();
     });
-    const controller = Object.freeze({ update, destroy });
+    const controller = Object.freeze({ update, destroy, suspend(value) {
+      if (disposed || suspended === value) return;
+      suspended = value;
+      refresh();
+    } });
     watch();
     document.addEventListener('visibilitychange', visibility);
     reduced.addEventListener('change', refresh);

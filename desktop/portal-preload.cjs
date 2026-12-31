@@ -143,6 +143,7 @@ function initialize() {
   const running = id => (state.running || []).some(item => (typeof item === 'string' ? item : item?.id) === id);
   const busy = id => activeStatuses.has(entry(id).status);
   const pendingGame = id => ['install','update','uninstall','play'].some(action => pending.has(`${action}:${id}`));
+  const launcherUpdating = () => pending.has('launcher-update:') || ['checking','downloading','verifying','applying','installing'].includes(state.launcherUpdate?.status);
   const updateAvailable = id => installed(id) && entry(id).availableVersion && entry(id).availableVersion !== entry(id).version;
   const originGame = value => {try {const origin = new URL(value,location.href).origin;return games().find(game => game.origin === origin);}catch{return null;}};
   const imageFor = id => ({kure:'/original-case-assets/kure/cover.webp','comp-run':'/original-case-assets/comp-run/hero-art.webp','velmora-tales':'/original-case-assets/velmora-tales-artwork.png',morogue:'/account-assets/morogue-activity-banner-v1.png',moratales:'/account-assets/moratales-activity-banner-v1.png',manager:'/account-assets/manager-activity-banner-v1.png',dragonbound:'/original-case-assets/dragonbound-menu.png'}[id]);
@@ -392,7 +393,7 @@ function initialize() {
     const bar=panel.querySelector('.pa-bar');
     const old=bar.dataset.game, focus=bar.contains(document.activeElement)?document.activeElement:null;
     const focusAction=focus&&actions.get(focus)?.action;
-    const signature=JSON.stringify([id,name,item,status,action,disabled,canManage,pending.has('cancel:'+id),state.version,update.message]);
+    const signature=JSON.stringify([id,name,item,status,action,disabled,canManage,pending.has('cancel:'+id),state.version,update.message,launcherUpdating()]);
     if(signature===renderedBars.get(bar))return;
     renderedBars.set(bar,signature);
     bar.dataset.game=id;
@@ -410,7 +411,7 @@ function initialize() {
             <strong>${escape(name)}</strong><small>${escape(selected.privatePlaytest?status:statusFor(selected))}</small>
             ${canManage?`<button type="button" data-launcher-action="install" data-game-id="${safeId}" ${disabled?'disabled':''}>Repair</button><button type="button" data-launcher-action="uninstall" data-game-id="${safeId}" ${disabled?'disabled':''}>Uninstall</button>`:''}
             <small>${state.version?'Launcher '+escape(state.version):'Windows launcher'}</small>
-            <button type="button" data-launcher-action="launcher-update">Check launcher update</button>
+            <button type="button" data-launcher-action="launcher-update" ${launcherUpdating()?'disabled':''}>Check launcher update</button>
             ${update.message?`<small>${escape(update.message)}</small>`:''}
           </div></div></div>`;
     // Bind only the controls synchronously created above.
@@ -484,11 +485,10 @@ function initialize() {
     }
     const update=state.launcherUpdate||{},clientVersion=section.querySelector('#launcher-client-version'),versionText='Repo Company'+(state.version?' · '+state.version:'');
     if(clientVersion.textContent!==versionText)clientVersion.textContent=versionText;
-    const updating=['checking','downloading','verifying','applying','installing'].includes(update.status),checking=pending.has('launcher-update:undefined');
     const check=section.querySelector('#launcher-client-check'),restart=section.querySelector('#launcher-client-restart');
-    check.disabled=updating||checking;actions.set(check,{action:'launcher-update'});
+    check.disabled=launcherUpdating();actions.set(check,{action:'launcher-update'});
     if(restart.hidden!==(update.status!=='ready'))restart.hidden=update.status!=='ready';
-    restart.disabled=!update.canRestart||pending.has('launcher-restart:undefined');actions.set(restart,{action:'launcher-restart'});
+    restart.disabled=!update.canRestart||pending.has('launcher-restart:');actions.set(restart,{action:'launcher-restart'});
     renderCraftydd(section.querySelector('#launcher-client-controls'));
     const clientStatus=section.querySelector('#launcher-client-status');
     let clientText=update.message||'Launcher updates are checked automatically.';
@@ -597,6 +597,9 @@ function initialize() {
     if(action==='play-craftydd'&&!canPlayCraftydd())return;
     const token=action+':'+(id||'');if(pending.has(token))return;
     pending.add(token);schedule();
+    // The Library menu closes immediately, hiding its inline updater status.
+    const libraryCheck=action==='launcher-update'&&libraryActive;
+    if(libraryCheck)toast('Checking for launcher updates…');
     try {
       if(action==='signin'){
         setLibrary(false);await invoke('navigate','account');
@@ -613,6 +616,7 @@ function initialize() {
         const demo=action==='play-web'?demos().find(demo=>demo.id===id):null;
         if(demo?.embedded)embeddedDemo={id,seen:false,runtime:demo.runtime||'legacy',origin:demo.origin};
         if(action==='refresh')toast('Your games and account have been checked for updates.');
+        if(libraryCheck&&libraryActive)toast(next?.launcherUpdate?.message||'Launcher update check complete.');
         if(action==='automatic-game-updates')toast(id?'Automatic game updates are on.':'Automatic game updates are off. You can still update games from Library.');
         if(action==='discord-presence')toast(id?'Discord game activity is on.':'Discord game activity is off.');
         if(action==='fast-launch')toast(id?'Fast launch is on.':'Fast launch is off.');
@@ -707,15 +711,18 @@ function initialize() {
   ipcRenderer.on('launcher:media-control',(_event,data)=>{if(!data||!['reparty-pause','reparty-next','reparty-mute','reparty-volume','reparty-leave','wibs-mute','wibs-deafen','wibs-leave'].includes(data.action))return;if(data.action==='reparty-volume'&&(!Number.isFinite(data.value)||data.value<0||data.value>100))return;dispatchEvent(new CustomEvent('repo-media-control',{detail:{action:data.action,value:data.value}}));});
   ipcRenderer.on('launcher:state',(_event,next)=>receive(next));
   ipcRenderer.on('launcher:portal-visibility',(_event,visible)=>{if(typeof visible==='boolean')publishPortalVisibility(visible);});
+  ipcRenderer.on('launcher:portal-surface',(_event,shown)=>{
+    if(typeof shown==='boolean'&&document.documentElement)document.documentElement.dataset.repoSurfaceHidden=String(!shown);
+  });
   ipcRenderer.on('launcher:portal-library',()=>{leaveSprout();libraryRequested=true;schedule();});
   const ready=()=>{
     document.documentElement.dataset.repoLauncher='true';
     publishPortalVisibility(portalVisible);
     mount();
-    // Wibs and Reparty update their own timers, messages and transport controls.
-    // None of those subtrees contains native library, game or settings controls.
+    // Social badges also update outside the Wibs and Reparty panels. Ignore
+    // their timers and our own rendered output to avoid a second full mount.
     new MutationObserver(records=>{
-      if(records.some(record=>!record.target.closest?.('#repo-reparty,#repo-reparty-companion,#repo-media-settings,#repo-messages,.repo-playback-launch')))schedule();
+      if(records.some(record=>!record.target.closest?.('#repo-reparty,#repo-reparty-companion,#repo-media-settings,#repo-messages,.repo-playback-launch,.repo-message-count,.repo-voice-chip,#launcher-library-panel,#launcher-update-settings,#launcher-native-message')))schedule();
     }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','aria-hidden','class','data-game-url','href','src','data-open-game','data-selected-game','data-selected-demo','aria-selected']});
     invoke('state').then(receive).catch(()=>{});
   };

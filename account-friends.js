@@ -28,10 +28,12 @@ async function load(){
  if(!account()||Date.now()-loaded<60000)return;
  if(inflight)return inflight;
  const user=account(),r=revision;
- inflight=window.repoAccount.api('friend-card').then(data=>{
+ const request=window.repoAccount.api('friend-card').then(data=>{
    if(!Array.isArray(data.cards)||account()!==user||revision!==r)return;
    cards=new Map(data.cards.filter(c=>valid(c.colour)&&names.includes(c.flow)).map(c=>[String(c.username).toLowerCase(),c]));
- }).catch(()=>{}).finally(()=>{if(user===account()){loaded=Date.now();inflight=null}});
+   loaded=Date.now();
+ }).catch(()=>{}).finally(()=>{if(inflight===request)inflight=null});
+ inflight=request;
  return inflight
 }
 function styleOf(f){
@@ -153,7 +155,8 @@ function mount(host,{state:s,games,filter,route}){
 
 function editor(onBack){
  const host=document.createElement('section'),s=state(),user=account(),f={...s.social?.profile,username:s.character?.username||username()};
- host.className='rf-editor';let saved=mine(),value=saved.colour,flow=saved.flow,stop,busy=false,touched=false;
+ host.className='rf-editor';let saved=mine(),value=saved.colour,flow=saved.flow,stop,busy=false,loading=true;
+ let changedColour=false,changedFlow=false,preview='';
  host.innerHTML=`<button type="button" class="rf-link rf-dismiss">← Settings</button><h2>Friends card</h2>
  <p>Choose how your card appears in your friends’ lists.</p>
  <div class="rf-card rf-demo"><canvas class="st-cloth" aria-hidden="true"></canvas>${identity(f,f.invisible?'Offline':'Online')}${rank(f)}</div>
@@ -164,7 +167,7 @@ function editor(onBack){
  const get=k=>host.querySelector(k),card=get('.rf-card'),hex=get('[type=text]'),picker=get('[type=color]'),save=get('.rf-save'),status=get('[role=status]');
  function show(typing=false){
    const bad=!valid(value);
-   save.disabled=busy||bad||(!saved.pending&&value===saved.colour&&flow===saved.flow);
+   save.disabled=loading||busy||bad||(!saved.pending&&value===saved.colour&&flow===saved.flow);
    hex.setAttribute('aria-invalid',String(bad));
    status.textContent=bad?'Use six hex digits.':'';
    if(bad)return;
@@ -174,19 +177,19 @@ function editor(onBack){
    host.querySelectorAll('[data-shade]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.shade===value));
    host.querySelectorAll('[data-flow-pick]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.flowPick===flow));
    dress(card,{colour:value,flow});
-   if(host.isConnected){stop?.();stop=mountSatin(host)}
+   if(host.isConnected&&preview!==value+flow){preview=value+flow;stop?.();stop=mountSatin(host)}
  }
  function leave(){stop?.();onBack()}
  get('.rf-dismiss').onclick=get('.rf-cancel').onclick=leave;
  host.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave()}};
- host.querySelectorAll('[data-shade]').forEach(b=>b.onclick=()=>{touched=true;value=b.dataset.shade;show()});
- host.querySelectorAll('[data-flow-pick]').forEach(b=>b.onclick=()=>{touched=true;flow=b.dataset.flowPick;show()});
- get('.rf-reset').onclick=()=>{touched=true;value=preset.colour;flow=preset.flow;show()};
- picker.oninput=()=>{touched=true;value=picker.value.toUpperCase();show()};
- hex.oninput=()=>{touched=true;value='#'+hex.value.trim().replace(/^#/,'').toUpperCase();show(true)};
+ host.querySelectorAll('[data-shade]').forEach(b=>b.onclick=()=>{changedColour=true;value=b.dataset.shade;show()});
+ host.querySelectorAll('[data-flow-pick]').forEach(b=>b.onclick=()=>{changedFlow=true;flow=b.dataset.flowPick;show()});
+ get('.rf-reset').onclick=()=>{changedColour=changedFlow=true;value=preset.colour;flow=preset.flow;show()};
+ picker.oninput=()=>{changedColour=true;value=picker.value.toUpperCase();show()};
+ hex.oninput=()=>{changedColour=true;value='#'+hex.value.trim().replace(/^#/,'').toUpperCase();show(true)};
  save.onclick=async()=>{
    if(save.disabled||user!==account())return;
-   const item={colour:value,flow};touched=busy=true;save.disabled=true;status.textContent='Saving…';revision++;
+   const item={colour:value,flow};busy=true;save.disabled=true;status.textContent='Saving…';revision++;
    let pending=true;
    try{pending=!(await window.repoAccount.api('friend-card',item)).ok}catch{}
    if(account()!==user)return;
@@ -194,10 +197,18 @@ function editor(onBack){
    try{localStorage.setItem(key(),JSON.stringify({...item,pending}));stored=true}catch{}
    busy=false;
    if(stored||!pending){saved={...item,pending};cards.set(username(),item)}
-   show();status.textContent=pending?(stored?'Saved on this device. Retry to sync.':'Couldn’t save. Try again.'):'Friends card saved.';
+   show();
+   if(value===item.colour&&flow===item.flow)status.textContent=pending?(stored?'Saved on this device. Retry to sync.':'Couldn’t save. Try again.'):'Friends card saved.';
  };
- show();requestAnimationFrame(()=>{window.repoAvatar?.hydrate(host);show()});
- load().then(()=>{if(!touched&&account()===user&&host.isConnected){saved=mine();flow=saved.flow;value=saved.colour;show()}});
+ show();requestAnimationFrame(()=>{if(!host.isConnected)return;window.repoAvatar?.hydrate(host);if(!stop)show()});
+ load().then(()=>{
+   if(account()!==user||!host.isConnected)return;
+   // A player can edit one field while the other is still arriving from the server.
+   loading=false;saved=mine();
+   if(!changedFlow)flow=saved.flow;
+   if(!changedColour)value=saved.colour;
+   show(document.activeElement===hex&&changedColour)
+ });
  return host;
 }
 
@@ -392,8 +403,15 @@ function mountSatin(stack){
       }
     };
   }
-  let frame=0,last=0,time=0,done=false;
-  const ready=()=>pieces.size&&!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false'&&!!stack.closest('dialog[open]')&&!stack.closest('[hidden],[inert]');
+  let frame=0,timer=0,last=0,time=0,done=false;
+  const ready=()=>pieces.size&&!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false'&&!!stack.closest('dialog[open]')&&!stack.closest('[hidden],[inert]')&&!document.querySelector('#sprout-preview[open]:not([data-leaving])');
+  function cancelPaint(){
+    clearTimeout(timer);cancelAnimationFrame(frame);timer=frame=0
+  }
+  function nextFrame(){
+    timer=0;
+    if(!done&&ready()&&!reduce.matches)frame=requestAnimationFrame(tick);
+  }
   function tick(now){
     frame=0;
     if(!stack.isConnected){stop();return}
@@ -403,11 +421,16 @@ function mountSatin(stack){
       last=now;time+=dt;
       for(const paint of pieces.values())paint(time,dt);
     }
-    if(!reduce.matches)frame=requestAnimationFrame(tick);
+    // Sleep through most of the 30 fps interval, especially on 144–240 Hz displays.
+    if(!reduce.matches){
+      const wait=last+25-performance.now();
+      if(wait>0)timer=setTimeout(nextFrame,wait);
+      else nextFrame()
+    }
   }
   function sync(){
     if(done)return;
-    cancelAnimationFrame(frame);last=0;
+    cancelPaint();last=0;
     tick(performance.now());
   }
   const watcher=new MutationObserver(sync);
@@ -421,12 +444,13 @@ function mountSatin(stack){
     sync();
   },{rootMargin:'90px 0px'});
   function stop(){
-    done=true;cancelAnimationFrame(frame);watcher.disconnect();sight.disconnect();listeners.abort();
+    done=true;cancelPaint();watcher.disconnect();sight.disconnect();listeners.abort();
   }
   for(let el=stack;el;el=el.parentElement)watcher.observe(el,{childList:true,attributes:true,attributeFilter:['hidden','inert','open']});
   for(const panel of stack.querySelectorAll('.rf-card'))watcher.observe(panel,{attributes:true,attributeFilter:['data-open']});
   for(const el of panels)sight.observe(el);
   document.addEventListener('visibilitychange',sync,{signal});window.addEventListener('repo-launcher-portal-visibility',sync,{signal});
+  window.addEventListener('repo-sprout-visibility',sync,{signal});
   reduce.addEventListener('change',sync,{signal});sync();
   return stop;
 }
