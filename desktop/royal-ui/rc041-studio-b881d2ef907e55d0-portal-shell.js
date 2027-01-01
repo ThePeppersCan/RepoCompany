@@ -865,7 +865,7 @@ window.mountRepoGameLoader=function(host){const root=host.attachShadow({mode:"op
       ]
     },
     'comp-9':{
-      name:'COMP-9',meta:'Full cinema playtest · Solo / Co-op',comingSoon:false,achievements:false,
+      name:'COMP-9',meta:'Survival horror · Solo / Co-op',comingSoon:false,achievements:false,
       description:'Choose your cat, board at COMP-9 Station, and survive all 24 areas of Comp Cinema together.',glow:'160,67,59',
       title:'<img class="game-logo comp9-wordmark" src="original-case-assets/comp9/logo-light.svg" alt="COMP-9">',
       booklet:'<img class="comp9-booklet-art" src="original-case-assets/comp9/booklet.webp" alt=""><img class="title" src="original-case-assets/comp9/logo-dark.svg" alt="">',
