@@ -8,9 +8,21 @@
   const entry = $('.website-fallback');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let verified = false;
+  const glide = window.mountGlide({
+    root: document, entry,
+    request: (mode, body) => bridge.accountAccess(mode, body),
+    onOpen() {
+      clearPassword();
+      if (authError) {
+        authError = '';
+        renderConnection();
+      }
+    }
+  });
   function currentLogin(active, busy = false) {
     const mode = !active ? 'off' : verified ? 'success' : busy ? 'pending' : authError ? 'error' : 'ready';
     if (entry.dataset.currentState === mode) return;
+    if (!active || busy || verified) glide.reset();
     entry.dataset.current = String(active);
     entry.dataset.currentState = mode;
     $('#sign-in-form').hidden = !active;
@@ -148,12 +160,13 @@
     $('#sign-in-error').textContent = authError;
     $('#sign-in-submit').disabled = busy;
     $('#sign-in-mode').disabled = busy;
+    $('#sign-in-reset').disabled = busy;
     $('#connection-actions').hidden = !error || busy;
     $('#connection-note').hidden = !error || busy;
     $('#reconnect').disabled = reconnecting;
     $('#reconnect').textContent = reconnecting ? 'Connecting…' : 'Reconnect';
     if (phase === 'sign-in' && previousPhase !== phase) requestAnimationFrame(() => {
-      if (previousPhase === 'sign-in' && !$('#sign-in-form').hidden &&
+      if (previousPhase === 'sign-in' && !glide.active() && !$('#sign-in-form').hidden &&
           (authError || !$('#sign-in-form').contains(document.activeElement))) {
         (authError && $('#sign-in-username').value ? $('#sign-in-password') : $('#sign-in-username')).focus();
       }
@@ -255,7 +268,7 @@
   });
   $('#sign-in-form').addEventListener('submit', async event => {
     event.preventDefault();
-    if (!bridge || authenticating || state.signingIn || entry.dataset.phase !== 'sign-in') return;
+    if (!bridge || glide.active() || authenticating || state.signingIn || entry.dataset.phase !== 'sign-in') return;
     authenticating = true; verified = false; authError = '';
     try {
       const pending = bridge.signIn($('#sign-in-username').value.trim(), $('#sign-in-password').value);
@@ -273,14 +286,6 @@
     $('#password-visibility').setAttribute('aria-label', 'Show password');
     $('#password-visibility').setAttribute('aria-pressed', 'false');
   }
-  $('#sign-in-mode').addEventListener('click', async () => {
-    if (!bridge || authenticating) return;
-    clearPassword();
-    authError = '';
-    try { await bridge.requestAccount(); }
-    catch { authError = 'Open repocompany.uk/account-access/ in your browser to create an account.'; }
-    renderConnection();
-  });
   $('#password-visibility').addEventListener('click', () => {
     const input = $('#sign-in-password'), visible = input.type === 'password';
     input.type = visible ? 'text' : 'password';
@@ -300,7 +305,7 @@
     $('#reconnect').hidden = true; $('#open-website').hidden = true;
     renderConnection();
   }
-  window.addEventListener('pagehide', () => { unsubscribe?.(); clearInterval(countdownTimer); window.repoBrandMotion?.setActive(false); }, { once: true });
+  window.addEventListener('pagehide', () => { glide.reset(); unsubscribe?.(); clearInterval(countdownTimer); window.repoBrandMotion?.setActive(false); }, { once: true });
 })();
 
 {const mail=document.querySelector('#game-messages');let last=0;const anchor=()=>{const right=Math.round(mail.getBoundingClientRect().right);if(right&&right!==last){last=right;window.repoLauncher.messageAnchor(right).catch(()=>{});}};new ResizeObserver(anchor).observe(document.querySelector('.titlebar'));new MutationObserver(anchor).observe(document.querySelector('#game-toolbar'),{attributes:true,subtree:true});}

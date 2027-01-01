@@ -4,7 +4,11 @@ const invoke = (action, value) => ipcRenderer.invoke('launcher:command', action,
 contextBridge.exposeInMainWorld('repoLauncher', Object.freeze({
   getState: () => invoke('state'),
   signIn: (username, password) => invoke('sign-in', { username, password, create: false }),
-  requestAccount: () => invoke('request-account'),
+  accountAccess: async (mode, body) => {
+    const result = await invoke('account-access', { mode, body });
+    if (!result.ok) throw new Error(result.error);
+    return result;
+  },
   navigate: view => invoke('navigate', view),
   install: id => invoke('install', id),
   update: id => invoke('update', id),

@@ -8,7 +8,9 @@
 .rc-glass-clip{opacity:0;background:transparent;border:0}
 .rc-playing::before{opacity:0}
 .rc-playing>.rc-glass-clip{opacity:1}
+.brand-motion>.rc-glass-direct{inset:0;width:100%;height:100%;object-fit:contain}
+.brand-motion.rc-playing>.rc-glass-direct{opacity:1}
 @media(prefers-reduced-motion:reduce){
   :is(.brand-motion,.rc-identity)::before{opacity:1}
-  .rc-glass-clip{display:none}
+  .rc-glass-clip,.rc-glass-direct{display:none}
 }

@@ -38,11 +38,14 @@
   }
   .current-wave {
     top: 6%;
+    animation: current-tide-in 1.04s var(--ease) both;
+  }
+  .current-wave::before {
+    content:"";position:absolute;inset:0;
     background: url("assets/current-silk.webp") center / 100% 100% no-repeat;
     filter: hue-rotate(-9deg) saturate(1.09) contrast(1.065);
     mask: linear-gradient(transparent 40%,#000 55%);
     mix-blend-mode: screen;
-    animation: current-tide-in 1.04s var(--ease) both;
   }
   .current-wave canvas { display: block; width: 100%; height: 100%; mix-blend-mode: screen }
   .connection-card { width: 100%; height: 100%; padding: 0; pointer-events: none }
@@ -54,7 +57,7 @@
     width: 33em;
     height: 33em;
     margin: 0;
-    filter: drop-shadow(0 .6em 2.65em #0056c827);
+    background:radial-gradient(closest-side,#0056c81a,transparent);
     animation: current-arrive .78s var(--ease) both;
   }
   .current-name {

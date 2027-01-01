@@ -79,3 +79,25 @@
  .web-links{max-width:100%;gap:2px}
 }
 @media(prefers-reduced-motion:reduce){.web-links{animation:none}}
+html:has(.account-access-page){height:100%;background:#010706}
+body.account-access-page{height:100%;overflow:auto;color-scheme:dark;background:#010706}
+.account-access-page .web-links a{font:570 clamp(14px,.94vw,16px)/1.4 Evergreen,var(--rc-font);color:#c9ead8;text-decoration:none;min-height:42px;display:flex;align-items:center}
+.account-access-page .web-links a:hover{text-decoration:underline;text-underline-offset:.28em}
+.account-access-page .web-links a:focus-visible{outline:2px solid #a2eac4}
+.account-access-page .web-links{justify-content:flex-end}
+.account-access-page .connection-card{pointer-events:auto}
+@media(max-width:940px),(max-aspect-ratio:11/10),(max-height:520px){
+ .website-fallback[data-current=true] #glide-form{width:min(100%,max(330px,46em));margin-top:5.7em}
+ .website-fallback[data-current=true] #glide-form #glide-heading{font-size:min(4.88em,8.35vw)}
+ .website-fallback[data-current=true] #glide-form .glide-description{font-size:max(14px,2.04em);margin:.77em 0 1.24em}
+ .website-fallback[data-current=true] #glide-form .current-actions{margin-top:4.4em}
+ .website-fallback[data-current=true][data-glide]:not([data-glide=login]) .web-links{margin-top:5em}
+ .account-access-page .web-links{flex-direction:row;justify-content:space-evenly;flex-wrap:wrap;gap:3px 12px}
+}
+@media(max-width:370px),(max-height:520px){
+ .website-fallback[data-current=true] #glide-form .current-actions{gap:2em;flex-wrap:wrap}
+ .website-fallback[data-current=true] #glide-form .current-actions .glide-primary{padding:0 1.1em;font-size:14px}
+}
+@media(max-height:520px) and (min-width:620px){
+ .website-fallback[data-current=true] #glide-form{margin:0;width:min(94%,320px)}
+}

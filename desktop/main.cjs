@@ -923,7 +923,10 @@ async function executeCommand(action, value, fromShell = false) {
       socialState = next;
       if (closed && messageOverlay && !portalNavigation && currentGame() && !companionState.reparty.open) focusGame(currentGame());
       broadcast(); return; }
-    case 'request-account': await shell.openExternal(new URL('/account-access/', config.portalOrigin).href); return;
+    case 'account-access':
+      if (!fromShell || quitting || signingIn || !portalReady || !activePortal() || currentGame() || embeddedDemo)
+        return { ok: false, error: 'Return to the login screen and try again.' };
+      return account.requestAccess(value);
     case 'website': await shell.openExternal(config.portalOrigin); return;
     case 'account-changed': return reconcilePortalSession();
     case 'refresh': if (!portalReady) await loadPortal(); if (quitting) return; await Promise.allSettled([account.refresh(), checkAndApplyUpdates()]); return state();

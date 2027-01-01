@@ -2,15 +2,23 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),dist=path.join(root,'dist'),config=JSON.parse(fs.readFileSync(path.join(root,'dashboard-config.json'))),base='https://repocompany.uk';
 (async()=>{
- const browser=await chromium.launch({channel:'msedge',headless:true});
+ const channel=process.env.PLAYWRIGHT_CHANNEL||(process.platform==='win32'?'msedge':undefined);
+ const browser=await chromium.launch({channel,headless:true});
  try{
-  const context=await browser.newContext({viewport:{width:1480,height:896}}),page=await context.newPage(),errors=[];
+  const context=await browser.newContext({viewport:{width:1480,height:896},serviceWorkers:'block'}),page=await context.newPage(),errors=[];
+  page.setDefaultTimeout(12000);
+  await context.routeWebSocket('**/*',socket=>socket.close());
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE:',e.message);});
   const user={id:'11111111-1111-4111-8111-111111111111',aud:'authenticated',role:'authenticated',email:'logintest@'+config.authDomain,user_metadata:{username:'LoginTest'},created_at:new Date().toISOString()};
   const token=Buffer.from('{"alg":"HS256"}').toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:user.id,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'})).toString('base64url')+'.fixture';
   const session={access_token:token,token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,refresh_token:'test-refresh',user};
-  let hold=false,releaseLogin,signup=0;
-  const requests=[],received='Check your inbox to finish signing up.';
+  let hold=false,releaseLogin,signup=0,rejectRequest=false;
+  const requests=[],messages={
+   signup:'Check your inbox to finish signing up.',
+   recover:'If the details match an eligible account, an email will arrive shortly.',
+   complete:'You can now log in.'
+  };
+  const email='request@example.test',registration={username:'RequestTest',email,website:''};
   const send=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
   await context.route('**/*',async route=>{
    const u=new URL(route.request().url());
@@ -23,16 +31,21 @@ const root=path.resolve(__dirname,'..'),dist=path.join(root,'dist'),config=JSON.
     if(rpc==='get_my_avatar_frames')return send(route,[{owned:[]}]);
     return send(route,[]);
    }
-   if(u.origin===base&&u.pathname==='/api/accounts/signup'){
-    requests.push({method:route.request().method(),body:route.request().postDataJSON()});
-    return send(route,{ok:true,message:received});
+   if(u.origin===base&&u.pathname.startsWith('/api/accounts/')){
+    const action=u.pathname.slice('/api/accounts/'.length);
+    const request=route.request();
+    if(action==='status'&&request.method()==='GET')return send(route,{ok:true,verified:true});
+    requests.push({action,method:request.method(),body:request.postDataJSON(),search:u.search});
+    if(rejectRequest)return send(route,{error:'Please wait before trying again.'},429);
+    if(!Object.hasOwn(messages,action))return send(route,{error:'Unexpected account endpoint'},404);
+    return send(route,{ok:true,message:messages[action]});
    }
    if(u.origin===base&&u.pathname.startsWith('/api/'))return send(route,u.pathname.endsWith('/state')?{profile:{display_name:'LoginTest'},friends:[],blocks:[],activity:[]}:{ok:true});
    if(u.origin!==base)return send(route,{});
    const pathname=u.pathname==='/account-access/'?'/account-access/index.html':u.pathname;
    const file=path.resolve(dist,'.'+(/^\/(?:Account(?:\/.*)?)?$/.test(pathname)?'/index.html':decodeURIComponent(pathname)));
    if(!file.startsWith(dist+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:'Not found'});
-   const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.webm':'video/webm','.json':'application/json','.mp3':'audio/mpeg'};
+   const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.webm':'video/webm','.json':'application/json','.mp3':'audio/mpeg','.woff2':'font/woff2'};
    return route.fulfill({path:file,contentType:types[path.extname(file)]||'application/octet-stream'});
   });
   await page.goto(base+'/#account/friends');const login=page.locator('#repo-login'),form=login.locator('#sign-in-form');await form.waitFor({state:'visible'});
@@ -57,46 +70,120 @@ const root=path.resolve(__dirname,'..'),dist=path.join(root,'dist'),config=JSON.
    return image.naturalWidth>0&&[...node.querySelectorAll('video')].every(v=>v.paused)&&
     [...node.querySelectorAll('.rc-glass-clip')].every(canvas=>getComputedStyle(canvas).display==='none');
   }),true,'Reduced motion shows decoded artwork without an active video');
-  while(!releaseLogin)await new Promise(r=>setTimeout(r,10));hold=false;releaseLogin();await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await page.locator('#viewport').isVisible(),true);
+  for(let i=0;i<500&&!releaseLogin;i++)await new Promise(r=>setTimeout(r,10));
+  assert.ok(releaseLogin,'Login must reach the fixture account service');
+  hold=false;releaseLogin();await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await page.locator('#viewport').isVisible(),true);
   await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await login.evaluate(e=>e.open),false);
   await page.evaluate(()=>repoAccount.signOut());await form.waitFor({state:'visible'});assert.equal(await page.locator('#viewport').isVisible(),false);
+  const post=(action,body)=>({action,method:'POST',body,search:''});
+  const glide=page.locator('#glide-form');
+  const submit=glide.locator('#glide-submit'),back=glide.locator('#glide-back');
+  const heading=name=>glide.getByRole('heading',{name,exact:true}).waitFor();
+  const fits=async()=>{
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert.ok(await glide.evaluate(form=>[...form.querySelectorAll('.current-field input,button')].every(el=>{
+    const rect=el.getBoundingClientRect();
+    return rect.width>0&&rect.left>=0&&rect.right<=innerWidth+1;
+   })),'Glide fields and actions fit the viewport');
+  };
+  const original=page.url();
+  await login.locator('#sign-in-password').fill('discard-on-switch');
   await login.getByRole('button',{name:'Create account'}).click();
-  await page.getByRole('heading',{name:'Join Repo Company'}).waitFor();
-  assert.equal(new URL(page.url()).pathname,'/account-access/');
-  assert.equal(await page.locator('input[type=password]').count(),0);
-  await page.getByLabel('Username').fill('RequestTest');
-  await page.getByLabel('Email').fill('request@example.test');
-  assert.equal(await page.locator('textarea, [name=note]').count(),0);
-  await page.getByRole('button',{name:'Send verification email'}).click();
-  await page.getByText(received,{exact:true}).waitFor();
-  assert.deepEqual(requests,[{method:'POST',body:{username:'RequestTest',email:'request@example.test',website:''}}]);
-  assert.equal(signup,0,'Signup must use the verified account service');
+  await heading('Create account');
+  assert.equal(page.url(),original);
+  assert.equal(await form.isVisible(),false);
+  assert.equal(await form.evaluate(el=>el.inert),true);
+  assert.equal(await login.locator('#sign-in-password').inputValue(),'');
+  assert.equal(await glide.locator('input[type=password],textarea,[name=note]').count(),0);
+  await fits();
+  await glide.getByLabel('Username').fill(registration.username);
+  await glide.getByLabel('Email address').fill(email);
+  await page.screenshot({path:path.join(out,'create.png')});
+  rejectRequest=true;
+  await glide.getByRole('button',{name:'Send verification link'}).click();
+  await glide.getByText('Please wait before trying again.').waitFor();
+  assert.equal(await submit.isEnabled(),true);
+  rejectRequest=false;
+  await submit.click();
+  await glide.getByText(messages.signup,{exact:true}).waitFor();
+  await glide.getByRole('button',{name:'Send again'}).click();
+  await glide.locator('#glide-submit:enabled').waitFor();
+  assert.deepEqual(requests.splice(0),Array.from({length:3},()=>post('signup',registration)));
+  assert.equal(await page.locator('#viewport').isVisible(),false);
+  await back.click();
+  await form.waitFor();
   await page.setViewportSize({width:390,height:844});
-  const verification='fixture'+crypto.randomUUID().replaceAll('-','');
-  const completed=[];
-  await context.route(base+'/api/accounts/complete',route=>{
-   completed.push(route.request().postDataJSON());
-   return send(route,{ok:true,message:'Your email is verified. Sign in to play.'});
-  });
-  await page.goto(base+'/account-access/#purpose=signup&token='+verification);
-  await page.getByRole('heading',{name:'Finish creating your account'}).waitFor();
-  assert(!page.url().includes(verification));
-  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await page.getByLabel('New password').fill('long-fixture-password');
-  await page.getByLabel('Confirm password').fill('different-fixture-password');
-  await page.getByRole('button',{name:'Create account'}).click();
-  await page.getByText('Your passwords do not match.').waitFor();
-  assert.equal(completed.length,0);
-  await page.getByLabel('Confirm password').fill('long-fixture-password');
-  await page.getByRole('button',{name:'Create account'}).click();
-  await page.getByText('Your email is verified. Sign in to play.').waitFor();
-  assert.deepEqual(completed,[{purpose:'signup',token:verification,password:'long-fixture-password'}]);
-  assert.equal(await page.getByLabel('New password').inputValue(),'');
+  await login.getByRole('button',{name:'Forgot password?'}).click();
+  await heading('Forgot password?');
+  await fits();
+  assert.equal(await glide.locator('input').count(),1);
+  await glide.getByLabel('Email address').fill(email);
+  await page.screenshot({path:path.join(out,'recover-mobile.png')});
+  await glide.getByRole('button',{name:'Send reset link'}).click();
+  await glide.getByText(messages.recover,{exact:true}).waitFor();
+  assert.deepEqual(requests.splice(0),[post('recover',{email})]);
+  assert.equal(await submit.count(),0);
+  assert.equal(page.url(),original);
+  await back.focus();
+  await page.keyboard.press('Escape');
+  await form.waitFor();
+  assert.equal(await login.evaluate(e=>e.open),true);
+  assert.equal(await page.locator('#viewport').isVisible(),false);
+
+  // Direct public links still work for older clients. Emailed pages must
+  // remove the fragment and wait for a user action before consuming a link.
+  const access=base+'/account-access/';
+  for(const recover of [false,true]){
+   await page.goto(access+(recover?'?mode=recover':''));
+   await heading(recover?'Forgot password?':'Create account');
+   await fits();
+   assert.equal(page.url(),access);
+   assert.equal(await glide.locator('input[type=password]').count(),0);
+   if(!recover)await glide.getByLabel('Username').fill(registration.username);
+   await glide.getByLabel('Email address').fill(email);
+   await submit.click();
+   await heading('Check your email');
+   assert.deepEqual(requests.splice(0),[recover?post('recover',{email}):post('signup',registration)]);
+  }
+  for(const purpose of ['signup','recovery','invite','email']){
+   const verification='fixture'+crypto.randomUUID().replaceAll('-','');
+   await page.goto(access+'#purpose='+purpose+'&token='+verification);
+   const emailOnly=purpose==='email',reset=purpose==='recovery';
+   await heading(emailOnly?'Verify your email':reset?'New password':'Set your password');
+   await fits();
+   assert.equal(page.url(),access);
+   assert.equal(requests.length,0);
+   assert.equal(await page.locator('#repo-login,#viewport').count(),0);
+   const body={purpose,token:verification};
+   if(emailOnly){
+    assert.equal(await glide.locator('input').count(),0);
+    await glide.getByRole('button',{name:'Verify email'}).click();
+   }else{
+    const password=glide.getByLabel('New password',{exact:true});
+    const confirm=glide.getByLabel('Confirm password',{exact:true});
+    assert.equal(await password.getAttribute('minlength'),'12');
+    assert.equal(await password.getAttribute('maxlength'),'128');
+    body.password='long-fixture-password';
+    await password.fill(body.password);
+    await confirm.fill('different-fixture-password');
+    await submit.click();
+    await glide.getByText('Your passwords do not match.').waitFor();
+    assert.equal(requests.length,0);
+    await confirm.fill(body.password);
+    await glide.getByRole('button',{name:reset?'Save password':'Create account'}).click();
+   }
+   await heading(emailOnly?'Email verified':reset?'Password saved':'Account ready');
+   assert.deepEqual(requests.splice(0),[post('complete',body)]);
+   assert.equal(await glide.locator('input').count(),0);
+   assert.equal(await submit.count(),0);
+   assert.equal(await page.evaluate(value=>JSON.stringify([localStorage,sessionStorage]).includes(value),verification),false);
+  }
+  assert.equal(signup,0,'Signup must use the verified account service');
   await page.setViewportSize({width:1480,height:896});
-  await page.getByRole('link',{name:'Back to sign in'}).click();
-  await form.waitFor({state:'visible'});assert.equal(await page.locator('#viewport').isVisible(),false);
+  await back.click();
+  await form.waitFor();assert.equal(await page.locator('#viewport').isVisible(),false);
   await page.evaluate(()=>document.documentElement.dataset.repoLauncher='true');await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await login.evaluate(e=>e.open),false);
-  assert.deepEqual(errors,[]);console.log('PASS: logged-out gate, deep links, Escape, failed login, loading, remembered login, logout, verified signup, mobile, reduced motion and native launcher compatibility.');
+  assert.deepEqual(errors,[]);console.log('PASS: login gate, deep links, failed and remembered login, logout, inline signup, resend, reset, direct account pages, signup, recovery, invite and email verification links, mobile, reduced motion and native compatibility.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 

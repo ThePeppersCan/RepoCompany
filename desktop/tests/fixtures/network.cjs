@@ -93,6 +93,15 @@ async function fixtureFetch(input, init = {}) {
     return json({ error: 'Unexpected test auth route' }, 404);
   }
   if (url.origin === 'https://repocompany.uk' || url.origin === 'https://www.repocompany.uk') {
+    if (url.pathname === '/api/accounts/signup' || url.pathname === '/api/accounts/recover') {
+      if (request.method !== 'POST' || request.credentials !== 'omit' || request.headers.has('Authorization') ||
+          request.headers.get('Origin') !== url.origin || url.search) return json({ error: 'Invalid request' }, 400);
+      const body = await request.json();
+      const signup = url.pathname.endsWith('/signup');
+      if (body.email !== 'launcher@example.test' || (signup && (body.username !== 'LauncherTest' || body.website !== '')) ||
+          Object.keys(body).length !== (signup ? 3 : 1)) return json({ error: 'Invalid fixture details' }, 400);
+      return json({ ok: true });
+    }
     if (url.pathname === '/') return new Response(portal, { headers: { 'Content-Type': 'text/html' } });
     if (url.pathname === '/api/dashboard/identity') return json({ username: 'LauncherTest', profile: { display_name: 'Launcher Test' } });
     if (url.pathname === '/api/dashboard/state') return json({ username: 'LauncherTest', profile: { display_name: 'Launcher Test', repo_score: stats.achievementFacts.length }, activity: [], friends: [] });

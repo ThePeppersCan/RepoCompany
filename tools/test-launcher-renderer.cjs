@@ -16,12 +16,14 @@ async function main(){
       const initial = Promise.withResolvers();
       window.pushStateToShell = next => listeners.forEach(f=>f(next));
       window.finishStartup = initial.resolve;
-      window.requests = 0;
+      window.signIns = 0;
+      const mail = Promise.withResolvers();
+      window.finishEmail = mail.resolve;
       window.repoLauncher = {
         onState(fn){listeners.add(fn);return ()=>listeners.delete(fn);},
         getState(){return initial.promise;},
-        async signIn(){throw Error('Invalid login');},
-        async requestAccount(){window.requests++;},
+        async signIn(){window.signIns++;throw Error('Invalid login');},
+        async accountAccess(){return mail.promise;},
         async mediaControl(){}
       };
     });
@@ -42,7 +44,29 @@ async function main(){
     assert.equal(await page.locator('#password-visibility').getAttribute('aria-pressed'),'false');
     assert.equal(await page.locator('#sign-in-mode').innerText(),'Create account');
     await page.locator('#sign-in-mode').click();
-    assert.equal(await page.evaluate(()=>window.requests),1);
+    await page.locator('#glide-email').fill('player@example.test');
+    assert.equal(await page.locator('#glide-username').inputValue(),'Player');
+    assert.equal(await page.locator('#sign-in-error').textContent(),'');
+    await page.evaluate(()=>{
+      document.querySelector('#sign-in-form').dispatchEvent(new Event('submit',{cancelable:true}));
+      pushStateToShell({account:{status:'signed-out'},portalReady:true,entryVisible:true});
+    });
+    assert.equal(await page.evaluate(()=>window.signIns),1);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'glide-email');
+    await page.keyboard.press('Escape');
+    await page.locator('#sign-in-reset').click();
+    await page.locator('#glide-email').fill('player@example.test');
+    await page.locator('#glide-submit').click();
+    assert.equal(await page.locator('#glide-submit').isDisabled(),true);
+    await page.evaluate(()=>{
+      pushStateToShell({requiredUpdate:{locked:true,phase:'downloading',version:'0.1.10'}});
+      finishEmail({ok:true});
+    });
+    assert.equal(await page.locator('#glide-form').isVisible(),false);
+    assert.equal(await page.locator('#glide-form input').count(),0);
+    assert.equal(await page.locator('#update-panel').isVisible(),true);
+    await page.evaluate(()=>pushStateToShell({account:{status:'signed-out'},portalReady:true,entryVisible:true}));
+    assert.equal(await page.locator('.website-fallback').getAttribute('data-glide'),'login');
     const changes = await page.evaluate(async()=>{
       const state = {account:{status:'online'},entryVisible:false,portalReady:true,
         social:{unread:2},media:{voice:{active:true,canMute:true},reparty:{active:true,canControl:true,canVolume:true,volume:54}}};
@@ -65,7 +89,7 @@ async function main(){
     assert.equal(await page.locator('.companion-unread').innerText(),'99+');
     assert(await page.getByRole('button',{name:'Resume Reparty for me'}).isVisible());
     assert.deepEqual(errors,[]);
-    console.log('PASS: shell startup race, masked password reset, account request, media state and unread updates, 0 toolbar mutations across 50 unchanged snapshots.');
+    console.log('PASS: shell startup race, password reset, account forms, update interruption, media state and unread updates, 0 toolbar mutations across 50 unchanged snapshots.');
   }finally{await browser.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

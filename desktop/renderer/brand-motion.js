@@ -7,6 +7,10 @@
   const visible = () => !document.hidden && document.documentElement.dataset.repoPortalVisible !== 'false';
   const duration = 2400;
   function create(host, speed = 1) {
+    const entry = host.closest?.('.website-fallback');
+    const current = !!entry?.querySelector('.current-art');
+    const idle = () => current && entry.dataset.current === 'true' && !intro;
+    let nextTurn, alphaOK = false;
     // The clip is only a frame source. Browsers shrink <video> with a fast
     // filter that leaves small marks jagged, so each frame is resampled here.
     const video = document.createElement('video');
@@ -33,6 +37,8 @@
       frame = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
     }
     function pause() {
+      clearTimeout(nextTurn);
+      nextTurn = null;
       running = false;
       // Pausing a video leaves its frame callback pending for the next play.
       if (frame !== null) {
@@ -45,6 +51,19 @@
     function draw() {
       frame = null;
       if (!running) return;
+      // The large login mark can be scaled by the compositor. Verify the
+      // decoder's alpha channel once, then stop copying frames through JS.
+      if (current) {
+        if (video.readyState < 2) { nextFrame(); return; }
+        if (!alphaOK) {
+          canvas.width = canvas.height = 1;
+          paint.drawImage(video,0,0,1,1,0,0,1,1);
+          if (paint.getImageData(0,0,1,1).data[3] > 8) {opaque = true;rest();return;}
+          alphaOK = true;
+        }
+        host.classList.add('rc-playing');
+        return;
+      }
       nextFrame();
       if (video.readyState < 2) return;
       // Match the pixels on screen, including any scaling of the page around it.
@@ -64,7 +83,10 @@
       if (opaque) return;
       if (!video.src) {
         video.src = 'assets/rc-glass.webm';
-        host.append(video, canvas);
+        if (current) {
+          video.classList.add('rc-glass-direct');
+          host.append(video);
+        } else host.append(video, canvas);
       }
       running = true;
       video.playbackRate = speed;
@@ -85,11 +107,15 @@
       const enabled = active && visible();
       const play = enabled && !reduced.matches;
       if (play) {
-        video.loop = true;
-        if (!running) start();
+        video.loop = !idle();
+        if (!running && !(idle() && nextTurn)) {
+          clearTimeout(nextTurn);
+          nextTurn = null;
+          start();
+        }
       } else if (active && !reduced.matches) {
         pause();
-      } else if (running && visible() && !reduced.matches && host.checkVisibility?.()) {
+      } else if (!current && running && visible() && !reduced.matches && host.checkVisibility?.()) {
         video.loop = false; // Finish the turn. Its last frame is the still mark.
       } else if (video.src) rest();
       if (enabled && intro && !intro.done) {
@@ -97,7 +123,16 @@
         timer = setTimeout(finish, reduced.matches ? 0 : Math.max(0, remaining));
       }
     }
-    video.addEventListener('ended',rest,opts);
+    video.addEventListener('ended',()=>{
+      rest();
+      if (active && idle() && visible() && !reduced.matches) {
+        nextTurn = setTimeout(()=>{ nextTurn=null; sync(); },8400);
+      }
+    },opts);
+    if (current) entry.addEventListener('glide-change',()=>{
+      if (!active || !idle() || running) return;
+      clearTimeout(nextTurn);nextTurn=null;sync();
+    },opts);
     video.addEventListener('error', () => { pause(); host.classList.remove('rc-playing'); },opts);
     reduced.addEventListener('change',sync,opts);
     document.addEventListener('visibilitychange',sync,opts);

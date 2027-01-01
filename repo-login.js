@@ -13,6 +13,10 @@
  const fields=form.querySelector('.current-fields'),links=root.querySelector('.web-links');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let busy=false,error='',focusNext=true,transition=null;
+ const glide=window.mountGlide({
+  root,entry:screen,request:window.repoWebAccess,
+  onOpen(){clearPassword();error='';$('sign-in-error').hidden=true;screen.dataset.currentState='ready'}
+ });
  function permitted(){
   // The Wibs companion waits for messaging listeners before opening the account.
   const state=service.state;
@@ -44,10 +48,12 @@
    if(host.open)host.close();
    host.removeAttribute('data-handoff');
    screen.hidden=true;screen.dataset.current='false';
+   if(glide.active())glide.reset();
    mark.setActive(false);clearPassword();error='';focusNext=true;return;
   }
   const success=transition!==null,loading=!busy&&!success&&!service.state.ready;
   const waiting=busy||success||loading;
+  if(waiting&&glide.active())glide.reset();
   screen.hidden=false;screen.dataset.current='true';
   screen.dataset.phase=loading?'loading':busy?'signing-in':'sign-in';
   screen.dataset.currentState=success?'success':busy?'pending':error?'error':'ready';
@@ -61,7 +67,7 @@
   $('sign-in-submit').disabled=waiting;
   if(!host.open){window.accountMenu?.close({route:false});host.showModal();}
   mark.setActive(true);
-  if(!waiting&&focusNext){
+  if(!waiting&&focusNext&&!glide.active()){
    focusNext=false;
    if(matchMedia('(pointer:fine)').matches)(error?password:username).focus({preventScroll:true});
   }
@@ -69,7 +75,7 @@
  host.addEventListener('cancel',event=>event.preventDefault());
  form.addEventListener('submit',async event=>{
   event.preventDefault();
-  if(busy||transition!==null||!host.open||form.hidden)return;
+  if(busy||transition!==null||!host.open||form.hidden||glide.active())return;
   busy=true;error='';render();
   try{
    await service.signIn(username.value.trim(),password.value);
@@ -82,8 +88,6 @@
    if(transition!==null)finishHandoff();
   }
  });
- $('sign-in-mode').onclick=()=>{location.href='/account-access/';};
- $('sign-in-reset').onclick=()=>{location.href='/account-access/?mode=recover';};
  // Guest play opens in the independent Reparty player. Never unlock the collection.
  const room=new URLSearchParams(location.search).get('room');
  if(/^[a-f0-9]{12}$/i.test(room||''))$('reparty-guest').href='/reparty/?guest=1&room='+room.toLowerCase();

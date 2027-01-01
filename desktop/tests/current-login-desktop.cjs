@@ -46,7 +46,7 @@ async function checkLayout(page) {
     if ([frame.x, frame.y, frame.right - innerWidth, frame.bottom - innerHeight].some(n => Math.abs(n) > 1))
       problems.push('login surface does not fill the native window');
     const items = ['.brand-loader', '.current-name', '#sign-in-username', '#sign-in-password',
-      '#password-visibility', '#sign-in-submit', '#sign-in-mode'];
+      '#password-visibility', '#sign-in-submit', '#sign-in-mode', '#sign-in-reset'];
     if (!document.querySelector('#sign-in-error').hidden) items.push('#sign-in-error');
     const buttons = document.querySelectorAll('.window-controls button');
     if (buttons.length !== 3) problems.push('expected all three window controls');

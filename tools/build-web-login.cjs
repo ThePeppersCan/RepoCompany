@@ -21,10 +21,10 @@ module.exports=function buildWebLogin(root,dist){
    for(const [from,to] of Object.entries(urls))code=code.replaceAll(from,to);
    return code;
  }
- const css=read('styles.css')+brandCSS+publish(read('current.css'))+fs.readFileSync(path.join(root,'tools/current-web.css'),'utf8');
+ const css=read('styles.css')+brandCSS+publish(read('current.css'))+read('glide.css')+fs.readFileSync(path.join(root,'tools/current-web.css'),'utf8');
  const font=publish(read('evergreen.css').match(/@font-face\s*\{[^}]+\}/)[0]);
  const outer=font+fs.readFileSync(path.join(root,'tools/current-host.css'),'utf8');
- const fields=form.replace(/<button id="sign-in-mode".*?<\/button>\s*<\/div>/,'$&<button type="button" id="sign-in-reset" class="sign-in-switch">Forgot password?</button>');
+ const fields=form;
  if(!fields.includes('sign-in-reset'))throw Error('Missing login actions');
  const markup='<style>'+css+'</style><main class="website-fallback" data-phase="loading" aria-labelledby="connection-title" hidden>'+
   '<div class="entry-atmosphere" aria-hidden="true"></div>'+artwork+
@@ -35,10 +35,17 @@ module.exports=function buildWebLogin(root,dist){
   '<a id="current-download" href="/app/?install=1" aria-label="Get the app · Phone or desktop"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Get the app</a></div></div></main>';
  const wave=publish(read('current-motion.js')).replace("document.querySelector('.website-fallback')","root.querySelector('.website-fallback')");
  if(!wave.includes("root.querySelector('.website-fallback')"))throw Error('Current motion target missing');
- fs.writeFileSync(path.join(dist,'repo-login-template.js'),motion+
+ // Earlier portal identities retain their own glass runtime for games.
+ const brand=motion.replaceAll('window.repoGlass','window.repoGlideGlass')+'\nwindow.repoGlass ??= window.repoGlideGlass;\n';
+ const runtime=brand+'\n'+read('glide.js')+'\n'+fs.readFileSync(path.join(root,'tools/web-access.js'),'utf8')+'\n';
+ fs.writeFileSync(path.join(dist,'repo-login-template.js'),runtime+
   '\nwindow.mountRepoLogin = function(host) {\n'+
   '  const style=document.createElement("style");style.textContent='+JSON.stringify(outer)+';document.head.append(style);\n'+
   '  const root=host.attachShadow({mode:"open"});root.innerHTML='+JSON.stringify(markup)+';\n'+
   '  if(window.IntersectionObserver && window.ResizeObserver){\n'+wave+'\n  }\n'+
-  '  return window.repoBrandMotion=window.repoGlass.create(root.querySelector(".brand-motion"));\n};\n');
+  '  return window.repoBrandMotion=window.repoGlideGlass.create(root.querySelector(".brand-motion"));\n};\n');
+ // Email links are separate, strictly self-hosted documents. No inline
+ // styles, inline scripts, dashboard code or third-party resources.
+ fs.writeFileSync(path.join(dist,'repo-current-access.css'),outer+css);
+ fs.writeFileSync(path.join(dist,'repo-current-access.js'),runtime+publish(read('current-motion.js')));
 };

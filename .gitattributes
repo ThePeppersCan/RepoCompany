@@ -16,3 +16,9 @@ desktop/renderer/evergreen.css text eol=lf
 desktop/renderer/assets/manrope-LICENSE.txt text eol=lf
 tools/current-web.css text eol=lf
 tools/current-host.css text eol=lf
+# Keep the Glide web assets reproducible on release and CI hosts.
+account-access.html text eol=crlf
+repo-account-access.js text eol=crlf
+desktop/renderer/glide.css text eol=lf
+desktop/renderer/glide.js text eol=lf
+tools/web-access.js text eol=lf

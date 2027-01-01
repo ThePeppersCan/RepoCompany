@@ -8,6 +8,45 @@ class Account extends EventEmitter {
     this.identity = null; this.token = null; this.pending = null;
   }
   snapshot() { return { ...this.state }; }
+  // The signed-out shell can request an email only. Verification and password
+  // selection happen on the website, outside the launcher's session.
+  async requestAccess(value) {
+    const { mode, body } = value || {};
+    const signup = mode === 'signup';
+    const fields = signup ? ['username', 'email', 'website'] : ['email'];
+    const invalid = { ok: false, error: 'Check your details and try again.' };
+    if (this.state.status !== 'signed-out' || (!signup && mode !== 'recover') ||
+        !body || typeof body !== 'object' || Array.isArray(body) ||
+        Object.keys(body).some(key => !fields.includes(key))) return invalid;
+    if (this.requestingEmail) return { ok: false, error: 'An email request is already in progress.' };
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))
+      return { ok: false, error: 'Enter a valid email address.' };
+    const payload = { email };
+    if (signup) {
+      const { username, website = '' } = body;
+      if (typeof username !== 'string' || !/^[a-zA-Z0-9_-]{3,16}$/.test(username.trim()) ||
+          typeof website !== 'string' || website.length > 254) return invalid;
+      payload.username = username.trim();
+      payload.website = website;
+    }
+    const unavailable = { ok: false, error: 'Unable to send the email. Please try again later.' };
+    this.requestingEmail = true;
+    try {
+      const response = await this.fetch(this.config.portalOrigin + '/api/accounts/' + mode, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Origin: this.config.portalOrigin },
+        credentials: 'omit', redirect: 'error', cache: 'no-store',
+        body: JSON.stringify(payload), signal: AbortSignal.timeout(15000)
+      });
+      if (response.status === 429) return { ok: false, error: 'Please wait before trying again.' };
+      if (response.status === 400) return invalid;
+      if (!response.ok || (await response.json())?.ok !== true) return unavailable;
+      // Never relay server-supplied fields, errors or account details to IPC.
+      return { ok: true, message: signup ? 'Check your inbox for a link to finish creating your account.'
+        : 'If the details match an eligible account, an email will arrive shortly.' };
+    } catch { return unavailable; }
+    finally { this.requestingEmail = false; }
+  }
   set(state, identity = null, token = null) {
     this.identity = identity; this.token = token; this.state = state; this.emit('change', this.snapshot());
   }

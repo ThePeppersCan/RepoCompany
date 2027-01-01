@@ -73,13 +73,66 @@ async function run(){
     await portalEval('document.querySelector("#sign-out").click();true');await shell.evaluate(()=>repoLauncher.refresh());
     await shell.locator('#sign-in-form').waitFor({state:'visible'});assert.equal(await hiddenPortal(),true);
     assert.equal(await shell.locator('#sign-in-mode').innerText(),'Create account');
-    await app.evaluate(({shell})=>{
-      shell.openExternal=async url=>{globalThis.__signupURL=url;};
-    });
+    report.checks.push('connection loss locks collection, reconnect restores same account, sign-out returns to login');
+    await app.evaluate(({shell})=>{shell.openExternal=async()=>{globalThis.__externalOpened=true;};});
+    const email='launcher@example.test';
+    const inbox=shell.locator('.website-fallback[data-glide="inbox"] #glide-heading');
+    const captureAccess=async name=>{
+      const issues=await shell.locator('#glide-form').evaluate(async form=>{
+        await Promise.allSettled(form.getAnimations({subtree:true})
+          .filter(motion=>motion.effect.getTiming().iterations!==Infinity).map(motion=>motion.finished));
+        return [...form.querySelectorAll('.current-field input, button')].filter(el=>{
+          const r=el.getBoundingClientRect();
+          return !el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) ||
+            r.left<0 || r.top<0 || r.right>innerWidth || r.bottom>innerHeight ||
+            !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }).map(el=>el.id);
+      });
+      assert.deepEqual(issues,[]);
+      await shell.screenshot({path:path.join(output,name+'.png')});
+    };
+    const emailRequests=()=>app.evaluate(()=>globalThis.__repoLauncherTestServices.stats.requests
+      .filter(url=>url.startsWith('https://repocompany.uk/api/accounts/')).map(url=>new URL(url).pathname));
+    await shell.locator('#sign-in-password').fill('discard-on-switch');
     await shell.locator('#sign-in-mode').click();
-    assert.equal(await app.evaluate(()=>globalThis.__signupURL),'https://repocompany.uk/account-access/');
+    await shell.locator('#glide-username').fill('LauncherTest');
+    assert.equal(await shell.locator('#sign-in-password').inputValue(),'');
+    assert.equal(await shell.locator('#sign-in-form').isVisible(),false);
+    await captureAccess('create-account');
+    await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1100,720));
+    await shell.waitForFunction(()=>innerWidth===1100);
+    await captureAccess('create-account-min');
+    await shell.locator('#glide-email').fill(email);
+    await shell.locator('#glide-submit').click();
+    await inbox.waitFor();
+    assert.equal(await hiddenPortal(),true);
+    assert.equal(await shell.locator('#glide-submit').innerText(),'Send again');
+    await captureAccess('create-account-inbox');
+    await shell.locator('#glide-submit').click();
+    await shell.locator('#glide-form:not([aria-busy]) #glide-back').click();
+    await shell.locator('#sign-in-reset').click();
+    await shell.locator('#glide-email').waitFor();
+    assert.equal(await shell.locator('#glide-email').inputValue(),'');
+    assert.equal(await shell.locator('#glide-username').count(),0);
+    await captureAccess('recover-account-min');
+    await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1480,940));
+    await shell.waitForFunction(()=>innerWidth===1480);
+    await captureAccess('recover-account');
+    await shell.locator('#glide-email').fill(email);
+    await shell.locator('#glide-email').press('Enter');
+    await inbox.waitFor();
+    assert.equal(await shell.locator('#glide-submit').count(),0);
+    await captureAccess('recover-account-inbox');
+    assert.deepEqual(await emailRequests(),['/api/accounts/signup','/api/accounts/signup','/api/accounts/recover']);
+    assert.equal(await app.evaluate(()=>!!globalThis.__externalOpened),false);
+    assert.equal(await hiddenPortal(),true);
+    const state=await shell.evaluate(()=>repoLauncher.getState());
+    assert.equal(state.account.status,'signed-out');
+    assert.equal(JSON.stringify(state).includes(email),false);
+    await shell.locator('#glide-back').click();
+    await shell.locator('#sign-in-submit').waitFor();
     assert.equal(await shell.locator('#sign-in-submit').innerText(),'Log in');
-    report.checks.push('connection loss locks collection, reconnect restores same account, sign-out returns to login, registration opens the website signup form');
+    report.checks.push('native signup, resend and recovery use only the fixture email APIs, keep the portal locked and return to login');
     await fs.writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
   }finally{if(app)await app.close();const real=await fs.realpath(profile);assert.equal(path.dirname(real).toLowerCase(),(await fs.realpath(os.tmpdir())).toLowerCase());assert.ok(path.basename(real).startsWith('repo-login-test-'));await fs.rm(real,{recursive:true,force:true,maxRetries:5,retryDelay:200});}
 }

@@ -1,0 +1,83 @@
+/* Account views use the same wave, mark and column as the login. */
+.website-fallback[data-current="true"] {
+  &[data-glide]:not([data-glide="login"]) #sign-in-form { display:none }
+  .current-wave {
+    transition: transform 1.28s cubic-bezier(.52,.04,.18,1);
+    transform-origin:50% 91%;
+  }
+  &[data-glide="signup"] .current-wave {transform:translateY(.8%) scale(1.045,1.04) rotate(-.9deg)}
+  &[data-glide="recover"] .current-wave {transform:translateY(-.3%) scale(1.09,.94) rotate(-1.25deg)}
+  &:is([data-glide="inbox"],[data-glide="done"]) .current-wave {transform:scale(1.07,1.08) rotate(-1deg)}
+  #sign-in-reset {
+    position:absolute;top:calc(100% + .7em);left:0;text-align:left;
+    font:550 max(13px,1.62em)/1.4 Evergreen,var(--rc-font);letter-spacing:-.012em;
+    color:#abc9ba;background:none;border:0;width:auto;height:auto;min-height:32px;margin:0;padding:.5em .15em;
+  }
+  #sign-in-reset:hover {color:white;text-decoration:underline;text-underline-offset:.3em}
+  #glide-form {
+    width:max(312px,46em);
+    .current-heading,.current-field,.current-actions{animation:none}
+    .current-heading {
+      font:660 5.32em/1.1 Evergreen,var(--rc-font);
+      letter-spacing:-.064em;margin:0 0 0 -.047em;
+      outline:none;
+    }
+    .glide-description {
+      margin:.84em 0 1.42em;
+      font:500 max(15px,1.94em)/1.48 Evergreen,var(--rc-font);
+      color:#afc5b9;letter-spacing:-.012em;text-wrap:pretty;
+      overflow-wrap:anywhere;
+    }
+    .current-actions {gap:3.05em}
+    .current-actions button {font-size:max(14px,2em)}
+    .current-actions .glide-primary {
+      overflow:hidden;min-width:51%;min-height:46px;
+      padding:0 1.5em;height:3.25em;border-radius:2em;
+      color:#11251a;background:linear-gradient(110deg,#d8f7df,#b8efd3);
+      font-weight:750;font-size:max(15px,2.1em);letter-spacing:-.025em;
+      box-shadow:inset 0 .06em #fff6,0 .4em 2.6em #38ea7010;
+    }
+    .glide-primary::before{
+      content:"";position:absolute;inset:0;
+      background:linear-gradient(102deg,transparent 38%,#ffffff76,transparent 62%) 100% 0/300% 100% no-repeat;
+      animation:current-gloss 9.8s ease-in-out infinite;
+    }
+    .glide-primary:hover{filter:brightness(1.08);box-shadow:0 0 1.55em #77ffc22e;transform:translateY(-.09em)}
+    .glide-secondary:hover{color:white;text-decoration:underline;text-underline-offset:.35em}
+    &[aria-busy="true"] .glide-primary span{opacity:0}
+    &[aria-busy="true"] .glide-primary::after{
+      content:"";position:absolute;inset:0;margin:auto;
+      width:1.05em;height:1.05em;border:2px solid #11251a42;border-top-color:#11251a;
+      border-radius:50%;animation:current-spin .74s linear infinite;
+    }
+    .glide-eye{
+      display:flex;align-items:center;justify-content:flex-end;flex:none;width:max(40px,5em);height:100%;
+      border:0;background:transparent;padding:0 .28em 0 0;font-size:inherit;
+    }
+    .glide-eye svg {color:#cbdecf}
+    .eye-slash {stroke-dasharray:26;stroke-dashoffset:26;transition:stroke-dashoffset .23s}
+    .glide-eye[aria-pressed="true"] .eye-slash {stroke-dashoffset:0}
+    .glide-trap {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;pointer-events:none}
+    #glide-feedback {
+      margin:1.1em 0 -1.55em;max-height:5em;overflow:auto;overflow-wrap:anywhere;
+      font:520 max(14px,1.75em)/1.4 Evergreen,var(--rc-font);text-align:left;
+      color:#ffc0af;animation:current-arrive .34s var(--ease) both;
+    }
+    .glide-seal {
+      display:grid;place-items:center;border-radius:50%;width:9em;height:9em;
+      background:radial-gradient(#a5ffc91a,#a5ffc905);border:1px solid #9efcc959;
+      margin:0 0 3em;box-shadow:0 0 5em #88ffb419;
+    }
+    .glide-seal svg {width:47%;height:47%;fill:none;stroke:#bcffda;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6}
+  }
+  &[data-glide="recover"] #glide-heading{font-size:4.87em}
+}
+@media(max-width:1200px),(max-height:750px){
+ .website-fallback[data-current="true"] #glide-form .current-actions {gap:2.45em}
+ .website-fallback[data-current="true"] #glide-form .current-actions .glide-primary {padding:0 1.3em}
+}
+@media(prefers-reduced-motion:reduce){
+ .website-fallback[data-current="true"] #glide-form[aria-busy="true"] .glide-primary span{opacity:1}
+ .website-fallback[data-current="true"] #glide-form[aria-busy="true"] .glide-primary:after{display:none}
+}
+@media(forced-colors:active){#glide-form button{outline:1px solid ButtonText}}

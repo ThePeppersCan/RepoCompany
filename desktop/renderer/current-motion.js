@@ -7,6 +7,10 @@
 
   const { sin, cos, PI, min, max } = Math;
   const W = 1586, H = 992;
+  // Keep the plate's coordinates. Only the lower band contains moving silk.
+  const top = H * .44, band = H - top;
+  Object.assign(canvas.style, {position:'absolute', left:'0', top:'44%', width:'100%', height:'56%'});
+  const idleMs = 1000/15, travelMs = 1000/30;
   const ridge = [540,603,642,677,738,780,763,769,795,845,892,918,922,939,955,962,963,950,935,918,901,888,891,900,898];
   function curve(u) {
     const a = max(0, min(23.99999, u * 24)), k = Math.floor(a), v = a - k;
@@ -14,8 +18,9 @@
     return m + .5*v*(n-l + v*(2*l-5*m+4*n-r + v*(3*(m-n)+r-l)));
   }
 
-  let ctx, mask, pendingImage;
-  let clock = 1.45, last = null, frame = null, successAt = null;
+  let ctx, mask, pendingImage, edge;
+  let clock = 1.45, last = null, frame = null, timer = null, travel = null;
+  let screen = shell.dataset.glide || 'login', state = shell.dataset.currentState;
   let running = false, intersecting = false, suspended = false;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -31,10 +36,11 @@
       if (!running || !enabled()) return;
       const layer = document.createElement('canvas');
       layer.width = 1000;
-      layer.height = 626;
+      layer.height = Math.round(layer.width * band / W);
       const paint = layer.getContext('2d');
       if (!paint) return;
-      paint.drawImage(image, 0, 0, layer.width, layer.height);
+      paint.drawImage(image, 0, image.naturalHeight*.44, image.naturalWidth, image.naturalHeight*.56,
+        0, 0, layer.width, layer.height);
       const pixels = paint.getImageData(0, 0, layer.width, layer.height);
       const b = pixels.data;
       for (let j = 0; j < b.length; j += 4) {
@@ -75,13 +81,20 @@
       bloom(x, y, 330, 158, .79+.16*cos(t*.91+4*k), k === 0 ? '#f1ffcc' : '#71ff9f', slope);
       bloom(x-60, y, 118, 160, .55, '#d1ffda', .25);
     }
-    if (successAt !== null) {
-      const p = (t-successAt)/1.15;
-      if (p < 1) bloom(p*W, curve(p), 315, 150, .65*sin(PI*p), '#c8ffe2');
-    }
     ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(mask, 0, 0, W, H);
+    ctx.drawImage(mask, 0, top, W, band);
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function sweep(now) {
+    const p = max(0, (now-travel.start)/1050);
+    if (p >= 1) { travel = null; return; }
+    const u = travel.reverse ? 1-p : p;
+    const x = u*W, y = curve(u), alpha = sin(PI*p);
+    const tilt = Math.atan2(curve(u+.014)-curve(u-.014), .028*W);
+    bloom(x, y, 210, 63, .49*alpha, '#85ffbe', tilt);
+    bloom(x, y, 112, 5, .87*alpha, '#cfffdc', tilt);
+    bloom(x, y, 25, 13, alpha, '#ffffe9', tilt);
   }
 
   // Project the two edges of a twisting second sheet, then shade its facets.
@@ -90,7 +103,7 @@
     [0,.054,.13],[.958,1,.113],[.984,1,.17],[0,.018,.145]];
   const left = new Float64Array(196), right = new Float64Array(196), bend = new Float64Array(196);
   function glass(t) {
-    const speed = t*.94, count = min(195, max(90, Math.ceil(canvas.width/6)));
+    const speed = t*.94, count = min(154, max(90, Math.ceil(canvas.width/7)));
     for (let k = 0; k <= count; k++) {
       const u = k/count, theta = u*11.4 - speed + .23*sin(7*u+speed*.86);
       const h = (.72+.21*sin(18*u-speed*.56))*54;
@@ -170,24 +183,40 @@
     if (!running) return;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    const ratio = min(devicePixelRatio || 1, 2, 1680/w);
-    const width = Math.round(w*ratio), height = Math.round(h*ratio);
+    const ratio = min(devicePixelRatio || 1, 2, 1120/w, Math.sqrt(420000/(w*h)));
+    const width = max(1,Math.floor(w*ratio)), height = max(1,Math.floor(h*ratio));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    ctx.setTransform(width/W, 0, 0, height/H, 0, 0);
+    ctx.setTransform(width/W, 0, 0, height/band, 0, -top*height/band);
+    // Feather the crop inside the canvas so no extra compositing layer is needed.
+    edge = ctx.createLinearGradient(0, top, 0, top+80);
+    edge.addColorStop(0, '#000');
+    edge.addColorStop(1, '#0000');
+  }
+  function requestFrame() {
+    timer = null;
+    if (running && frame === null) frame = requestAnimationFrame(tick);
   }
   function tick(now) {
     frame = null;
     if (!running) return;
-    if (last === null || now-last > 27) {
+    if (edge) {
       if (last !== null) clock += min(90, now-last)/1000;
       last = now;
       ctx.clearRect(0, 0, W, H);
       reflections(clock);
       glass(clock);
       glints(clock);
+      if (travel) sweep(now);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = edge;
+      ctx.fillRect(0, top, W, 80);
+      ctx.globalCompositeOperation = 'source-over';
     }
-    frame = requestAnimationFrame(tick);
+    // Sleep between paints, then align the next paint with a display refresh.
+    const wait = (travel ? travelMs : idleMs) - (performance.now()-now) - 8;
+    if (wait > 0) timer = setTimeout(requestFrame, wait);
+    else requestFrame();
   }
 
   function enabled() {
@@ -197,8 +226,9 @@
   }
   function stop() {
     if (frame !== null) cancelAnimationFrame(frame);
+    if (timer !== null) clearTimeout(timer);
     running = false;
-    frame = last = successAt = null;
+    timer = frame = last = travel = edge = null;
     if (pendingImage) {
       pendingImage.onload = pendingImage.onerror = null;
       pendingImage.removeAttribute('src');
@@ -208,16 +238,25 @@
     if (ctx && canvas.width) canvas.width = canvas.height = 0;
   }
   function sync() {
+    const nextScreen = shell.dataset.glide || 'login', nextState = shell.dataset.currentState;
+    const changed = nextScreen !== screen || (nextState === 'success' && state !== nextState);
+    screen = nextScreen;
+    state = nextState;
     if (!enabled()) { stop(); return; }
-    if (shell.dataset.currentState === 'success') successAt ??= clock;
-    else successAt = null;
-    if (running) return;
+    if (running) {
+      if (changed) {
+        travel = {start:performance.now(), reverse:screen === 'login' && state !== 'success'};
+        if (timer !== null) clearTimeout(timer);
+        requestFrame();
+      }
+      return;
+    }
     ctx ??= canvas.getContext('2d');
     if (!ctx) return;
     running = true;
     resize();
     loadMask();
-    frame = requestAnimationFrame(tick);
+    requestFrame();
   }
   const visibility = new IntersectionObserver(entries => {
     intersecting = entries[entries.length-1].isIntersecting;
@@ -227,7 +266,7 @@
   const states = new MutationObserver(sync);
   visibility.observe(canvas);
   sizes.observe(canvas);
-  states.observe(shell, { attributeFilter: ['hidden', 'data-current', 'data-current-state', 'data-phase', 'data-game-loading'] });
+  states.observe(shell, { attributeFilter: ['hidden', 'data-current', 'data-current-state', 'data-glide', 'data-phase', 'data-game-loading'] });
   const events = new AbortController();
   const opts = { signal: events.signal };
   reduced.addEventListener('change', sync, opts);
