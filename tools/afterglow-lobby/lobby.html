@@ -1,0 +1,65 @@
+<dialog id="lobby" class="modal room-lobby" aria-labelledby="lobbyTitle">
+  <header class="rooms-head">
+    <img src="/reparty/studio-9c009ec9a3ef1868-header.svg" alt="" width="38" height="38">
+    <p id="lobbyEyebrow" hidden>REPARTY ROOMS</p>
+    <h2 id="lobbyTitle">Rooms</h2>
+    <button id="shortcutHelp" class="hint" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" aria-keyshortcuts="?">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5.8 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1m-12 3h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6"/></svg>
+    </button>
+    <button class="close" data-close="lobby" aria-label="Close rooms" title="Close rooms" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </header>
+  <p id="lobbyIntro"></p>
+  <div class="lobby-current">
+    <svg viewBox="0 0 24 24" class="room-level" aria-hidden="true"><path d="M3 10v4m4.5-8v12M12 3v18m4.5-13v8m4.5-6v4"/></svg>
+    <div>
+      <strong id="roomName">Reparty</strong>
+      <span class="room-state"><span class="room-here">Current room</span><span id="connection" role="status">Connecting…</span></span>
+    </div>
+    <button id="roomLink" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-5.7.3-2.2 2.2a4 4 0 0 0 5.7 5.7l2.2-2.3m-3.9-7.8 2.1-2.3a4 4 0 0 1 5.7 5.7l-2.2 2.2"/></svg>
+      Invite friends
+    </button>
+    <button id="account" hidden>Sign in</button>
+  </div>
+  <div class="lobby-list-heading">
+    <h3>Open rooms</h3>
+    <button id="refreshRooms" class="link" aria-label="Refresh rooms" title="Refresh rooms">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6m-10 10v-6h6M4.5 9a8 8 0 0 1 14-2L20 10M4 14l1.5 3a8 8 0 0 0 14-2"/></svg>
+      Refresh
+    </button>
+  </div>
+  <div id="roomDirectory" class="room-directory" aria-live="polite"></div>
+  <button id="moreRooms" hidden>More rooms</button>
+  <p class="lobby-retention">The shared room stays open. Other rooms are listed for a week after use.</p>
+  <form id="createRoom" class="lobby-create">
+    <h3><label for="newRoomName">Create a room</label></h3>
+    <div class="input-row">
+      <input id="newRoomName" placeholder="Room name" aria-label="Room name" maxlength="60">
+      <button class="primary" aria-label="Create room">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+        Create
+      </button>
+    </div>
+  </form>
+  <details class="lobby-code">
+    <summary>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v2M4 19a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2M3 12h18m-4-4 4 4-4 4"/></svg>
+      Have a room link or code?
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <form id="joinRoom">
+      <label for="roomCode" class="sr-only">Room link or code</label>
+      <div class="input-row">
+        <input id="roomCode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a room link or code" required>
+        <button aria-label="Join room">Join room</button>
+      </div>
+    </form>
+  </details>
+  <p class="form-error" id="lobbyError" role="alert"></p>
+  <footer class="rooms-foot">
+    <button id="lobbyBack" class="link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</button>
+    <p class="muted">Open to members and guests.</p>
+  </footer>
+</dialog>
