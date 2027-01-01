@@ -22,3 +22,9 @@ repo-account-access.js text eol=crlf
 desktop/renderer/glide.css text eol=lf
 desktop/renderer/glide.js text eol=lf
 tools/web-access.js text eol=lf
+repo-reparty-intro.js text eol=lf
+repo-reparty-hover.js text eol=lf
+desktop/renderer/afterglow.js text eol=lf
+assets/reparty/afterglow-small.svg -text
+assets/reparty/reparty-tv.svg -text
+desktop/renderer/assets/reparty-tv.svg -text

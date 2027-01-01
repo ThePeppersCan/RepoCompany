@@ -16,7 +16,10 @@
  const home=button('Home · Collection',()=>bridge.navigate('home'),'home');
  const profile=button('Open profile',()=>bridge.navigate('account'),'profile');
  const ai=button('Open Wibsworth',()=>bridge.openWibsworth());ai.innerHTML='<img src="assets/wibsworth-icon.svg" alt="">';
- const rp=button('Open Reparty',()=>bridge.openReparty());rp.innerHTML='<img src="assets/reparty-tv.svg" alt="">';
+ const rp=button('Open Reparty',()=>bridge.openReparty());
+ const mark=document.createElement('span'); mark.className='reparty-mark';rp.append(mark);
+ if(window.repoRepartyHover)window.repoRepartyHover.mount(mark,21);
+ else mark.innerHTML='<img src="assets/reparty-tv.svg" alt="">';
  icons.next='<path d="m5 5 11 7-11 7V5ZM19 5v14"/>';icons.exit='<path d="M9 4H4v16h5M9 12h12m-5-5 5 5-5 5"/>';
  const play=button('Pause Reparty for me',()=>bridge.mediaControl('reparty-pause'),'pause'),next=button('Skip track for everyone',()=>bridge.mediaControl('reparty-next'),'next'),mute=button('Mute Reparty',()=>bridge.mediaControl('reparty-mute'),'sound');
  const volume=document.createElement('input');volume.type='range';volume.min=0;volume.max=100;volume.value=70;volume.setAttribute('aria-label','Reparty volume');volume.title='Reparty volume';volume.oninput=()=>{level();bridge.mediaControl('reparty-volume',Number(volume.value)).catch(report);};dock.append(volume);

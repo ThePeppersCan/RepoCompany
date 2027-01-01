@@ -5,6 +5,23 @@ const root=path.resolve(__dirname,'..');
  const app=await _electron.launch({executablePath:require('electron'),args:[root],env});try{const shell=await app.firstWindow();await shell.waitForFunction(()=>window.repoLauncher);let portal;for(let i=0;i<200;i++){portal=app.context().pages().find(p=>p.url().startsWith('https://repocompany.uk/'));if(portal)break;await new Promise(r=>setTimeout(r,50));}assert(portal);await portal.locator('#sign-in').evaluate(n=>n.click());await shell.evaluate(()=>repoLauncher.refresh());
  await portal.evaluate(()=>{window.__controls=[];addEventListener('repo-media-control',e=>__controls.push(e.detail));window.__media={reparty:{open:false,active:true,playing:true,paused:false,muted:false,canControl:true,canVolume:true,connected:true,volume:70,title:'Forest radio',room:'The lounge'},voice:{active:true,muted:false,deafened:false,canMute:true,canDeafen:true,name:'Wibs'}};window.repoReparty={open(){__media.reparty.open=true;dispatchEvent(new CustomEvent('repo-media-state',{detail:__media}));}};dispatchEvent(new CustomEvent('repo-media-state',{detail:__media}));});
  assert.equal(await portal.evaluate(()=>document.documentElement.dataset.repoSunoPlayback),'true');await portal.evaluate(()=>{__media.reparty.suno={id:'c72dcf81-5611-4c75-9a62-07a9c9e51fa8',position:25,sampledAt:Date.now(),playing:true};dispatchEvent(new CustomEvent('repo-media-state',{detail:__media}));});await shell.waitForFunction(async()=>(await repoLauncher.getState()).media.reparty.suno?.position===25);await shell.getByRole('button',{name:'Pause Reparty for me',exact:true}).waitFor();await shell.getByRole('button',{name:'Pause Reparty for me',exact:true}).click();await portal.waitForFunction(()=>__controls.some(c=>c.action==='reparty-pause'));
+ const mark=shell.locator('.companion-toolbar .reparty-mark');
+ await mark.waitFor({state:'visible'});
+ assert.deepEqual(await mark.evaluate(el=>{
+   const svg=el.shadowRoot.querySelector('.ag-logo');
+   const box=svg.getBoundingClientRect();
+   return [box.width,box.height,svg.querySelectorAll('mask circle').length];
+ }),[21,21,2]);
+ await mark.evaluate(el=>el.parentElement.dispatchEvent(new PointerEvent('pointerenter',{pointerType:'mouse'})));
+ await mark.evaluate(async el=>{
+   const animations=el.shadowRoot.querySelector('.ag-core').getAnimations();
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     if(animations.length!==1||animations[0].effect.getTiming().duration!==450)throw Error('Expected Afterglow hover');
+     await animations[0].finished;
+   }
+ });
+ await shell.waitForFunction(()=>document.querySelector('.reparty-mark').dataset.animating==='false');
+ assert.equal(await mark.evaluate(el=>el.shadowRoot.querySelector('svg').getAnimations({subtree:true}).length),0);
  await shell.getByRole('slider',{name:'Reparty volume'}).fill('28');await portal.waitForFunction(()=>__controls.some(c=>c.action==='reparty-volume'&&c.value===28));
  await shell.getByRole('button',{name:'Skip track for everyone',exact:true}).click();await portal.waitForFunction(()=>__controls.some(c=>c.action==='reparty-next'));
  await portal.evaluate(()=>{__media.reparty.paused=true;dispatchEvent(new CustomEvent('repo-media-state',{detail:__media}));});await shell.getByRole('button',{name:'Resume Reparty for me',exact:true}).click();await portal.waitForFunction(()=>__controls.filter(c=>c.action==='reparty-pause').length===2);

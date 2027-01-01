@@ -1,28 +1,21 @@
-// Reuse the shipped Reparty ribbon morph, beginning and ending on its TV pose.
-(() => {
- 'use strict';
- const reduced=matchMedia('(prefers-reduced-motion: reduce)'),controllers=[];
- function mount(host){
-  if(host.shadowRoot)return;
-  const shadow=host.attachShadow({mode:'open'});
-  shadow.innerHTML='<style>:host{display:block}svg{display:block;width:100%;height:100%;overflow:visible}.motion-core,.motion-arcs,.motion-trails,.motion-sparks{opacity:0}</style>'+window.repoBrandArt.markup;
-  const svg=shadow.querySelector('svg');svg.setAttribute('viewBox','0 0 512 512');svg.setAttribute('aria-hidden','true');
-  const motion=window.repoRepartyIntro.createMotion(svg,window.repoBrandArt.outline),duration=window.repoRepartyIntro.duration,rest=duration*.45;
-  const trigger=host.closest('button')||host;let frame=0,start=null;
-  const reset=()=>{cancelAnimationFrame(frame);frame=0;start=null;motion.draw(rest);host.dataset.animating='false';};
-  function tick(now){frame=0;if(document.hidden||reduced.matches||!host.isConnected||document.documentElement.dataset.repoPortalVisible==='false'||host.closest('dialog:not([open])')){reset();return;}if(start===null)start=now;const elapsed=now-start;
-   if(elapsed>=duration){reset();return;}
-   motion.draw((rest+elapsed)%duration);
-   frame=requestAnimationFrame(tick);
-  }
-  function wake(){if(!frame&&!reduced.matches&&!document.hidden){host.dataset.animating='true';frame=requestAnimationFrame(tick);}}
-  trigger.addEventListener('pointerenter',wake);
-  trigger.addEventListener('focus',()=>{if(trigger.matches(':focus-visible'))wake();});
-  controllers.push(reset);reset();
+'use strict';
+// Preserve each action's own hit target and accessible name. The static asset
+// is also the fallback for very old browsers without animation support.
+(()=>{
+ const hover=window.repoRepartyHover;
+ if(!hover)return;
+ function apply(button){
+  const old=button.querySelector('img');
+  if(!old)return;
+  const host=document.createElement('span');
+  const main=button.classList.contains('repo-reparty-launch');
+  const tiny=button.classList.contains('repo-mini-track');
+  const px=main?40:tiny?24:34;
+  host.className='ws-nav-tv';
+  host.style.cssText=`display:block;flex:none;width:${px}px;height:${px}px`;
+  old.replaceWith(host);
+  hover.mount(host,px);
  }
- window.repoRepartyHover={mount};
- document.querySelectorAll('[data-reparty-mascot]').forEach(mount);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)controllers.forEach(stop=>stop());});
- document.addEventListener('repo-workspace-view',()=>controllers.forEach(stop=>stop()));
- reduced.addEventListener('change',()=>{if(reduced.matches)controllers.forEach(stop=>stop());});
+ for(const button of document.querySelectorAll('.repo-icon-reparty,.repo-section-nav [data-nav="reparty"]'))apply(button);
+ for(const host of document.querySelectorAll('[data-reparty-mascot]'))hover.mount(host);
 })();

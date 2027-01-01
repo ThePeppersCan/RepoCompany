@@ -1,0 +1,86 @@
+/* Afterglow for the active Studio player. Keep provider layout and drawer themes intact. */
+html.studio {
+ --ink:#f3f5ff!important;--muted:#b4bed0!important;--panel:#101321!important;--bg:#080a10!important;
+ --raised:#242d40!important;--accent:#99e9ff!important;--on-accent:#101523!important;
+}
+.studio #emptyScreen {
+ background:
+  radial-gradient(ellipse at 63% 27%,#9872ff1c,transparent 47%),
+  radial-gradient(ellipse at 39% 33%,#55deff17,transparent 50%),
+  radial-gradient(ellipse at 50% 42%,#141d2b 0,#0b101b 48%,#06090f 89%)!important;
+}
+.studio #emptyScreen h1 {color:#f2f4ff}
+.studio #emptyScreen #startRoom {
+ background:linear-gradient(115deg,#aff4fa,#9adaff 52%,#cabfff)!important;
+ color:#10152a!important;
+ border-color:#ffffff1f!important;
+ box-shadow:inset 0 1px #ffffff90,0 5px 32px #75d7ff10;
+}
+.studio #workspaceInvite svg,.studio #studioWatchers svg,.studio #chatTab svg {color:#a3def2}
+.studio #television #resync,.studio #roomBrand b {color:#eeeaff}
+.studio #television input[type=range] {accent-color:#9ce4ff}
+.studio #television .playback-controls #togglePlay {background:linear-gradient(145deg,#c3f5ff,#cabcff);color:#0b0e16}
+.studio #roomRoster #participants .avatar {background:linear-gradient(140deg,#33546a,#182937);color:#c5edff}
+.studio #roomRoster #participants .person:nth-child(2n) .avatar {background:linear-gradient(140deg,#524878,#2a203e);color:#e0d4ff}
+@font-face {
+ font-family:Manrope;
+ src:url('MANROPE_FONT') format('woff2');
+ font-weight:200 800;
+ font-display:swap;
+}
+html.studio,html.studio body,html.studio body *:not(svg,svg *) {
+ font-family:Manrope,sans-serif!important;
+ -webkit-font-smoothing:antialiased;
+}
+html.studio #emptyScreen {gap:14px}
+html.studio #emptyScreen h1 {
+ font-size:38px;
+ line-height:1.14;
+ font-weight:670;
+ letter-spacing:-.045em;
+ margin:6px 0 0;
+}
+html.studio #emptyScreen #emptyHint {
+ font-size:16px;
+ font-weight:480;
+ line-height:1.5;
+ letter-spacing:-.012em;
+ text-wrap:balance;
+}
+html.studio #emptyScreen #startRoom {
+ font-size:16px;
+ font-weight:690;
+ line-height:1.35;
+ letter-spacing:-.015em;
+ padding:13px 30px;
+ margin-top:9px;
+}
+.studio #roomBrand b {font-weight:715;letter-spacing:-.045em}
+.studio .ws-room-bar button,.studio #workspaceRooms strong {font-weight:590;letter-spacing:-.014em}
+@media (max-width:640px) {
+ html.studio #emptyScreen h1 {font-size:30px;margin-top:5px}
+ html.studio #emptyScreen #emptyHint {font-size:14.5px;max-width:81vw}
+ html.studio #emptyScreen #startRoom {font-size:15px;margin-top:7px;padding:12px 28px}
+}
+/* The approved 1.26x mark keeps the old slot. Its center shifts up 48% of
+   the added height, leaving the playfield and the text baseline unchanged. */
+.studio #emptyScreen > img {
+ transform:translateY(-12.48%) scale(1.26);
+ transform-origin:50% 50%;
+ opacity:1;
+}
+.studio #roomBrand img {opacity:1}
+@media (min-width:1419px) {
+ html.studio:not(.studio-youtube) #roomBrand img {content:url('AFTERGLOW_FULL')}
+}
+/* Keep the static mark contained in the letterbox when artwork is missing. */
+.studio :is(.track-cover,#studioPeek) img[src$="-afterglow.svg"] {
+ object-fit:contain;
+ padding:7px;
+ background:linear-gradient(145deg,var(--raised),var(--bg));
+}
+@media (max-height:510px) {
+ html.studio #emptyScreen h1 {font-size:25px;margin-top:0}
+ html.studio #emptyScreen {gap:9px}
+ html.studio #emptyScreen #startRoom {margin-top:3px}
+}

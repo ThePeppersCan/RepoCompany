@@ -505,7 +505,7 @@ window.repoWibsworthMascot={mount:createMascot,stop:()=>aiRigs.forEach(r=>r.stop
     const divider = el('span', 'repo-section-divider'); divider.setAttribute('aria-hidden', 'true'); nav.append(divider);
     nav.append(sproutMark());
     const reparty = button('Reparty', 'reparty', () => { window.repoReparty?.open(); window.accountMenu?.close({route:false}); });
-    const tv = el('img', ''); tv.src = '/assets/reparty/reparty-tv.svg'; tv.alt = ''; reparty.append(tv); nav.append(reparty);
+    const tv = el('img', ''); tv.src = '/rc041-studio-9c009ec9a3ef1868-afterglow.svg'; tv.alt = ''; reparty.append(tv); nav.append(reparty);
     nav.append(button('Account', 'account', () => {
       window.repoMessaging?.close(); window.repoReparty?.close(); window.accountMenu?.open({tab:'profile'});
     }));
@@ -1466,7 +1466,7 @@ window.repoWibsworthMascot={mount:createMascot,stop:()=>aiRigs.forEach(r=>r.stop
   if(track.source==='spotify'){const logo=el('img','rc-spotify-logo');logo.src='/assets/spotify-icon.svg';logo.alt='Spotify';heading.append(logo);}
   const body=el('div','rc-listening-body'),art=el('img','rc-listening-art');art.alt='Cover artwork for '+track.title;art.loading='lazy';art.referrerPolicy='no-referrer';
   const allowed=/^https:\/\/(?:i\.ytimg\.com\/vi\/[\w-]{11}\/hqdefault\.jpg|i\.scdn\.co\/image\/[a-f0-9]+|cdn[0-9]*\.suno\.(?:ai|com)\/[a-zA-Z0-9_./-]+\.(?:jpe?g|png|webp))$/i;
-  art.src=allowed.test(track.artwork)?track.artwork:'/assets/reparty/reparty-tv.svg';art.onerror=()=>{art.onerror=null;art.src='/assets/reparty/reparty-tv.svg';};
+  art.src=allowed.test(track.artwork)?track.artwork:'/rc041-studio-9c009ec9a3ef1868-afterglow.svg';art.onerror=()=>{art.onerror=null;art.src='/rc041-studio-9c009ec9a3ef1868-afterglow.svg';};
   const copy=el('div','rc-listening-copy'),title=el('strong','',track.title);title.title=track.title;copy.append(title);
   if(track.artist){const artist=el('span','rc-listening-artist',track.artist);artist.title=track.artist;copy.append(artist);}
   if(Number.isFinite(track.duration)&&track.duration>0){

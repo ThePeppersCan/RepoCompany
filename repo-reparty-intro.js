@@ -1,139 +1,262 @@
-// Reparty hover motion and the one-time room entrance.
-(() => {
-  'use strict';
-  const NS='http://www.w3.org/2000/svg',duration=2400;
-  const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t;
-  const ease=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
-  const shape=p=>'M'+p.map(v=>v.map(n=>n.toFixed(2)).join(' ')).join('L')+'Z';
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  let active=null, introduced=false;
-  function createMotion(svg,outline) {
-    function el(tag,attrs,parent=svg){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent.append(n);return n;}
-    function sample(d,scale=1){const path=el('path',{d,visibility:'hidden'}),length=path.getTotalLength();const points=Array.from({length:200},(_,i)=>{const p=path.getPointAtLength(length*i/200);return[p.x*scale,p.y*scale];});path.remove();return points;}
-    function align(a,b){let best=Infinity,result=b;for(const points of[b,[...b].reverse()])for(let offset=0;offset<b.length;offset++){let cost=0;for(let i=0;i<a.length;i+=4){const q=points[(i+offset)%b.length];cost+=(a[i][0]-q[0])**2+(a[i][1]-q[1])**2;}if(cost<best){best=cost;result=a.map((_,i)=>points[(i+offset)%b.length]);}}return result;}
-    const rest=svg.querySelector('.motion-rest'),actor=el('g',{'class':'reparty-morph',fill:'#f3eed8'});
-    // One continuous ribbon preserves the empty centre of the C and TV frame.
-    const source=sample(shape([...outline.outer,...outline.inner.slice().reverse()]));
-    const ring='M55.5 46.5V30.5Q55.5 22.5 47.5 22.5H15.5Q7.5 22.5 7.5 30.5V46.5Q7.5 54.5 15.5 54.5H47.5Q55.5 54.5 55.5 46.5L53 46.5Q53 52 47.5 52H15.5Q10 52 10 46.5V30.5Q10 25 15.5 25H47.5Q53 25 53 30.5V46.5Z';
-    const core=sample(svg.querySelector('clipPath path').getAttribute('d'));
-    const triangle='M24 33.3q0-1.2 1.1-.5l8 5q1.1.7 0 1.4l-8 5q-1.1.7-1.1-.5Z';
-    const pieces=[{source,target:align(source,sample(ring,8))},{source:core,target:align(core,sample(triangle,8))}].map(p=>({...p,node:el('path',{},actor)}));
-    const details=el('g',{transform:'scale(8)',opacity:0},actor);
-    const lines=el('g',{fill:'none',stroke:'#f3eed8','stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'},details);
-    el('rect',{x:13,y:28,width:29,height:21,rx:5},lines);
-    el('path',{d:'M15 55v3m33-3v3M48 22c0-5-2-9-5-12m4 7 6-6M46 45h4m-4 4h4'},lines);
-    el('circle',{cx:48,cy:32.5,r:2.3},details);el('circle',{cx:48,cy:39,r:2},details);
-    const leaves=el('path',{d:'M44.4 13C38 13 36.7 7.9 37 4c5.5.5 9 3.3 7.4 9ZM48 16c-.1-5.7 3.6-8.3 9-8-1 5.5-3.7 8.3-9 8Z'},details);
-    return {draw(ms){
-      const t=clamp(ms/duration),amount=ease((t-.08)/.25)*(1-ease((t-.72)/.23));
-      const visible=t>.075&&t<.955;
-      rest.setAttribute('opacity',visible?'0':'1');actor.setAttribute('opacity',visible?'1':'0');
-      const inhale=-.04*Math.sin(Math.PI*clamp(t/.17)),settle=.025*Math.sin(Math.PI*clamp((t-.33)/.13));
-      const transform=`translate(256 256) scale(${1+inhale+settle}) translate(-256 -256)`;
-      rest.setAttribute('transform',transform);actor.setAttribute('transform',transform);
-      for(const p of pieces)p.node.setAttribute('d',shape(p.source.map((a,i)=>[mix(a[0],p.target[i][0],amount),mix(a[1],p.target[i][1],amount)])));
-      details.setAttribute('opacity',ease((amount-.6)/.4).toFixed(3));
-      leaves.setAttribute('transform',`rotate(${Math.sin((t-.35)*14)*2*amount} 48 20)`);
-    }};
+'use strict';
+// Reparty Afterglow. The launcher also ships the icon and hover part of this file.
+(()=>{
+ const clamp=v=>Math.min(1,Math.max(0,v)),fraction=(t,a,b)=>clamp((t-a)/(b-a)),ease=(t,a,b)=>{const x=fraction(t,a,b);return x*x*x*(x*(x*6-15)+10)},fade=(t,a,b,c)=>ease(t,a,b)*(1-ease(t,b,c)),out=(t,a,b)=>1-(1-fraction(t,a,b))**4;
+ const find=(target,key)=>target.querySelector('.'+key);
+ const stroke=(d,c,w,o)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}" stroke-linecap="round"/>`;
+ let count=0;
+ function logo(size=36,animated=true,token='ag'+(++count)){
+  const small=size<=26,full=size>42;
+  const shade=(name,x,y,w,h,stops)=>`<linearGradient id="@${name}" x1="${x}" y1="${y}" x2="${w}" y2="${h}">`+stops.map(([loc,c,a=1])=>`<stop offset="${loc}" stop-color="#${c}" stop-opacity="${a}"/>`).join('')+'</linearGradient>';
+  const violet=shade('v',.08,0,.78,1,[[0,'e2d9ff'],[.26,'c5adff'],[.56,'a58aff'],[.82,'8565f4'],[1,'7057d2']]);
+  const blue=shade('b',.88,0,.23,1,[[0,'b6fcff'],[.23,'74e8fa'],[.52,'4ecbf9'],[.8,'419ef1'],[1,'4469d3']]);
+  const pearl=shade('p',.16,0,.8,.9,[[0,'ffffff',.56],[.36,'f1f2ff',.21],[.66,'b9edff',.12],[1,'ecfbff',.46]]);
+  const light=shade('shine',0,0,1,0,[[0,'ffffff',0],[.32,'fff8ff',.13],[.55,'ffffff',.73],[.6,'fcfeff',.52],[.72,'defaff',.25],[1,'ffffff',0]]);
+  const fold=shade('fold',0,0,1,.04,[[0,'f8faff',.25],[.08,'f0f7ff',.05],[.24,'dac6ff',0],[1,'fdfaff',0]]);
+  const left='M64 36.3C46 36.3 30.3 32 16.1 27.1C11.9 25.6 9 27.5 9 32.3V82C9 95 13.6 100.8 24.2 103L64 110Z';
+  const right='M64 36.3C82 36.3 97.7 32 111.9 27.1C116.1 25.6 119 27.5 119 32.3V82C119 95 114.4 100.8 103.8 103L64 110C53.6 90 51.9 61.2 64 36.3Z';
+  const observer=(x,n)=>{
+   const r=small?16.25:15.35,cy=small?79.8:79.6;
+   const start=cy+r-.75;
+   return `<g class="ag-person${n}" fill="black"><circle cx="${x}" cy="${cy}" r="${r}"/><path d="M${x-24} 141V114C${x-24} 102 ${x-13} ${start} ${x} ${start}C${x+13} ${start} ${x+24} 102 ${x+24} 114V141Z"/></g>`;
+  };
+  const figures=observer(small?41:41.55,0)+observer(small?87:86.45,1);
+  const clip=`<clipPath id="@l"><path d="${left}"/></clipPath><clipPath id="@r"><path d="${right}"/></clipPath>`;
+  const mask=`<mask id="@view" x="-30" y="-30" width="200" height="200" maskUnits="userSpaceOnUse"><rect x="-30" y="-30" width="200" height="200" fill="white"/>${figures}</mask>`;
+  const ref=i=>`url(#@${i})`;
+  const polish=`<path d="M5 24Q19 53 56.7 57.5Q99 61.5 123 26V10H5Z" fill="${ref('p')}" opacity="${small?.62:.95}"/>`;
+  const edges=stroke("M10.25 30C12 25.6 15 27.4 19 28.7C46 38.2 79 41.3 110.5 28.1Q117 25.8 118 30","#fff",1.25,.63)+stroke('M9.5 33V81Q9.5 95 16.3 99M118.5 33V81Q118.5 95 112.2 99','#ffffff',.82,.44);
+  const wing=(ix,d,id,col)=>{
+   const trim=full?`<path d="M0 5H128V133H0Z" fill="${ix?ref('fold'):'none'}" opacity=".92"/>`+edges:'';
+   const hair=full&&ix?stroke('M64 36.8C52 61.2 54 90 64.4 109','#ebf7ff',.87,.56):'';
+   return `<g class="ag-wing${ix}"><path d="${d}" fill="${ref(col)}"/><g clip-path="${ref(id)}">${polish}${trim}${hair}</g></g>`;
+  };
+  const shine=animated?`<g clip-path="${ref("h")}"><g class="ag-sheen" opacity="0" transform="translate(-141 0)"><rect x="0" y="10" width="52" height="126" fill="${ref('shine')}" transform="skewX(-21)"/></g></g>`:'';
+  const beam=animated?`<clipPath id="@h"><path d="${left}"/><path d="${right}"/></clipPath>`+light:'';
+  const mark=`<g mask="${ref('view')}">${wing(0,left,'l','v')}${wing(1,right,'r','b')}${shine}</g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 128 128" class="ag-logo" aria-label="Reparty" role="img"><defs>${violet}${blue}${pearl}${full?fold:''}${clip}${mask}${beam}</defs><g transform="${small?'translate(-2.4 -2.4) scale(1.0375)':'translate(0 0)'}"><g class="ag-core">${mark}</g></g></svg>`.replaceAll('@',token+'-');
+ }
+ const setMatrix=(move,el,sx,sy,skew,x=64,y=65,dx=0,dy=0)=>{
+  move(el,`translate(${(x*(1-sx)+dx)*100/128}%,${(y*(1-sy)-skew*x+dy)*100/128}%) matrix(${sx},${skew},0,${sy},0,0)`);
+ };
+ function rig(node){
+  const core=find(node,'ag-core'),wings=[find(node,'ag-wing0'),find(node,'ag-wing1')],people=[find(node,'ag-person0'),find(node,'ag-person1')],sheen=find(node,'ag-sheen'),halo=find(node,'ag-halo');
+  return function draw(ms,opening,move,show){
+   const t=ms;
+   const breathe=opening?0:fade(t,0,142,450);
+   const lift=opening?out(t,215,805):1;
+   const scale=opening?.77+.23*lift:1+.067*breathe;
+   setMatrix(move,core,scale,scale,0,64,64,0,opening?(1-lift)*5:-1.35*breathe);
+   show(core,opening?ease(t,176,331):1);
+   if(halo){show(halo,.88*fade(t,0,133,434));move(halo,`scale(${1+.16*breathe})`)}
+   for(let k=0;k<2;k++){
+    const local=t-k*(opening?22:18),sign=k?1:-1;
+    const open=opening?1-(1-fraction(local,222,684))**1.93:1;
+    const angle=1.52*(1-open);
+    const w=Math.cos(angle),turn=Math.sin(angle);
+    const v=opening?0:fade(local,0,145,430);
+    setMatrix(move,wings[k],.036+.964*w+.035*v,1-.245*turn+.018*v,sign*(.181*turn-.049*v),64,66,0,0);
+    const reveal=opening?out(t-43*k,592,924):1;
+    const stretch=opening?0:fade(t-17*k,37,184,410);
+    move(people[k],`translate(${-.6*sign*stretch*100/128}%,${(42*(1-reveal)-.86*stretch)*100/128}%)`);
+   }
+   const scan=fraction(t,opening?662:38,opening?1110:416);
+   move(sheen,`translateX(${(207*scan-35)*100/128}%)`);
+   show(sheen,(opening?.79:.94)*Math.sin(Math.PI*scan)**1.12);
+  };
+ }
+ // Sample a short, bounded set of keyframes only when the user requests motion.
+ // SVG units are normalized against the 128x128 viewBox, including the mask.
+ function tracks(draw,ms,rate=40){
+  const frames=new Map(),total=Math.ceil(ms*rate/1000);
+  function write(el,property,value){
+   let item=frames.get(el);
+   if(!item){item={};frames.set(el,item)}
+   (item[property]??=[]).push(value);
   }
-  // Keep the opening on the compositor while the room frame initialises.
-  // The button's own hover animation is independent.
-  const openingMs = 1220;
-  function premiere(shadow) {
-    shadow.innerHTML = `<style>
-      :host{position:absolute;inset:0;z-index:100;outline:none;overflow:hidden;isolation:isolate}
-      .stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;
-        background:radial-gradient(ellipse at 42% 50%,#1c2325 0,#0b1116 43%,#05070b 85%)}
-      .light{position:absolute;inset:0;
-        background:radial-gradient(ellipse 36% 43% at 44% 50%,#ffba6045,transparent 80%),
-                   radial-gradient(ellipse 38% 56% at 68% 56%,#6ac4ef28,transparent)}
-      .rays{position:absolute;inset:-20% 50% -20% auto;width:36%;transform-origin:right;
-        mask-image:linear-gradient(transparent,#000 48%,transparent);
-        background:linear-gradient(90deg,transparent 5%,#ffc58809 24%,#fda44838 25%,transparent 26%,
-          #ee8c3720 36%,#f8853e95 36.2%,transparent 37%,#ff9e4628 50%,#ffda93bf 51%,#ffb45221 52%,
-          #ffc56758 57%,#ffdea69c 57.2%,transparent 58%,#d58b3a25 70%,#fff6d2d9 70.4%,#d27e5110 71%,
-          #ffb55a46 78%,#ffc66c26 88%,#ffdf8970 89%,transparent 90%,#fff6cb7a)}
-      .east{left:50%;right:auto;transform-origin:left;filter:hue-rotate(165deg) saturate(.64)}
-      .line{position:absolute;height:1px;width:80%;background:linear-gradient(90deg,transparent,#ffa851,#fff8d7,#a8ddef,transparent)}
-      .flare{position:absolute;width:38%;height:6%;background:radial-gradient(ellipse,#ffffef 0,#ffdba780 8%,#f5a4621f 33%,transparent 70%)}
-      .title{position:relative;display:flex;align-items:center;gap:.2em;line-height:1;white-space:nowrap;
-        font:700 min(11.5vw,14vh,98px)/1 "Segoe UI Variable","Segoe UI",sans-serif;
-        letter-spacing:-.065em;color:#fff6e1;text-shadow:0 0 .34em #f7c87f38}
-      svg{width:1.32em;height:1.32em;overflow:visible;color:#f6d090;filter:drop-shadow(0 0 .095em #ffb35252)}
-      .name{padding:0 .08em .12em 0;background:linear-gradient(113deg,#ffe9b8,#fffef4 42%,#fce7be 82%,#fff8e9);
-        background-clip:text;-webkit-text-fill-color:transparent}
-    </style>
-    <div class="stage" aria-hidden="true">
-      <div class="light"></div><div class="rays west"></div><div class="rays east"></div>
-      <div class="line"></div><div class="flare"></div>
-      <div class="title">
-        <svg viewBox="0 0 64 64" fill="none">
-          <g stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="7.5" y="22.5" width="48" height="32" rx="8"/>
-            <rect x="13" y="28" width="29" height="21" rx="5"/>
-            <path d="M15 55v3m33-3v3M48 22c0-5-2-9-5-12m4 7 6-6M46 45h4m-4 4h4"/>
-          </g>
-          <g fill="currentColor">
-            <path d="M24 33.3q0-1.2 1.1-.5l8 5q1.1.7 0 1.4l-8 5q-1.1.7-1.1-.5Z"/>
-            <circle cx="48" cy="32.5" r="2.3"/><circle cx="48" cy="39" r="2"/>
-            <path d="M44.4 13C38 13 36.7 7.9 37 4c5.5.5 9 3.3 7.4 9ZM48 16c-.1-5.7 3.6-8.3 9-8-1 5.5-3.7 8.3-9 8Z"/>
-          </g>
-        </svg>
-        <span class="name">Reparty</span>
-      </div>
-    </div>`;
-    const tracks = [];
-    function track(target, frames, delay, duration, easing='linear') {
-      tracks.push(shadow.querySelector(target).animate(frames, {delay, duration, easing, fill:'both'}));
+  const move=(node,value)=>write(node,'transform',value);
+  const show=(node,value)=>write(node,'opacity',clamp(value).toFixed(4));
+  const animations=[];
+  for(let i=0;i<=total;i++)draw(ms*i/total,move,show);
+  try{
+   for(const [el,props] of frames){
+    for(const [property,values] of Object.entries(props)){
+     if(values.length!==total+1)throw Error('Afterglow track length');
+     if(values.every(v=>v===values[0])){
+      el.style[property]=values[0];
+      delete props[property];
+     }
     }
-    const taper = 'cubic-bezier(.17,.65,.18,1)';
-    track('.stage', [{opacity:1},{opacity:0}], openingMs - 205, 205, 'ease-in-out');
-    track('.light', [{opacity:.44},{opacity:1,offset:.32},{opacity:.28}], 0, 990);
-    track('.line', [{opacity:.8,transform:'scaleX(.18)'},{opacity:1,offset:.46},{opacity:0,transform:'scaleX(1)'}], 0, 430);
-    track('.flare', [{opacity:.8,transform:'scale(.58)'},{opacity:.96,offset:.4},{opacity:0,transform:'scale(1.6)'}], 30, 365);
-    for (const [target,sign] of [['.west',1],['.east',-1]]) {
-      track(target, [0,1].map(i=>({transform:'translateX('+(-78*i*sign)+'%) scaleX('+((.04+i)*sign)+') skewX(-8deg)'})), 95, 1020, taper);
-      track(target, [{opacity:0},{opacity:.68,offset:.24},{opacity:.22,offset:.6},{opacity:0}], 95, 1010);
-    }
-    track('.title', [{transform:'scale(.84)'},{transform:'scale(.99)',offset:.48},{transform:'scale(1)'},{transform:'scale(1.12)'}], 165, 1040, 'ease-in-out');
-    track('svg', [{opacity:0,transform:'translateX(.2em)'},{opacity:1,transform:'none'}], 170, 350, taper);
-    track('.name', [{opacity:0,transform:'translateX(-.32em)'},
-      {opacity:1,transform:'none'}], 218, 365, 'cubic-bezier(.22,.58,.34,1)');
-    track('.title', [{opacity:1},{opacity:0}], 920, 145, 'ease-in');
-    return tracks;
+    if(Object.keys(props).length)animations.push(el.animate(props,{duration:ms,fill:'both'}));
+   }
+   return animations;
+  }catch(error){
+   animations.forEach(a=>a.cancel());throw error;
   }
-  function play(drawer){
-    active?.finish(false);
-    if(!drawer.open||reduce.matches||introduced)return;
-    introduced=true;
-    const host=document.createElement('div');host.className='repo-reparty-opening';host.tabIndex=-1;
-    host.setAttribute('role','status');host.setAttribute('aria-label','Opening Reparty');
-    const shadow=host.attachShadow({mode:'open'});
-    const previous=document.activeElement,siblings=[...drawer.children].map(n=>[n,n.inert]);
-    siblings.forEach(([n])=>n.inert=true);drawer.append(host);
-    let tracks=[],finished=false;
-    function finish(restore=true){
-      if(finished)return;finished=true;
-      for(const track of tracks)track.cancel();
-      const focused=document.activeElement===host;siblings.forEach(([n,inert])=>n.inert=inert);host.remove();
-      drawer.removeEventListener('close',closed);document.removeEventListener('visibilitychange',sync);window.removeEventListener('repo-launcher-portal-visibility',sync);reduce.removeEventListener('change',preference);
-      if(active?.host===host)active=null;
-      if(restore&&focused&&drawer.open)(previous?.isConnected&&drawer.contains(previous)?previous:drawer.querySelector('iframe,button'))?.focus({preventScroll:true});
-    }
-    function sync(){
-      const visible=!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false';
-      for(const track of tracks){
-        if(!visible && track.playState==='running')track.pause();
-        if(visible && track.playState==='paused')track.play();
-      }
-    }
-    function closed(){if(!drawer.open)finish(false);}
-    function preference(){if(reduce.matches)finish();}
-    try{tracks=premiere(shadow);}catch{finish(false);return;}
-    tracks[0].onfinish=()=>finish();
-    tracks[0].oncancel=()=>finish();
-    drawer.addEventListener('close',closed);document.addEventListener('visibilitychange',sync);window.addEventListener('repo-launcher-portal-visibility',sync);reduce.addEventListener('change',preference);
-    active={host,finish};host.focus({preventScroll:true});sync();
+ }
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const activeHover=new Set();
+ const hidden=()=>document.hidden||document.documentElement.dataset.repoPortalVisible==='false';
+ function cancelHovers(){for(const stop of activeHover)stop()}
+ document.addEventListener('visibilitychange',()=>{if(hidden())cancelHovers()});
+ document.addEventListener('repo-workspace-view',cancelHovers);
+ window.addEventListener('repo-launcher-portal-visibility',()=>{if(hidden())cancelHovers()});
+ reduced.addEventListener('change',()=>{if(reduced.matches)cancelHovers()});
+ const iconSheet=new CSSStyleSheet();
+ iconSheet.replaceSync(`
+  :host{display:block;position:relative;isolation:isolate;overflow:visible;pointer-events:none;line-height:0}
+  .ag-logo{width:100%;height:100%;overflow:visible;display:block}
+  .ag-halo{position:absolute;inset:-32%;z-index:-1;opacity:0;background:radial-gradient(ellipse closest-side at 39% 51%,#896aff6b,transparent),radial-gradient(ellipse closest-side at 65% 48%,#67dfff4f,transparent)}
+  svg g{transform-origin:0 0;transform-box:view-box}
+ `);
+ function mount(host,size=host.classList.contains('ws-rp-mascot')?66:34){
+  if(host.shadowRoot)return;
+  const trigger=host.closest('button,a')||host;
+  const root=host.attachShadow({mode:'open'});
+  root.adoptedStyleSheets=[iconSheet];
+  root.innerHTML='<span class="ag-halo"></span>'+logo(size);
+  root.querySelector('svg').setAttribute('aria-hidden','true');
+  host.style.translate='none';
+  if(trigger===host)host.style.pointerEvents='auto';
+  const draw=rig(root);
+  let pending=null;
+  function stop(){
+   if(!pending)return;
+   const current=pending;pending=null;
+   current.forEach(a=>a.cancel());
+   activeHover.delete(stop);host.dataset.animating='false';
   }
-  window.repoRepartyIntro=Object.freeze({play,createMotion,duration,stop(){active?.finish(false);}});
+  function wake(){
+   if(pending||reduced.matches||hidden()||!host.isConnected||host.closest('dialog:not([open])'))return;
+   pending=tracks((t,m,s)=>draw(t,false,m,s),450);
+   activeHover.add(stop);host.dataset.animating='true';
+   pending[0].onfinish=stop;
+   pending[0].oncancel=stop;
+  }
+  host.dataset.animating='false';
+  trigger.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')wake()});
+  trigger.addEventListener('focus',()=>{if(trigger.matches(':focus-visible'))wake()});
+  trigger.addEventListener('click',stop);
+ }
+ window.repoRepartyHover={mount};
+ // Room entrance only.
+ function title(){
+  return '<div class="ag-name name" aria-label="Reparty"><span aria-hidden="true">'+[...'Reparty'].map(c=>`<i>${c}</i>`).join('')+'</span></div>';
+ }
+ function curtain(){
+  return `<div class="ag-curtain stage" aria-hidden="true"><div class="ag-aurora"></div><div class="ag-drape"><div class="ag-beam"></div></div><div class="ag-slit"></div><div class="ag-flare"></div><div class="ag-lock"><div class="ag-glyph">${logo(512)}</div>${title()}</div></div>`;
+ }
+ function sequence(host){
+  const stage=find(host,'ag-curtain'),mark=find(stage,'ag-glyph'),name=find(stage,'ag-name'),aurora=find(stage,'ag-aurora'),lock=find(stage,'ag-lock');
+  const line=find(stage,'ag-slit'),flare=find(stage,'ag-flare'),ribbon=find(stage,'ag-drape'),beam=find(stage,'ag-beam'),letters=[...name.querySelectorAll('i')],draw=rig(mark);
+  return (ms,move,show)=>{
+   const t=ms,slide=out(t,230,1500);
+   show(stage,1-ease(t,1290,1550));
+   const flash=fade(t,83,244,526),burn=fade(t,183,594,1540);
+   show(aurora,.24+.74*burn);move(aurora,`scale(${.58+.52*slide}) translateY(${2*burn}%)`);
+   show(line,flash*.9);move(line,`scaleX(${.035+out(t,84,648)})`);
+   show(flare,flash*.91);move(flare,`scale(${.3+1.37*out(t,88,632)},${.55+2.1*flash})`);
+   const pulse=fade(t,235,988,1510);
+   show(ribbon, ease(t,215,957)*(.72+.26*pulse));
+   move(ribbon,`translate3d(${(-2.5+4*fraction(t,140,1550)).toFixed(3)}%,${24*(1-slide)}%,0)`);
+   const glide=fraction(t,265,1540);
+   move(beam,`translate3d(${(glide*181-65).toFixed(3)}%,0,0)`);show(beam,pulse*.83);
+   const travel=1-ease(t,587,1000),exit=ease(t,1222,1422);
+   show(lock,1-exit);
+   move(lock,`translateY(${travel*13-3*exit}%) scale(${1+.04*exit})`);
+   draw(t,true,move,show);
+   for(let i=0;i<letters.length;i++){
+    const u=t-i*13,first=out(u,839,1163);
+    show(letters[i],ease(u,834,1012));
+    move(letters[i],`translateY(${.31*(1-first)}em)`);
+   }
+  };
+ }
+
+ // Keep the one-time introduction outside the room iframe. Its media session,
+ // queue and shortcuts remain mounted throughout the transition.
+ const stageSheet=new CSSStyleSheet();
+ stageSheet.replaceSync(`:host{position:absolute;inset:0;outline:0;z-index:1000;display:block;isolation:isolate;overflow:hidden;--silk:url("/assets/reparty/afterglow.webp");--silk-wide:url("/assets/reparty/afterglow-wide.webp")}
+svg g{transform-box:view-box;transform-origin:0 0}
+.ag-logo{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.ag-name{margin-top:-1.1cqh;font:730 min(12.8cqw,9cqh,78px)/1.24 'Reparty Manrope',Manrope,'Segoe UI',sans-serif;letter-spacing:-.055em;color:#f5f6ff;white-space:nowrap;position:relative}
+.ag-name span{display:inline-flex;align-items:baseline}
+.ag-name i{display:inline-block;font-style:normal}
+.ag-curtain{position:absolute;inset:0;isolation:isolate;overflow:hidden;container-type:size;background:radial-gradient(ellipse 82% 73% at 50% 53%,#0f1c36 0%,#090e22 29%,#040915 62%,#02040a 100%);display:grid;place-items:center;pointer-events:none}
+.ag-lock{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;margin-top:-7cqh}
+.ag-glyph{position:relative;width:min(42.5cqw,32.5cqh,275px);aspect-ratio:1}
+.ag-aurora,.ag-drape,.ag-slit,.ag-flare{position:absolute;pointer-events:none}
+.ag-aurora{inset:-7%;background:radial-gradient(ellipse 25% 37% at 40% 43%,#7057e637,transparent),radial-gradient(ellipse 21% 31% at 62% 44%,#05b5ef2d,transparent)}
+.ag-slit{top:46%;width:min(82%,720px);height:1px;opacity:0;background:linear-gradient(90deg,transparent,#9f84ff 26%,#f7fcff 50%,#74ddff 71%,transparent);box-shadow:0 0 12px #9e9aff75}
+.ag-flare{top:46%;width:55%;height:12%;translate:0 -50%;background:radial-gradient(ellipse closest-side,#f3fcff 0%,#88cbffa1 4%,#9977ff3b 20%,transparent 76%);opacity:0}
+.ag-drape{inset:auto -6% -1%;height:min(37cqh,62cqw);background-image:var(--silk);background-size:100% 100%;mix-blend-mode:screen;mask-image:linear-gradient(transparent,#000 15%);overflow:hidden}
+.ag-beam{position:absolute;height:100%;width:66%;left:0;top:0;background:linear-gradient(110deg,#000 10%,#292639 37%,#8d8695 54%,#28283a 67%,#000 87%);mix-blend-mode:color-dodge}
+@container (aspect-ratio > 1/1){
+ .ag-drape{background-image:var(--silk-wide);height:39cqh}
+ .ag-lock{margin-top:-8cqh}
+}
+`);
+ let introduced=false,active=null;
+ function play(drawer){
+  if(!drawer.open||introduced||active||reduced.matches||hidden())return;
+  introduced=true;cancelHovers();
+  if('FontFace' in window){
+   const font=new FontFace('Reparty Manrope','url("/assets/reparty/afterglow.woff2")',{weight:'200 800',display:'swap'});
+   document.fonts.add(font);font.load().catch(()=>document.fonts.delete(font));
+  }
+  const host=document.createElement('div');
+  host.className='repo-reparty-opening';host.tabIndex=-1;
+  host.setAttribute('role','status');host.setAttribute('aria-label','Opening Reparty');
+  const shadow=host.attachShadow({mode:'open'});
+  shadow.adoptedStyleSheets=[stageSheet];
+  shadow.innerHTML=curtain();
+  const previous=document.activeElement,siblings=[...drawer.children].map(n=>[n,n.inert]);
+  const animations=[];
+  let done=false;
+  function finish(restore=true){
+   if(done)return;
+   done=true;
+   const focused=document.activeElement===host;
+   for(const a of animations){a.onfinish=a.oncancel=null;a.cancel()}
+   for(const [node,inert] of siblings)node.inert=inert;
+   host.remove();
+   drawer.removeEventListener('close',close);
+   window.removeEventListener('repo-launcher-portal-visibility',visibility);
+   document.removeEventListener('visibilitychange',visibility);
+   reduced.removeEventListener('change',preference);
+   active=null;
+   if(restore&&drawer.open&&focused){
+    const target=drawer.contains(previous)&&previous.getClientRects().length?previous:drawer.querySelector('iframe,button');
+    target?.focus?.({preventScroll:true});
+   }
+  }
+  function close(){finish(false)}
+  function visibility(){
+   const pause=hidden();
+   for(const a of animations){
+    if(pause&&a.playState==='running')a.pause();
+    else if(!pause&&a.playState==='paused')a.play();
+   }
+  }
+  function preference(){if(reduced.matches)finish()}
+  try{
+   const scene=sequence(shadow);
+   drawer.append(host);
+   animations.push(...tracks(scene,1550));
+   animations.push(drawer.animate([{opacity:0},{opacity:1}],{duration:235,easing:'cubic-bezier(.32,0,.33,1)'}));
+   for(const [node] of siblings){
+    node.inert=true;
+    animations.push(node.animate([{opacity:0},{opacity:0}],{duration:247}));
+   }
+   const leader=animations[0];
+   leader.onfinish=leader.oncancel=()=>finish();
+   active=finish;
+   drawer.addEventListener('close',close);
+   document.addEventListener('visibilitychange',visibility);
+   window.addEventListener('repo-launcher-portal-visibility',visibility);
+   reduced.addEventListener('change',preference);
+   host.focus({preventScroll:true});
+  }catch{finish()}
+ }
+ window.repoRepartyIntro=Object.freeze({play,stop(){active?.(false)},duration:1550});
 })();

@@ -40,14 +40,14 @@ const {chromium} = require('playwright'), {createFixture} = require('./messaging
     assert.equal(await blocked(), true);
     assert.equal(await name.textContent(), 'Reparty');
     assert.equal(await intro.locator('.reparty-morph').count(), 0);
-    assert.equal(await stage.evaluate(el => el.getAnimations()[0].effect.getComputedTiming().endTime), 1220);
+    assert.equal(await stage.evaluate(el => el.getAnimations()[0].effect.getComputedTiming().endTime), 1550);
     // Seek the compositor tracks together. A slow screenshot or a busy CPU
     // must not turn the wordmark assertion into a race with dismissal.
     await intro.evaluate(host => {
       for (const node of host.shadowRoot.querySelectorAll('*')) {
         for (const track of node.getAnimations()) {
           track.pause();
-          track.currentTime = 650;
+          track.currentTime = 1120;
         }
       }
     });

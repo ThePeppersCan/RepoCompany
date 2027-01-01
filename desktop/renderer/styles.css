@@ -57,6 +57,7 @@ body[data-locked="true"] .download-status{display:none}
 .companion-toolbar:not([hidden])~.window-controls{margin-left:0}
 .game-toolbar:not([hidden])~.companion-toolbar{padding-left:0}
 .game-toolbar:not([hidden])~.companion-toolbar::before{content:"";width:1px;height:16px;margin:0 8px 0 12px;background:#d1d7bd2b}
+.companion-toolbar .reparty-mark{display:block;width:21px;height:21px}
 .companion-toolbar img{width:21px;height:21px;object-fit:contain}
 .companion-toolbar [data-icon="leave"]{color:#dc9a8b}
 .companion-toolbar [data-icon="leave"]:hover{background:#a9553b33;color:#f3bcae}
