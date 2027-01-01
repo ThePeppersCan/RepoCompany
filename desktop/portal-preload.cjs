@@ -745,6 +745,17 @@ function initialize() {
   ipcRenderer.on('launcher:media-control',(_event,data)=>{if(!data||!['reparty-pause','reparty-next','reparty-mute','reparty-volume','reparty-leave','wibs-mute','wibs-deafen','wibs-leave'].includes(data.action))return;if(data.action==='reparty-volume'&&(!Number.isFinite(data.value)||data.value<0||data.value>100))return;dispatchEvent(new CustomEvent('repo-media-control',{detail:{action:data.action,value:data.value}}));});
   ipcRenderer.on('launcher:state',(_event,next)=>receive(next));
   ipcRenderer.on('launcher:portal-visibility',(_event,visible)=>{if(typeof visible==='boolean')publishPortalVisibility(visible);});
+  // Match the shell's final frame while the native website takes its place.
+  // The veil never intercepts input or changes the website's own animations.
+  ipcRenderer.on('launcher:login-reveal', () => {
+    if (!document.body || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const veil = document.createElement('div');
+    veil.setAttribute('aria-hidden','true');
+    Object.assign(veil.style, {position:'fixed',inset:'0',zIndex:'2147483647',pointerEvents:'none',background:'#101713'});
+    const reveal = veil.animate([{opacity:1},{opacity:0}], {duration:340,easing:'cubic-bezier(.22,.66,.34,1)',fill:'both'});
+    reveal.onfinish = reveal.oncancel = () => veil.remove();
+    document.body.append(veil);
+  });
   ipcRenderer.on('launcher:portal-surface',(_event,shown)=>{
     const root=document.documentElement;
     if(typeof shown!=='boolean'||!root||root.dataset.repoSurfaceHidden===String(!shown))return;

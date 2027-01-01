@@ -88,6 +88,44 @@ test('native login serializes authentication and only reveals the portal after f
   await assert.rejects(h.run('signIn({username:"bad!",password:"fixture-password",create:false})'), /username and password/);
 });
 
+test('Current keeps the library hidden through the verified transition and rechecks account state', async () => {
+  const h = portalHarness(), visible = [];
+  let finish, signal;
+  const started = new Promise(resolve => { signal = resolve; });
+  h.context.fixture.account.state.status = 'signed-out';
+  h.context.fixture.account.refreshAfterSignIn = async () => { h.context.fixture.account.state.status = 'online'; };
+  h.contents.executeJavaScript = async () => ({ok:true});
+  h.context.gateWindow = { isDestroyed: () => false, webContents: {
+    isDestroyed: () => false, send() {},
+    executeJavaScript: script => { signal(script); return new Promise(resolve => { finish = resolve; }); }
+  } };
+  h.context.gateView = { setVisible(value) { visible.push(value); } };
+  h.run('mainWindow=gateWindow;portal=gateView;portalReady=true;');
+  const login = h.run('signIn({username:"LauncherTest",password:"fixture-password",create:false})');
+  assert.equal(await started, 'window.finishCurrentLogin?.()');
+  assert.equal(h.run('signingIn'), true);
+  h.run('setPortalVisible(true)');
+  assert.equal(visible.at(-1), false);
+  h.context.fixture.account.state.status = 'signed-out';
+  finish(true);
+  await assert.rejects(login, /session changed/);
+  assert.equal(h.run('signingIn'), false);
+  assert.equal(visible.includes(true), false);
+});
+
+test('an unresponsive Current animation cannot strand a verified account', async () => {
+  const h = portalHarness();
+  let limit;
+  h.context.setTimeout = (fn, ms) => { limit = ms; return setImmediate(fn); };
+  h.context.clearTimeout = clearImmediate;
+  h.context.gateWindow = { isDestroyed: () => false, webContents: {
+    isDestroyed: () => false, executeJavaScript: () => new Promise(() => {})
+  } };
+  h.run('mainWindow=gateWindow');
+  await h.run('presentVerifiedLogin(portalContents)');
+  assert.ok(limit > 0 && limit <= 1000);
+});
+
 function demoHarness() {
   const windows = [], scripts = [], verifiedOrigins = [], libraryCalls = [], externalLinks = [];
   function contents() {

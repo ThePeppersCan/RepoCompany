@@ -9,7 +9,9 @@
   <link rel="stylesheet" href="brand-motion.css">
   <link rel="stylesheet" href="evergreen.css">
   <link rel="stylesheet" href="ever-shine.css">
+  <link rel="stylesheet" href="current.css">
   <script src="brand-motion.js" defer></script>
+  <script src="current-motion.js" defer></script>
   <script src="app.js" defer></script>
   <script src="media-controls.js" defer></script>
 </head>
@@ -37,10 +39,14 @@
   <main class="website-fallback" aria-labelledby="connection-title" data-phase="loading">
     <div class="entry-atmosphere" aria-hidden="true"></div>
     <div class="ever-art" aria-hidden="true"><div class="ever-shine"></div></div>
+    <div class="current-art" aria-hidden="true">
+      <div class="current-wave"><canvas></canvas></div>
+    </div>
     <div class="connection-card">
       <div class="brand-loader" aria-hidden="true">
         <div class="brand-motion"></div>
       </div>
+      <div class="current-name">Repo Company</div>
       <section id="update-panel" class="update-panel" aria-labelledby="update-title" hidden>
         <div class="ever-build">Launcher update <span id="update-version"></span></div>
         <h2 id="update-title"><span id="update-action">Updating</span> <span>Repo Company</span></h2>
@@ -54,14 +60,31 @@
       </section>
       <h1 id="connection-title">Opening Repo Company</h1>
       <p id="connection-message" role="status">Connecting to your collection.</p>
-      <form id="sign-in-form" class="sign-in-form" hidden>
-        <label for="sign-in-username">Username</label>
-        <input id="sign-in-username" name="username" autocomplete="username" minlength="3" maxlength="16" pattern="[A-Za-z0-9_\-]{3,16}" required spellcheck="false" autocapitalize="none">
-        <label for="sign-in-password">Password</label>
-        <div class="password-field"><input id="sign-in-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" required><button id="password-visibility" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div>
-        <p id="sign-in-error" role="alert" hidden></p>
-        <button id="sign-in-submit" class="primary-button" type="submit">Log in</button>
-        <button id="sign-in-mode" class="sign-in-switch" type="button">Create account</button>
+      <form id="sign-in-form" class="sign-in-form" aria-label="Log in" hidden>
+        <div class="current-fields">
+          <div class="current-heading" aria-hidden="true">Log in</div>
+          <div class="current-field">
+            <label for="sign-in-username">Username</label>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-1.5a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5V21"/></svg>
+            <input id="sign-in-username" name="username" placeholder="Username" autocomplete="username" minlength="3" maxlength="16" pattern="[A-Za-z0-9_\-]{3,16}" required spellcheck="false" autocapitalize="none">
+          </div>
+          <div class="current-field password-field">
+            <label for="sign-in-password">Password</label>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M7.3 10V7a4.7 4.7 0 1 1 9.4 0v3M12 15v1.5"/></svg>
+            <input id="sign-in-password" name="password" placeholder="Password" type="password" autocomplete="current-password" minlength="8" maxlength="1024" required>
+            <button id="password-visibility" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="M3 3l18 18"/></svg></button>
+          </div>
+          <p id="sign-in-error" role="alert" hidden></p>
+          <div class="current-actions">
+            <button id="sign-in-submit" class="primary-button" type="submit">Log in</button>
+            <button id="sign-in-mode" class="sign-in-switch" type="button">Create account</button>
+          </div>
+        </div>
+        <div class="current-feedback" aria-hidden="true">
+          <div class="current-orbit"><svg viewBox="0 0 32 32"><path d="M7 16.5l6 6 12-13"/></svg></div>
+          <div class="current-pending">Signing in</div>
+          <div class="current-verified">Welcome back</div>
+        </div>
       </form>
       <div id="connection-actions" class="connection-actions" hidden>
         <button id="reconnect" class="primary-button">Reconnect</button>

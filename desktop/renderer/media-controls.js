@@ -28,7 +28,7 @@
  const titlebar=dock.closest('.titlebar');
  let lastControls;
  function render(s){
-  const hidden=s.account?.status!=='online'||s.requiredUpdate?.locked===true||!s.portalReady;
+  const hidden=s.account?.status!=='online'||s.signingIn===true||s.requiredUpdate?.locked===true||!s.portalReady;
   if(dock.hidden!==hidden)dock.hidden=hidden;
   if(hidden||titlebar.hidden){lastControls=null;return;}
   const p=s.media?.reparty||{},v=s.media?.voice||{},count=s.social?.unread||0;

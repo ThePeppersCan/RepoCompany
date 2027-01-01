@@ -1,0 +1,312 @@
+/* The form and logo live on one continuous surface. Keep entry-only artwork
+   out of the updater, game intros, remembered sessions and recovery screen. */
+.current-name, .current-art, .current-feedback { display: none }
+.website-fallback[data-current="true"] {
+  --unit: min(1vh, .635vw);
+  --mint: #a2eac4;
+  --ease: cubic-bezier(.18,.8,.24,1);
+  inset: 0;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #010706;
+  color: #f3f6ee;
+  font: 500 var(--unit)/1.3 Evergreen, var(--rc-font);
+  letter-spacing: -.022em;
+  .entry-atmosphere { display: none }
+  .current-art, .current-art::before, .current-art::after, .current-wave {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .current-art {
+    isolation: isolate;
+    background: #010706;
+    animation: current-light-in .55s var(--ease) both;
+  }
+  .current-art::before {
+    content: "";
+    background: url("assets/current-dark.webp") center top / 100% 248% no-repeat;
+    filter: hue-rotate(17deg) saturate(.81);
+  }
+  .current-art::after {
+    content: "";
+    background: radial-gradient(ellipse 42% 46% at 76% 42%,#69e0a40d,transparent 97%),
+                radial-gradient(ellipse 30% 37% at 28% 40%,#06534020,transparent 96%);
+  }
+  .current-wave {
+    top: 6%;
+    background: url("assets/current-silk.webp") center / 100% 100% no-repeat;
+    filter: hue-rotate(-9deg) saturate(1.09) contrast(1.065);
+    mask: linear-gradient(transparent 40%,#000 55%);
+    mix-blend-mode: screen;
+    animation: current-tide-in 1.04s var(--ease) both;
+  }
+  .current-wave canvas { display: block; width: 100%; height: 100%; mix-blend-mode: screen }
+  .connection-card { width: 100%; height: 100%; padding: 0; pointer-events: none }
+  .brand-loader {
+    position: absolute;
+    left: 28.5%;
+    top: calc(50% - 25.7em);
+    translate: -50% 0;
+    width: 33em;
+    height: 33em;
+    margin: 0;
+    filter: drop-shadow(0 .6em 2.65em #0056c827);
+    animation: current-arrive .78s var(--ease) both;
+  }
+  .current-name {
+    display: block;
+    position: absolute;
+    left: 28.5%;
+    top: calc(50% + 5.55 * var(--unit));
+    translate: -50% 0;
+    font-size: 7.25em;
+    line-height: 1;
+    font-weight: 690;
+    letter-spacing: -.075em;
+    text-shadow: 0 .1em 1.4em #081b10;
+    white-space: nowrap;
+    animation: current-arrive .68s .055s var(--ease) both;
+  }
+  .sign-in-form {
+    position: absolute;
+    top: 47.1%;
+    left: 76.7%;
+    translate: -50% -50%;
+    width: 44.5em;
+    margin: 0;
+    pointer-events: auto;
+    animation: none;
+  }
+  .current-fields { transition: opacity .24s, transform .34s var(--ease) }
+  .current-heading {
+    font-size: 6.05em;
+    font-weight: 660;
+    letter-spacing: -.071em;
+    line-height: 1.08;
+    margin: 0 0 calc(4.05 * var(--unit)) -.05em;
+    animation: current-arrive .62s .07s var(--ease) both;
+  }
+  .current-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1.67em;
+    height: 7.25em;
+    border-bottom: max(1px,.13em) solid #b0dfc785;
+    transition: border-color .24s, box-shadow .28s;
+    animation: current-arrive .6s .11s var(--ease) both;
+  }
+  .current-field + .current-field { margin-top: 2.25em; animation-delay: .16s }
+  .current-field:after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -.12em;
+    left: 0;
+    height: max(1.5px,.18em);
+    background: linear-gradient(92deg,#78e9b1,#dbf9dd 70%,#96f0d0);
+    box-shadow: 0 .15em 1.3em #80fbce4f;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .36s var(--ease);
+    pointer-events: none;
+  }
+  .current-field:focus-within:after { transform: scaleX(1) }
+  .current-field:hover { border-color: var(--mint) }
+  label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); margin: 0; overflow: hidden }
+  .current-field svg {
+    flex: none;
+    width: 2.36em;
+    height: 2.36em;
+    color: var(--mint);
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.55;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: color .22s, transform .3s var(--ease);
+  }
+  .current-field:focus-within > svg { color: #d9ffea; transform: translateY(-.13em) }
+  .current-field input, .current-field input:focus {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: #f4f8f4;
+    caret-color: var(--mint);
+    font: 520 max(15px,2.09em)/1.25 Evergreen,var(--rc-font);
+    letter-spacing: -.015em;
+  }
+  .current-field input::placeholder { color: #dcebe3; opacity: 1 }
+  .current-field input::selection { background: #499e7c70 }
+  #password-visibility {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: none;
+    width: 5em;
+    height: 100%;
+    padding: 0 .28em 0 0;
+    font-size: inherit;
+  }
+  #password-visibility svg { color: #cbdecf; stroke-width: 1.7 }
+  #password-visibility:hover svg { color: white; transform: scale(1.08) }
+  #password-visibility .eye-slash { stroke-dasharray: 26; stroke-dashoffset: 26; transition: stroke-dashoffset .23s }
+  #password-visibility[aria-pressed="true"] .eye-slash { stroke-dashoffset: 0 }
+  .current-actions {
+    display: flex;
+    align-items: center;
+    gap: 3.4em;
+    margin-top: 5.2em;
+    animation: current-arrive .62s .21s var(--ease) both;
+  }
+  .current-actions button {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    white-space: nowrap;
+    font-weight: 680;
+    letter-spacing: -.018em;
+    color: #d7f8e5;
+    font-size: max(14px,2.1em);
+    height: 3.2em;
+    transition: filter .24s, box-shadow .3s, transform .24s var(--ease), color .2s;
+  }
+  #sign-in-submit {
+    overflow: hidden;
+    width: 51%;
+    height: 3.29em;
+    border-radius: 2em;
+    color: #11251a;
+    background: linear-gradient(110deg,#d8f7df,#b8efd3);
+    font-weight: 750;
+    font-size: max(15px,2.22em);
+    letter-spacing: -.025em;
+    box-shadow: inset 0 .06em #fff6,0 .4em 2.6em #38ea7010;
+  }
+  #sign-in-submit::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(102deg,transparent 38%,#ffffff76,transparent 62%) 100% 0/300% 100% no-repeat;
+    animation: current-gloss 9.8s ease-in-out infinite;
+  }
+  #sign-in-submit:hover { filter: brightness(1.08); box-shadow: 0 0 1.55em #77ffc22e; transform: translateY(-.09em) }
+  #sign-in-mode:hover { color: white }
+  #sign-in-mode::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 .6em;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transition: transform .26s var(--ease);
+    transform-origin: left;
+  }
+  #sign-in-mode:hover::after { transform: scaleX(1) }
+  .current-actions button:active { transform: scale(.975) }
+  #sign-in-error {
+    margin: 1.1em 0 -1.55em;
+    max-height: 5.25em;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    font-size: max(14px,1.75em);
+    line-height: 1.4;
+    text-align: left;
+    color: #ffc0af;
+    animation: current-arrive .34s var(--ease) both;
+  }
+  .current-feedback {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transform: translateY(1.4em);
+    pointer-events: none;
+    transition: opacity .2s, transform .35s var(--ease);
+  }
+  .current-orbit {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 10em;
+    height: 10em;
+    border-radius: 50%;
+    background: #8bffc809;
+    box-shadow: inset 0 0 0 .16em #a7ffcd33,0 0 4em #7ae2af19;
+  }
+  .current-orbit::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: conic-gradient(from 95deg, transparent 28%, #70dfac, #f4fff0);
+    border-radius: 50%;
+    mask: radial-gradient(closest-side,transparent 92%,#000 96%);
+  }
+  .current-orbit svg {
+    width: 60%;
+    stroke: #c6ffde;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 29;
+    stroke-dashoffset: 29;
+  }
+  .current-pending, .current-verified {
+    grid-area: 2 / 1;
+    margin-top: .61em;
+    font-weight: 640;
+    font-size: 5.2em;
+    letter-spacing: -.066em;
+    transition: opacity .2s;
+  }
+  .current-verified { opacity: 0 }
+  &[data-current-state="pending"] .current-orbit::before { animation: current-spin .87s linear infinite }
+  &:is([data-current-state="pending"],[data-current-state="success"]) {
+    .current-fields { opacity: 0; transform: translateY(-1em) scale(.985) }
+    .current-feedback { opacity: 1; transform: none; transition-delay: .1s }
+  }
+  &[data-current-state="success"] {
+    animation: current-handoff .76s ease-in both;
+    .current-orbit { animation: current-pulse .58s ease-out both }
+    .current-orbit::before { background: #a8ecc4 }
+    .current-orbit svg { stroke-dashoffset: 0; transition: stroke-dashoffset .31s .05s ease-out }
+    .current-pending { visibility: hidden; opacity: 0 }
+    .current-verified { opacity: 1 }
+  }
+}
+@keyframes current-light-in { from { opacity: .1 } }
+@keyframes current-tide-in { from { transform: translateY(3.4%); opacity: .2 } }
+@keyframes current-arrive { from { opacity: 0; transform: translateY(12px) } }
+@keyframes current-gloss { 0%,66% { background-position: 100% 0 } 94%,100% { background-position: 0 0 } }
+@keyframes current-spin { to { transform: rotate(1turn) } }
+@keyframes current-pulse {
+  0% { transform: scale(.92) }
+  65% { transform: scale(1.04); box-shadow: inset 0 0 0 .2em #8ff4b6,0 0 6em #8af9c042 }
+  100% { transform: scale(1) }
+}
+@keyframes current-handoff { 0%,62% { opacity: 1 } 100% { opacity: 0 } }
+@media (prefers-reduced-motion:reduce) {
+  .current-wave canvas { display: none }
+}
+@media (forced-colors:active) {
+  .current-art { visibility: hidden }
+  .current-field:focus-within, #sign-in-submit { outline: 2px solid ButtonText }
+}

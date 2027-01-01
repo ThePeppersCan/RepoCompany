@@ -536,6 +536,23 @@ function accountChanged() {
   setPortalVisible(portalReady);
   broadcast();
 }
+// The collection is a separate native view. Keep the existing sign-in gate
+// closed until the shell fades out, with a hard limit if the renderer stalls.
+async function presentVerifiedLogin(contents) {
+  const shell = windowContents(mainWindow);
+  if (!shell?.executeJavaScript || updateLocked() || quitting || mainWindow.isMinimized?.()) return;
+  let timer;
+  try {
+    const finished = await Promise.race([
+      shell.executeJavaScript('window.finishCurrentLogin?.()'),
+      new Promise(resolve => { timer = setTimeout(() => resolve(false), 950); })
+    ]);
+    if (finished === true && !updateLocked() && contents === activePortal() && account.state.status === 'online') {
+      contents.send('launcher:login-reveal');
+    }
+  } catch { /* Losing a view or an animation must not block the account. */ }
+  finally { clearTimeout(timer); }
+}
 async function signIn(value) {
   requireCurrentLauncher();
   if (signingIn) throw new Error('Sign-in is already in progress.');
@@ -552,6 +569,8 @@ async function signIn(value) {
     // Only wait out a pre-login check when one is actually in flight.
     await account.refreshAfterSignIn();
     if (contents !== activePortal() || account.state.status !== 'online') throw new Error('Your account could not be verified. Reconnect and try again.');
+    await presentVerifiedLogin(contents);
+    if (contents !== activePortal() || account.state.status !== 'online') throw new Error('Your session changed. Please sign in again.');
   } finally { signingIn = false; setPortalVisible(portalReady); broadcast(); }
   return state();
 }

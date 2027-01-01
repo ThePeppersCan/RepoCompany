@@ -5,6 +5,33 @@
   const activeDownloads = new Set(['queued', 'downloading', 'updating', 'verifying']);
   let state = {}, reconnecting = false, connectionError = '', unsubscribe, leaving = false, openingMessages = false, toolbarError = '';
   let authenticating = false, authError = '', previousPhase = '';
+  const entry = $('.website-fallback');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let verified = false;
+  function currentLogin(active, busy = false) {
+    const mode = !active ? 'off' : verified ? 'success' : busy ? 'pending' : authError ? 'error' : 'ready';
+    if (entry.dataset.currentState === mode) return;
+    entry.dataset.current = String(active);
+    entry.dataset.currentState = mode;
+    $('#sign-in-form').hidden = !active;
+    $('.current-fields').inert = !active || busy || verified;
+    $('#password-visibility').disabled = busy;
+  }
+
+  // Called only by the main process after final account verification. This
+  // presentation promise cannot authenticate a user or reveal the portal.
+  window.finishCurrentLogin = async () => {
+    if (!authenticating || entry.hidden || entry.dataset.currentState !== 'pending') return false;
+    verified = true;
+    clearPassword();
+    currentLogin(true, true);
+    $('#connection-message').textContent = 'Signed in. Opening your library.';
+    if (reduceMotion.matches || document.hidden) return false;
+    const exit = entry.getAnimations().find(animation => animation.animationName === 'current-handoff');
+    if (!exit) return false;
+    try { await exit.finished; } catch { return false; }
+    return !reduceMotion.matches && entry.dataset.currentState === 'success';
+  };
   let countdownTimer = null, updateRetrying = false, noticeTimer = null;
   const readable = (error, fallback) => String(error?.message || fallback).replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, '');
   function showCountdown(restartAt) {
@@ -22,6 +49,7 @@
     const gate = state.requiredUpdate;
     $('#update-panel').hidden = !gate?.locked;
     if (!gate?.locked) { clearInterval(countdownTimer); countdownTimer = null; return false; }
+    currentLogin(false);
     const phase = gate.phase, update = state.launcherUpdate || {};
     const failed = phase === 'error' || phase === 'save-error';
     const ready = phase === 'countdown';
@@ -108,12 +136,14 @@
     });
     // The client keeps retrying a lost connection by itself, so show it working.
     const retrying = phase === 'error' && (account.status === 'offline' || !!state.portalError);
-    window.repoBrandMotion?.setActive(state.entryVisible !== false && (retrying || ['loading', 'signing-in'].includes(phase)));
+    const current = !fallback.hidden && !gameLoading && !reconnecting && (showForm || busy);
+    currentLogin(current, busy);
+    window.repoBrandMotion?.setActive(state.entryVisible !== false && (current || retrying || ['loading', 'signing-in'].includes(phase)));
     document.body.dataset.locked = String(account.status !== 'online' || busy);
     $('.connection-card').setAttribute('aria-busy', String(['loading', 'signing-in'].includes(phase)));
-    $('#connection-title').textContent = busy ? 'Signing in' : gameLoading ? 'Opening ' + state.activeGame.name : reconnecting ? 'Reconnecting' : error ? 'Let’s reconnect' : showForm ? 'Welcome home.' : 'Opening Repo Company';
-    $('#connection-message').textContent = busy ? 'Signing in to your Repo Company account.' : gameLoading ? 'Getting your game ready.' : reconnecting ? 'Connecting to your collection.' : error || (showForm ? 'Sign in to your Repo Company account.' : 'Connecting to your collection.');
-    $('#sign-in-form').hidden = !showForm || busy;
+    $('#connection-title').textContent = verified ? 'Welcome back' : busy ? 'Signing in' : gameLoading ? 'Opening ' + state.activeGame.name : reconnecting ? 'Reconnecting' : error ? 'Let’s reconnect' : showForm ? 'Log in' : 'Opening Repo Company';
+    const message = verified ? 'Signed in. Opening your library.' : busy ? 'Signing in to your Repo Company account.' : gameLoading ? 'Getting your game ready.' : reconnecting ? 'Connecting to your collection.' : error || (showForm ? 'Sign in to your Repo Company account.' : 'Connecting to your collection.');
+    if ($('#connection-message').textContent !== message) $('#connection-message').textContent = message;
     $('#sign-in-error').hidden = !authError;
     $('#sign-in-error').textContent = authError;
     $('#sign-in-submit').disabled = busy;
@@ -123,7 +153,8 @@
     $('#reconnect').disabled = reconnecting;
     $('#reconnect').textContent = reconnecting ? 'Connecting…' : 'Reconnect';
     if (phase === 'sign-in' && previousPhase !== phase) requestAnimationFrame(() => {
-      if (previousPhase === 'sign-in' && !$('#sign-in-form').hidden && !$('#sign-in-form').contains(document.activeElement)) {
+      if (previousPhase === 'sign-in' && !$('#sign-in-form').hidden &&
+          (authError || !$('#sign-in-form').contains(document.activeElement))) {
         (authError && $('#sign-in-username').value ? $('#sign-in-password') : $('#sign-in-username')).focus();
       }
     });
@@ -224,11 +255,16 @@
   });
   $('#sign-in-form').addEventListener('submit', async event => {
     event.preventDefault();
-    if (!bridge || authenticating) return;
-    authenticating = true; authError = ''; renderConnection();
-    try { receive(await bridge.signIn($('#sign-in-username').value.trim(), $('#sign-in-password').value)); }
+    if (!bridge || authenticating || state.signingIn || entry.dataset.phase !== 'sign-in') return;
+    authenticating = true; verified = false; authError = '';
+    try {
+      const pending = bridge.signIn($('#sign-in-username').value.trim(), $('#sign-in-password').value);
+      clearPassword();
+      renderConnection();
+      receive(await pending);
+    }
     catch (error) { authError = readable(error, 'Unable to sign in. Please try again.'); }
-    finally { authenticating = false; clearPassword(); renderConnection(); }
+    finally { authenticating = false; verified = false; clearPassword(); renderConnection(); }
   });
   function clearPassword() {
     const input = $('#sign-in-password');
