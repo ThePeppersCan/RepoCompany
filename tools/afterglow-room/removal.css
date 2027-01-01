@@ -1,0 +1,55 @@
+/* Keep the title's full-row play target underneath the two independent buttons. */
+html.studio #playlistPanel #queue .queue-item:has(> .track-row-actions) {
+  grid-template-columns:clamp(78px,6.35vw,96px) minmax(0,1fr) auto;
+  column-gap:10px;
+}
+html.studio #queue .track-row-actions {
+  position:relative;
+  z-index:1;
+  display:flex;
+  align-items:center;
+}
+html.studio #queue .track-row-actions > button {
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:38px;
+  padding:0;
+  border:none;
+  border-radius:10px;
+  color:var(--muted);
+  background:transparent;
+  touch-action:manipulation;
+}
+html.studio #queue .track-remove-button::before,
+html.studio #queue .track-remove-button::after {
+  content:"";
+  grid-area:1/1;
+  width:16px;
+  height:1.6px;
+  background:currentColor;
+  border-radius:2px;
+  transform:rotate(45deg);
+}
+html.studio #queue .track-remove-button::after { transform:rotate(-45deg) }
+html.studio #queue .track-row-actions > button:is(:hover,:focus-visible) {
+  color:var(--ink);
+  background:#c4d8ff12;
+}
+html.studio #queue .track-row-actions > .track-remove-button:is(:hover,:focus-visible,:active) {
+  color:#ffb5ca;
+  background:#ff8ab419;
+}
+html.studio #queue .track-row-actions > button:focus-visible {
+  outline:2px solid var(--tint,var(--accent));
+  outline-offset:-2px;
+}
+html.studio #queue .track-remove-button[aria-busy] { opacity:.46;cursor:progress }
+@media (pointer:coarse), (max-width:740px) {
+  html.studio #playlistPanel #queue .queue-item:has(> .track-row-actions) {
+    grid-template-columns:clamp(63px,19vw,81px) minmax(0,1fr) auto;
+    column-gap:7px;
+    padding-inline:8px 2px;
+  }
+  html.studio #queue .track-row-actions > button { width:40px; height:44px }
+}

@@ -1,0 +1,55 @@
+/* Each field contains the lower 48% of the art and 2.5% extra at both edges. */
+html.studio #emptyScreen {
+  isolation:isolate;
+  overflow:clip;
+}
+html.studio #emptyScreen::before,
+html.studio #emptyScreen::after {
+  content:"";
+  position:absolute;
+  inset:45% -2.5% auto;
+  height:48%;
+  z-index:-1;
+  pointer-events:none;
+  opacity:.67;
+  background:center / 100% 100% no-repeat;
+  transform-origin:50% 64%;
+}
+html.studio #emptyScreen::before {background-image:url('haze.webp')}
+html.studio #emptyScreen::after {background-image:url('silk.webp')}
+@media(max-width:640px){
+  /* Match the 159% × 91% portrait crop without compositing offscreen pixels. */
+  html.studio #emptyScreen::before,
+  html.studio #emptyScreen::after {
+    top:49.14%;
+    height:43.68%;
+    background-size:159% 100%;
+  }
+}
+@media(orientation:landscape) and (max-height:700px){
+  /* The transport and scrubber keep their physical height on short screens. */
+  html.studio #emptyScreen::before,
+  html.studio #emptyScreen::after {
+    top:45%;
+    height:clamp(24%,calc(62% - 105px),48%);
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  html.studio[data-repo-portal-visible="true"]:not(.studio-youtube,.studio-provider,.provider-fullscreen) #emptyScreen:not([hidden])::before {
+    animation:studio-haze 22s cubic-bezier(.39,0,.56,1) infinite;
+  }
+  html.studio[data-repo-portal-visible="true"]:not(.studio-youtube,.studio-provider,.provider-fullscreen) #emptyScreen:not([hidden])::after {
+    animation:studio-silk 17s cubic-bezier(.42,0,.53,1) infinite;
+  }
+}
+@keyframes studio-haze {
+  0%,100% {transform:translate(1.35%,.55%) scaleY(.974)}
+  32% {transform:translate(-1.69%,-1.68%) scaleY(1.03)}
+  61% {transform:translate(-.78%,1.72%) scaleY(.997)}
+  83% {transform:translate(.61%,-.95%) scaleY(1.026)}
+}
+@keyframes studio-silk {
+  0%,100% {transform:translate(-1.22%,-.82%) scaleY(1.024)}
+  40% {transform:translate(1.49%,.93%) scaleY(.967)}
+  67% {transform:translate(.28%,-1.23%) scaleY(1.014)}
+}
