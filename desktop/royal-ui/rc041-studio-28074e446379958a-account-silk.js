@@ -11,6 +11,7 @@ window.RoyalSilk=class RoyalSilk{
  const step=(a,b,u)=>[blend(a[0],b[0],u),blend(a[1],b[1],u)];
  const amount=()=>window.RoyalMixer?.level?.()??.8;
  const part=()=>window.RoyalMixer?.tab?.()??3;
+ const season=()=>window.repoWinter?.theme||'standard';
  let panel=null,band=250,rail=658,seat=300,forge=340,gap=[355,802,0,0],effect,readHeader;
  const canvas=document.createElement('canvas');
  canvas.width=canvas.height=1;canvas.setAttribute('aria-hidden','true');field.append(canvas);
@@ -64,7 +65,8 @@ window.RoyalSilk=class RoyalSilk{
  function destination(key,t,center){
    const a=sin(.88*t+.44),b=cos(.74*t),d=sin(.56*t+2.73);
    function cloth(shape,width,light,fade,mask=0,back=0,inset=0){
-     return {shape,values:[width,light,fade,mask,back,inset]};
+     const theme=season();
+     return {shape,values:[width,light,fade,mask,back,inset,Number(theme==='christmas'),Number(theme==='newyear')]};
    }
    if(key==='settings'){
      const sub=part();
@@ -126,19 +128,34 @@ window.RoyalSilk=class RoyalSilk{
 
  // Solid layer textures with a feathered falloff avoid a new blurred
  // shadow on every strand and every frame.
- const gold=document.createElement('canvas');
- gold.width=gold.height=160;
- const gc=gold.getContext('2d'),bloom=gc.createRadialGradient(80,80,0,80,80,80);
- for(const [x,c] of [[0,'#fff1bb'],[.19,'#ffce7d99'],[.55,'#de9b502a'],[1,'#d7893600']])bloom.addColorStop(x,c);
- gc.fillStyle=bloom;gc.fillRect(0,0,160,160);
- const haze=(x,y,r,h,v)=>{ctx.globalAlpha=v;ctx.drawImage(gold,x-r,y-h,r*2,h*2)};
- const outline=ctx.createLinearGradient(0,0,W,0);
- for(const [f,c] of [[0,'#19231c'],[.34,'#27291f'],[.72,'#382f20'],[1,'#222218']])outline.addColorStop(f,c);
- const ambient=ctx.createRadialGradient(788,83,0,788,83,417);
- ambient.addColorStop(0,'#eda55423');ambient.addColorStop(1,'#ae7e3500');
+ const glow=document.createElement('canvas');
+ glow.width=glow.height=160;
+ const gc=glow.getContext('2d');
+ const haze=(x,y,r,h,v)=>{ctx.globalAlpha=v;ctx.drawImage(glow,x-r,y-h,r*2,h*2)};
+ // The two seasonal weights move with the same curve as the thread. Only
+ // rebuild the lighting maps when the launcher palette actually changes.
+ const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+ const base=['#19231c','#382f20','#222218','#eda554','#c68d4c','#ffd995','#ffefc2','#de9b50'];
+ const palettes=window.RoyalMixer?.palettes;
+ const [normal,ice,fire]=[base,palettes?.christmas||base,palettes?.newyear||base].map(colors=>colors.map(rgb));
+ let lighting;
+ function illuminate(snow,eve){
+   if(lighting&&lighting.snow===snow&&lighting.eve===eve)return lighting;
+   const colors=normal.map((v,j)=>v.map((n,i)=>Math.round(n+(ice[j][i]-n)*snow+(fire[j][i]-n)*eve)));
+   const ink=(index,a=1)=>'rgba('+colors[index].join(',')+','+a+')';
+   const bloom=gc.createRadialGradient(80,80,0,80,80,80);
+   for(const [x,c] of [[0,ink(6)],[.19,ink(5,.6)],[.55,ink(7,.165)],[1,ink(7,0)]])bloom.addColorStop(x,c);
+   gc.clearRect(0,0,160,160);gc.fillStyle=bloom;gc.fillRect(0,0,160,160);
+   const outline=ctx.createLinearGradient(0,0,W,0);
+   for(const [f,c] of [[0,ink(0)],[.72,ink(1)],[1,ink(2)]])outline.addColorStop(f,c);
+   const ambient=ctx.createRadialGradient(788,83,0,788,83,417);
+   ambient.addColorStop(0,ink(3,.14));ambient.addColorStop(1,ink(3,0));
+   return lighting={snow,eve,outline,ambient,low:colors[4],high:colors[6],spark:ink(5)};
+ }
  let dirtyHeight=0;
  function paint(shape,values,t,u){
-   const [width,light,fade,height,back,inset]=values;
+   const [width,light,fade,height,back,inset,snow,eve]=values;
+   const {outline,ambient,low,high,spark}=illuminate(snow,eve);
    // Once the ribbon settles in a header, the rest of the canvas is blank.
    // The previous extent must also be cleared on the last travelling frame.
    const extent=height>1&&fade===1?Math.ceil(height)+1:H;
@@ -163,7 +180,8 @@ window.RoyalSilk=class RoyalSilk{
      const within=(f*W-shape[0][0])/range;
      const feather=smooth(within/.29)*smooth((1-within)/.32);
      const factor=blend(1-fade+fade*smooth((f-.14)/.4),feather,inset)*(.67+.3*k);
-     grad.addColorStop(f,'rgba('+Math.round(198+57*k)+','+Math.round(141+98*k)+','+Math.round(76+118*k)+','+factor+')');
+     const r=Math.round(blend(low[0],high[0],k)),g=Math.round(blend(low[1],high[1],k)),b=Math.round(blend(low[2],high[2],k));
+     grad.addColorStop(f,'rgba('+r+','+g+','+b+','+factor+')');
    }
    ctx.lineCap='round';ctx.strokeStyle=grad;
    function lane(points,weight,alpha){
@@ -209,7 +227,7 @@ window.RoyalSilk=class RoyalSilk{
    }
    lane(guide,1.24,.91);
    const seeds=36;
-   ctx.fillStyle='#ffd995';
+   ctx.fillStyle=spark;
    for(let j=1;inset<1&&j<seeds;j++){
      const f=(j*.618034+t*.003)%1;
      const [x,y]=samplePose(shape,f),k=.5+.5*cos(t*.82+j*13.168);
@@ -222,8 +240,65 @@ window.RoyalSilk=class RoyalSilk{
    ctx.restore();
  }
 
+ // A wide, feathered wave hands the travelling ribbon to the profile's
+ // own cloth. Retarget from the last *composited* frame even if it was
+ // partway through a previous handoff. No stacked animation loops or DOM.
+ function portraitFrame(layer,t,time){
+   const u=layer.changing&&!reduceMotion.matches?clamp01((t-layer.start)/layer.duration):1;
+   const entering=!!layer.card;
+   if(!entering&&u===1)return null;
+   if(entering&&!layer.render){
+     layer.render=window.RoyalFriends.portrait(layer.card);
+     layer.origin=time;
+   }
+   const next=entering?layer.render((time-layer.origin)/.54,0):null;
+   if(u===1){
+     layer.changing=false;layer.from=layer.mix=null;
+     layer.frame=next;layer.height=band;
+     return layer;
+   }
+   const p=smooth(u),progress=entering?p:1-p;
+   layer.height=entering?blend(layer.firstHeight,band,p):layer.firstHeight;
+   if(!layer.mix){
+     layer.mix=document.createElement('canvas');
+     layer.mix.width=W;layer.mix.height=320;
+   }
+   const c=layer.mix.getContext('2d'),h=layer.mix.height;
+   // Let the folds settle into place at a different speed from the light.
+   const bleed=.048*(1-progress),offset=entering?.74:.27;
+   c.clearRect(0,0,W,h);
+   c.drawImage(next||layer.from,-W*bleed*offset,-h*bleed*.38,W*(1+bleed),h*(1+bleed));
+   const x=W*(-.54+2.08*progress);
+   const wash=c.createLinearGradient(x-W*.45,0,x+W*.45,h*.48);
+   wash.addColorStop(0,'#fff');wash.addColorStop(.5,'#ffffff84');wash.addColorStop(1,'#fff0');
+   c.globalCompositeOperation='destination-in';c.fillStyle=wash;c.fillRect(0,0,W,h);
+   if(entering&&layer.from){
+     c.globalCompositeOperation='destination-over';
+     c.drawImage(layer.from,0,0,W,h);
+   }
+   c.globalCompositeOperation='source-over';
+   layer.frame=layer.mix;
+   return layer;
+ }
+
  const thread={
-   key:null,shape:null,values:null,route:null,raf:0,alarm:0,time:0,last:0,seat:300,sub:3,
+   key:null,shape:null,values:null,route:null,portrait:null,raf:0,alarm:0,time:0,last:0,seat:300,sub:3,
+   moving(){return this.route||this.portrait?.changing},
+   personalise(card,travel){
+     const key=card?card.colour.toUpperCase()+card.flow:'';
+     if(key===(this.portrait?.key||''))return;
+     if(card){
+       canvas.dataset.colour=card.colour;canvas.dataset.flow=card.flow;
+     }else{
+       delete canvas.dataset.colour;delete canvas.dataset.flow;
+     }
+     const from=this.portrait?.frame,changing=travel&&!reduceMotion.matches;
+     this.portrait=card||changing&&from?{
+       key,card,changing,from,frame:from,firstHeight:this.portrait?.height||band,
+       start:performance.now(),duration:card?860:680
+     }:null;
+     this.wake();
+   },
    wake(){
      if(this.alarm){clearTimeout(this.alarm);this.alarm=0}
      if(!this.raf&&!paused())this.raf=requestAnimationFrame(this.draw);
@@ -236,7 +311,7 @@ window.RoyalSilk=class RoyalSilk{
    next(){
      // Travel at display rate. At rest, skip callbacks between 30 Hz paints
      // instead of waking on every refresh of a high refresh-rate display.
-     if(this.route){this.wake();return}
+     if(this.moving()){this.wake();return}
      const wait=28-(performance.now()-this.last);
      if(wait>1)this.alarm=setTimeout(()=>{this.alarm=0;this.wake()},wait);
      else this.wake();
@@ -264,7 +339,7 @@ window.RoyalSilk=class RoyalSilk{
      this.raf=0;
      if(paused()||!this.key)return;
      const dt=this.last?max(0,t-this.last):0;
-     if(!this.route&&!reduceMotion.matches&&this.last&&dt<30){this.wake();return}
+     if(!this.moving()&&!reduceMotion.matches&&this.last&&dt<30){this.wake();return}
      if(!reduceMotion.matches)this.time+=min(85,dt)*.00054;
      this.last=t;
      if(this.key==='library')this.seat=reduceMotion.matches?seat:blend(this.seat,seat,1-Math.exp(-dt/116));
@@ -276,10 +351,21 @@ window.RoyalSilk=class RoyalSilk{
      }else this.velocity=null;
      this.shape=pose.shape;this.values=pose.values;
      this.tip=samplePose(this.shape,.5);
-     paint(this.shape,this.values,this.time,u);
+     if(this.portrait)this.portrait=portraitFrame(this.portrait,t,this.time);
+     // Do not draw an entire launcher ribbon beneath an opaque portrait.
+     if(!this.portrait||this.portrait.changing)paint(this.shape,this.values,this.time,u);
+     else{
+       ctx.clearRect(0,0,W,dirtyHeight);
+       dirtyHeight=0;
+     }
+     if(this.portrait){
+       const {frame,height}=this.portrait;
+       ctx.drawImage(frame,0,0,W,height);
+       dirtyHeight=max(dirtyHeight,Math.ceil(height)+1);
+     }
      if(u>=1){
        this.route=null;
-       if(!this.values[1])return;
+       if(!this.values[1]&&!this.portrait)return;
      }
      if(!reduceMotion.matches)this.next();
    }
@@ -311,14 +397,18 @@ window.RoyalSilk=class RoyalSilk{
    if(awards)changes.observe(awards,{childList:true});
    else changes.observe(panel,{subtree:true,attributes:true,attributeFilter:['aria-pressed','data-mix-tab']});
  }
- this.show=(key,next,getHeader)=>{
+ this.setCard=card=>{
+   if(panel&&['profile','player'].includes(thread.key))thread.personalise(card,!paused());
+ };
+ this.show=(key,next,getHeader,card=null)=>{
    if(canvas.width!==W){canvas.width=W;canvas.height=H}
-   const changed=thread.key!==key||next!==panel,travel=!!panel&&changed&&!reduceMotion.matches&&!paused();
+   const changed=thread.key!==key||next!==panel,travel=!!panel&&!reduceMotion.matches&&!paused();
    if(panel!==next){
      panel?.removeEventListener('scroll',align);
      next.addEventListener('scroll',align,{passive:true});
    }
    panel=next;readHeader=getHeader;measure();observe();
+   thread.personalise(card,travel);
    if(changed){
      effect?.cancel();
      thread.begin(key,travel);
@@ -334,7 +424,8 @@ window.RoyalSilk=class RoyalSilk{
  this.stop=()=>{
    resize.disconnect();changes.disconnect();effect?.cancel();
    panel?.removeEventListener('scroll',align);
-   panel=null;thread.key=thread.shape=thread.values=thread.route=null;
+   panel=null;thread.key=thread.shape=thread.values=thread.route=thread.portrait=null;
+   delete canvas.dataset.colour;delete canvas.dataset.flow;
    thread.sleep();thread.last=0;
    if(canvas.width!==1)canvas.width=canvas.height=1;
  };
@@ -350,6 +441,9 @@ window.RoyalSilk=class RoyalSilk{
  };
  window.addEventListener('repo-sprout-visibility',syncCover);
  window.addEventListener('repo-account-cover',syncCover);
+ window.addEventListener('repo-winter-change',()=>{
+   if(panel)thread.begin(thread.key,!paused(),700);
+ });
  reduceMotion.addEventListener('change',()=>{
    if(reduceMotion.matches){thread.route=null;effect?.cancel()}
    thread.last=0;thread.wake();

@@ -20,7 +20,7 @@ html[data-royal-reduced] #account-menu,html[data-royal-reduced] #account-menu :i
 #account-menu .rs-page :is(button,input):disabled{cursor:default}
 #account-menu .rs-page svg{flex:none}
 #account-menu .rs-page canvas{display:block;pointer-events:none}
-.rs-top,.rs-inhead,.rs-title,.rs-master,.rs-knobs,.rs-foot,.rs-feedback,.rs-item,.rs-person,.rs-status,.rs-live,.rs-byline,.rs-activity,.rs-audience{display:flex;align-items:center}
+.rs-top,.rs-inhead,.rs-title,.rs-master,.rs-knobs,.rs-foot,.rs-feedback,.rs-item,.rs-person,.rs-status,.rs-activity,.rs-audience{display:flex;align-items:center}
 .rs-top,.rs-title,.rs-foot,.rs-person,.rs-item{justify-content:space-between}
 .rs-top{height:clamp(76px,13.1vh,132px);border-bottom:1px solid var(--hair);gap:16px}
 #account-menu .rs-page .rs-top h2{font-size:clamp(34px,3.1vw,52px);line-height:1.17;letter-spacing:-.034em;margin:-2px 0 0 -2px}
@@ -73,6 +73,96 @@ html[data-royal-reduced] #account-menu,html[data-royal-reduced] #account-menu :i
 /* Appearance, privacy and account share the same inset. */
 .rs-wide{width:min(795px,100%);margin:clamp(20px,3.89vh,44px) auto 0;padding:22px clamp(20px,2.84vw,42px) 30px;position:relative;isolation:isolate;background:linear-gradient(150deg,#19201a,#161c17 56%,#121814);border:1px solid #f6dca733;border-radius:13px;box-shadow:0 20px 52px #080a0757,inset 0 1px 0 #ffe8b30c}
 .rs-wide .rs-title{margin-bottom:4px}
+/* Keep the editor in the main scroll area. Jump links land on each section
+   without the second scrollbar of the old account dialog. */
+.rs-design{min-width:0;container-type:inline-size}
+.rs-design .rs-wide{width:min(850px,100%);scroll-margin-top:18px}
+.rs-design .rs-wide+.rs-wide{margin-top:18px}
+.rs-design .rs-launcher{margin-bottom:15px;padding-bottom:12px}
+.rs-launcher .rs-item{border-top:1px solid var(--hair);margin-top:22px}
+.rs-profile{margin-top:18px}
+.rs-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:18px;padding-block:22px}
+#account-menu .rs-profile label,dialog.account-email-dialog label{display:grid;align-content:start;gap:8px;font:500 15px/1.35 "Segoe UI",sans-serif;color:#e8e7df}
+#account-menu .rs-fields :is(input,textarea),dialog.account-email-dialog input{
+  display:block;box-sizing:border-box;width:100%;min-width:0;min-height:45px;
+  color:#faf6ed;background:#0e1410;border:1px solid #fff1cf32;border-radius:7px;
+  font:400 16px/1.4 "Segoe UI",sans-serif;letter-spacing:0;padding:10px 13px;
+  outline:0;transition:border-color .22s,box-shadow .22s
+}
+#account-menu .rs-fields textarea{resize:vertical}
+#account-menu .rs-fields :is(input,textarea):focus,dialog.account-email-dialog input:focus{
+  border-color:#edca8e;box-shadow:0 0 0 3px #eab65f1a
+}
+.rs-save-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid var(--hair);padding-top:20px}
+.rs-save-row .rs-hint{color:#bfc6bb;font-size:14px;overflow-wrap:anywhere;margin-right:auto}
+#account-menu .rs-save-row b{color:#e8e5db}
+.rs-save-row [role=status],dialog.account-email-dialog .account-email-feedback{font-size:14px;color:#f6d395;overflow-wrap:anywhere}
+.rs-save-row [role=status]:empty{display:none}
+#account-menu .rs-profile .rs-test:disabled{opacity:.55}
+#account-menu .rs-profile .repo-picture-editor{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px 20px;
+  border-block:1px solid var(--hair);padding:20px 0;margin:0
+}
+#account-menu .rs-profile .repo-picture-editor h3{font-size:17px;letter-spacing:-.015em}
+#account-menu .rs-profile .repo-picture-editor :is(p,small){font-size:14px;line-height:1.5;opacity:1;color:#bfc5bb;margin:-6px 0 4px}
+#account-menu .rs-profile .repo-picture-editor small{font-size:13px;grid-column:2/-1;margin:0}
+#account-menu .rs-profile .repo-picture-choices{grid-column:2/-1;grid-row:3;display:flex;gap:8px}
+#account-menu .rs-profile .repo-picture-preview{
+  grid-column:1;grid-row:3/5;align-self:start;overflow:hidden;width:96px;height:96px;border-radius:14px;
+  background:#222c26;color:var(--accent);box-shadow:0 0 0 1px #f6dca75c,0 6px 17px #0005
+}
+#account-menu .rs-profile .repo-picture-editor label{grid-column:2/-1;grid-row:4;font-size:0;gap:0;min-width:0}
+#account-menu .rs-profile .repo-picture-editor input[type=file]{background:transparent;border:none;box-shadow:none;padding:0;cursor:pointer;font:14px "Segoe UI",sans-serif;color:#c4c9c0}
+#account-menu .rs-profile .repo-picture-editor button,
+#account-menu .rs-profile input::file-selector-button,dialog.account-email-dialog .account-email-secondary{
+  cursor:pointer;background:#ffffff03;border:1px solid #f8e7bd36;color:#ece9de;
+  font:500 14px/1.4 "Segoe UI",sans-serif;padding:9px 15px;min-height:40px;border-radius:7px;
+  transition:color .2s,background-color .2s,border-color .2s
+}
+#account-menu .rs-profile input::file-selector-button{margin-right:12px;color:var(--accent)}
+#account-menu .rs-profile .repo-picture-editor button[aria-pressed=true]{background:#edc77f1c;border-color:#f5d296ab;color:var(--accent)}
+#account-menu .rs-profile .repo-picture-editor button:hover,#account-menu .rs-profile input:hover::file-selector-button,
+dialog.account-email-dialog .account-email-secondary:hover{color:#ffdc99;border-color:#eed49e9c;background:#f8d9980f}
+#account-menu .rs-profile .repo-picture-editor>button{grid-column:2/-1;justify-self:start;color:#edbca6;padding:0;min-height:27px;border:none;background:none}
+#account-menu .rs-profile .repo-picture-editor>button:hover{color:#ffd9c1;text-decoration:underline}
+#account-menu .rs-profile .repo-picture-editor:has(label[hidden]) small{display:none}
+#account-menu .rs-profile .repo-picture-editor:has(label[hidden])>button{grid-row:4}
+#account-menu .rs-profile input:focus-visible[type=file],dialog.account-email-dialog button:focus-visible{outline:2px solid #f4ce8f;outline-offset:3px}
+@container (max-width:645px) {
+  .rs-fields{grid-template-columns:minmax(0,1fr)}
+  #account-menu .rs-profile .repo-picture-editor{grid-template-columns:auto minmax(0,1fr);gap:12px}
+  #account-menu .rs-profile .repo-picture-preview{width:74px;height:74px;align-self:center;grid-row:3}
+  #account-menu .rs-profile .repo-picture-editor :is(label,small),#account-menu .rs-profile .repo-picture-editor>button{grid-column:1/-1}
+  #account-menu .rs-profile .repo-picture-editor button{font-size:13px;padding:8px 10px}
+  .rs-save-row [role=status]{flex-basis:100%;order:3}
+}
+
+/* Email verification also appears at sign-in, outside the account dialog. */
+dialog.account-email-dialog{
+  width:min(520px,calc(100% - 28px));padding:clamp(22px,3vw,36px);
+  background:radial-gradient(ellipse 95% 55% at 10% 0%,#bc84361b,transparent),linear-gradient(145deg,#1a231c,#111713);
+  color:#faf6ed;border:1px solid #f8d79c4a;border-radius:15px;
+  box-shadow:inset 0 1px #fff1d30a,0 32px 85px #03050399;scrollbar-color:#756443 transparent
+}
+dialog.account-email-dialog::backdrop{background:#070b09b5;backdrop-filter:blur(9px)}
+dialog.account-email-dialog h2{font-size:clamp(23px,2.1vw,29px);letter-spacing:-.03em;font-weight:600;margin:0 67px 12px 0}
+dialog.account-email-dialog>p{font-size:15px;line-height:1.55;color:#c9cec5;border-bottom:1px solid #e8ddbb24;padding-bottom:19px;margin:0 0 20px;overflow-wrap:anywhere}
+dialog.account-email-dialog strong{font-weight:600;color:#f4d295}
+dialog.account-email-dialog label{margin:0 0 18px}
+dialog.account-email-dialog .account-email-feedback{margin:12px 0;min-height:0}
+dialog.account-email-dialog .account-email-actions{margin-top:25px}
+dialog.account-email-dialog .account-email-actions button{flex:1 1 auto;padding:11px 12px;min-height:44px;white-space:nowrap;margin:0}
+dialog.account-email-dialog .account-email-actions{gap:10px}
+dialog.account-email-dialog button[type=submit]{background:#f8eed5;color:#161a13;font-weight:600;border:0;border-radius:7px;transition:background-color .2s}
+dialog.account-email-dialog button[type=submit]:enabled:hover{background:#ffda9a}
+dialog.account-email-dialog .account-email-actions button[data-close]{position:absolute;right:clamp(16px,3vw - 6px,30px);top:clamp(14px,3vw - 6px,30px);border:none;background:none;color:#f8d495;padding:6px}
+dialog.account-email-dialog .account-email-actions button[data-close]:hover{color:#fff2cc}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-royal-reduced]) dialog.account-email-dialog[open]{animation:rs-email-in .36s cubic-bezier(.18,.83,.23,1)}
+  html:not([data-royal-reduced]) dialog.account-email-dialog[open]::backdrop{animation:rs-shade-in .28s ease-out}
+}
+@keyframes rs-email-in{from{opacity:0;transform:translateY(12px) scale(.985)}}
+@keyframes rs-shade-in{from{opacity:0}}
 .rs-item{min-height:80px;padding:14px 0;gap:14px;border-bottom:1px solid var(--hair);font-size:17px}
 .rs-item:last-child{border:0}
 .rs-desc{font-weight:500;flex:1}
@@ -85,28 +175,12 @@ html[data-royal-reduced] #account-menu,html[data-royal-reduced] #account-menu :i
 .rs-status:before{content:"";width:7px;height:7px;border-radius:50%;background:#a3d88f;box-shadow:0 0 9px #a4d7928c}
 .rs-status.rs-off{color:#b9bcb6}
 .rs-status.rs-off:before{background:#94998f;box-shadow:none}
-#account-menu .rs-page .rs-tint{font-size:15px;font-weight:400;color:#e3e2d8;gap:10px;padding:7px 1px;border-radius:4px;text-align:left}
-.rs-tint i{flex:none;width:16px;height:16px;border-radius:50%;background:var(--shade);border:1px solid #ffffef3b;box-shadow:0 0 10px color-mix(in srgb,var(--shade) 25%,transparent)}
-#account-menu .rs-page .rs-tint:hover{color:var(--accent)}
-.rs-live,.rs-sample{position:relative;isolation:isolate;overflow:hidden;border-radius:11px;background:#20251c}
-.rs-live{padding:0 34px;gap:22px;height:clamp(136px,18.9vh,178px);box-shadow:0 12px 32px #0002;margin-top:20px}
-.rs-live .rs-portrait{width:83px;height:83px}
-.rs-live canvas,.rs-sample canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
-.rs-live:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#111610c9 0%,#111610a8 31%,transparent 78%);z-index:-1}
-.rs-live .rs-name b{font-size:30px;letter-spacing:-1px}
-.rs-byline{gap:10px;margin-top:6px;color:#dddcd2}
-.rs-byline>span:first-child:not(.rs-status){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rs-byline .rs-status{margin:0}
-.rs-byline span+.rs-status{padding-left:10px;border-left:1px solid var(--stroke)}
-.rs-medal{display:grid;justify-items:center;color:#ffdf9c}
-.rs-medal b{font:500 35px/1.1 Bahnschrift,"Segoe UI",sans-serif;letter-spacing:.5px}
-.rs-medal small{font-size:9px;letter-spacing:2px;margin-top:5px;font-weight:600}
-.rs-medal img{width:82px}
-.rs-sub{font-size:17px;font-weight:500;margin-top:27px}
+.rs-sample{position:relative;isolation:isolate;overflow:hidden;border-radius:11px;background:#20251c}
+.rs-sample canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
 .rs-themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px;margin:20px 0 12px}
 #account-menu .rs-page .rs-theme{flex-direction:column;color:#c3c6be;gap:11px;border-radius:9px;font-size:15.5px;align-items:flex-start}
 .rs-sample{display:block;width:100%;height:clamp(72px,11vh,100px);border-radius:8px;box-shadow:0 6px 16px #0506032b}
-.rs-sample:after,.rs-live:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #fff3c02e;transition:box-shadow .2s;pointer-events:none}
+.rs-sample:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #fff3c02e;transition:box-shadow .2s;pointer-events:none}
 .rs-sample span{position:absolute;right:10px;top:10px;display:grid;place-items:center;border-radius:50%;width:21px;height:21px;color:#211d14;background:#ffdb9c;opacity:0;transform:scale(.5);transition:transform .2s,opacity .2s;box-shadow:0 1px 4px #17120840}
 .rs-theme:is(:hover,:focus-visible) .rs-sample:after{box-shadow:inset 0 0 0 1px #fff3c0aa}
 .rs-theme[aria-pressed=true] .rs-sample:after{box-shadow:inset 0 0 0 2px #f5cf8b}
@@ -154,8 +228,6 @@ html[data-royal-reduced] #account-menu,html[data-royal-reduced] #account-menu :i
   .rs-wide{margin-top:20px;padding-block:15px}
   .rs-wide .rs-title{min-height:32px}
   .rs-item{min-height:66px}
-  .rs-live{margin-top:10px;height:clamp(110px,17vh,130px)}
-  .rs-sub{margin-top:15px}
   .rs-themes{margin:12px 0 4px}
 }
 @media(min-width:826px) and (max-height:679px){
@@ -174,14 +246,8 @@ html[data-royal-reduced] #account-menu,html[data-royal-reduced] #account-menu :i
   #account-menu .rs-page{--pad:16px}
   #account-menu .rs-page .rs-navbtn svg{display:none}
   #account-menu .rs-page .rs-navbtn{font-size:14px}
-  .rs-live{padding:0 12px;gap:12px}
-  .rs-live .rs-portrait,.rs-portrait.profile-initials{width:44px;height:44px}
-  .rs-live .rs-name b,.rs-name b{font-size:18px;letter-spacing:-.3px}
-  .rs-medal img{width:50px}
-  #account-menu .rs-medal b{font-size:24px}
-  .rs-byline{font-size:13px;flex-wrap:wrap;gap:2px}
-  .rs-byline>span:first-child:not(.rs-status){max-width:100%}
-  .rs-byline span+.rs-status{border:none;padding-left:0}
+  .rs-portrait.profile-initials{width:44px;height:44px}
+  .rs-name b{font-size:18px;letter-spacing:-.3px}
   .rs-wide{padding-inline:15px}
   .rs-wide .rs-title,.rs-person,.rs-foot{flex-wrap:wrap;gap:10px}
   .rs-wide .rs-title{gap:4px}
@@ -198,4 +264,15 @@ html[data-royal-reduced] #account-menu,html[data-royal-reduced] #account-menu :i
   .rs-wheel{width:min(43%,135px)}
   .rs-signal{height:78px}
   #account-menu .rs-page .rs-test{padding-inline:12px}
+}
+@media(min-width:951px) and (max-width:1070px) {
+  .rs-inhead{gap:15px}
+  #account-menu .rs-page .rs-navbtn{gap:6px}
+}
+@media(max-width:440px){
+  #account-menu .rs-page .rs-navbtn{font-size:12px}
+  .rs-inhead{height:auto;min-height:50px}
+  #account-menu .rs-page .rs-navbtn{min-height:50px}
+  #account-menu .rs-page .rs-navbtn [data-label]:before{display:none}
+  .rs-wide .rs-title{flex-direction:column;align-items:flex-start}
 }

@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..'),dist=path.join(root,'dist'),config=JSON.
   const token=Buffer.from('{"alg":"HS256"}').toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:user.id,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'})).toString('base64url')+'.fixture';
   const session={access_token:token,token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,refresh_token:'test-refresh',user};
   let hold=false,releaseLogin,signup=0;
-  const requests=[],received='Your request has been received. You will receive an email if approved.';
+  const requests=[],received='Check your inbox to finish signing up.';
   const send=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
   await context.route('**/*',async route=>{
    const u=new URL(route.request().url());
@@ -23,7 +23,7 @@ const root=path.resolve(__dirname,'..'),dist=path.join(root,'dist'),config=JSON.
     if(rpc==='get_my_avatar_frames')return send(route,[{owned:[]}]);
     return send(route,[]);
    }
-   if(u.origin===base&&u.pathname==='/api/accounts/request'){
+   if(u.origin===base&&u.pathname==='/api/accounts/signup'){
     requests.push({method:route.request().method(),body:route.request().postDataJSON()});
     return send(route,{ok:true,message:received});
    }
@@ -57,21 +57,43 @@ const root=path.resolve(__dirname,'..'),dist=path.join(root,'dist'),config=JSON.
   while(!releaseLogin)await new Promise(r=>setTimeout(r,10));hold=false;releaseLogin();await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await page.locator('#viewport').isVisible(),true);
   await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await login.evaluate(e=>e.open),false);
   await page.evaluate(()=>repoAccount.signOut());await form.waitFor({state:'visible'});assert.equal(await page.locator('#viewport').isVisible(),false);
-  await login.getByRole('button',{name:'Request an account'}).click();
+  await login.getByRole('button',{name:'Create account'}).click();
   await page.getByRole('heading',{name:'Join Repo Company'}).waitFor();
   assert.equal(new URL(page.url()).pathname,'/account-access/');
   assert.equal(await page.locator('input[type=password]').count(),0);
   await page.getByLabel('Username').fill('RequestTest');
   await page.getByLabel('Email').fill('request@example.test');
-  await page.getByLabel('A short note').fill('Fixture request');
-  await page.getByRole('button',{name:'Request an account'}).click();
+  assert.equal(await page.locator('textarea, [name=note]').count(),0);
+  await page.getByRole('button',{name:'Send verification email'}).click();
   await page.getByText(received,{exact:true}).waitFor();
-  assert.deepEqual(requests,[{method:'POST',body:{username:'RequestTest',email:'request@example.test',note:'Fixture request',website:''}}]);
-  assert.equal(signup,0,'An approval request must never create a session through direct signup');
+  assert.deepEqual(requests,[{method:'POST',body:{username:'RequestTest',email:'request@example.test',website:''}}]);
+  assert.equal(signup,0,'Signup must use the verified account service');
+  await page.setViewportSize({width:390,height:844});
+  const verification='fixture'+crypto.randomUUID().replaceAll('-','');
+  const completed=[];
+  await context.route(base+'/api/accounts/complete',route=>{
+   completed.push(route.request().postDataJSON());
+   return send(route,{ok:true,message:'Your email is verified. Sign in to play.'});
+  });
+  await page.goto(base+'/account-access/#purpose=signup&token='+verification);
+  await page.getByRole('heading',{name:'Finish creating your account'}).waitFor();
+  assert(!page.url().includes(verification));
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.getByLabel('New password').fill('long-fixture-password');
+  await page.getByLabel('Confirm password').fill('different-fixture-password');
+  await page.getByRole('button',{name:'Create account'}).click();
+  await page.getByText('Your passwords do not match.').waitFor();
+  assert.equal(completed.length,0);
+  await page.getByLabel('Confirm password').fill('long-fixture-password');
+  await page.getByRole('button',{name:'Create account'}).click();
+  await page.getByText('Your email is verified. Sign in to play.').waitFor();
+  assert.deepEqual(completed,[{purpose:'signup',token:verification,password:'long-fixture-password'}]);
+  assert.equal(await page.getByLabel('New password').inputValue(),'');
+  await page.setViewportSize({width:1480,height:896});
   await page.getByRole('link',{name:'Back to sign in'}).click();
   await form.waitFor({state:'visible'});assert.equal(await page.locator('#viewport').isVisible(),false);
   await page.evaluate(()=>document.documentElement.dataset.repoLauncher='true');await page.waitForFunction(()=>document.documentElement.dataset.repoAuth==='ready');assert.equal(await login.evaluate(e=>e.open),false);
-  assert.deepEqual(errors,[]);console.log('PASS: logged-out gate, deep links, Escape, failed login, loading, remembered login, logout, account approval requests, mobile, reduced motion and native launcher compatibility.');
+  assert.deepEqual(errors,[]);console.log('PASS: logged-out gate, deep links, Escape, failed login, loading, remembered login, logout, verified signup, mobile, reduced motion and native launcher compatibility.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 

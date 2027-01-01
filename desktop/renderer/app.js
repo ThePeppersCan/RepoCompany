@@ -229,7 +229,7 @@
     clearPassword();
     authError = '';
     try { await bridge.requestAccount(); }
-    catch { authError = 'Open repocompany.uk/account-access/?mode=request in your browser to request an account.'; }
+    catch { authError = 'Open repocompany.uk/account-access/ in your browser to create an account.'; }
     renderConnection();
   });
   $('#password-visibility').addEventListener('click', () => {

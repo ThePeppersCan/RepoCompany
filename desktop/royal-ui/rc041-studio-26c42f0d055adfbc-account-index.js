@@ -66,7 +66,28 @@
     watchRoom();
     const wide=matchMedia('(min-width: 951px) and (min-height: 555px)');
     const items=()=>[...nav.querySelectorAll('[role="tab"]')];
-    let lastUser='', ownFriends, slot, cachedRail='';
+    let lastUser='', ownFriends, slot, cachedRail='', portrait=null;
+    function profileCard(page,user){
+      const cards=window.RoyalFriends;
+      const name=page?.dataset.player?.toLowerCase()||'';
+      // Never request a private or failed profile's artwork. Each lookup
+      // belongs to a particular visit, including consecutive player visits.
+      if(!page||!cards||!user||(name&&page.dataset.state!=='ready')){
+        portrait=null;
+        return null;
+      }
+      const current=portrait?.user===user&&portrait.name===name;
+      if(!current||Date.now()-portrait.at>60000){
+        const visit=portrait={user,name,at:Date.now(),card:current?portrait.card:name?null:cards.mine()};
+        const request=name?cards.visit(name):cards.load().then(cards.mine);
+        request.then(card=>{
+          if(visit!==portrait||!dialog.open||window.repoAccount.state.user?.id!==user)return;
+          visit.card=card;
+          silk.setCard(card);
+        });
+      }
+      return portrait.card;
+    }
     function layout(){
       if(!dialog.open)return;
       const vertical=wide.matches;
@@ -86,6 +107,7 @@
     function sync(){
       if(!dialog.open){
         silk.stop();
+        portrait=null;
         friends.replaceChildren();
         ownFriends=slot=null;
         return;
@@ -109,6 +131,7 @@
       const user=window.repoAccount?.state?.user?.id||'';
       if(user!==lastUser){
         friends.replaceChildren();ownFriends=slot=null;lastUser=user;
+        portrait=null;
         silk.stop();
       }
       const own=panel.querySelector('.profile-page:not(.player-profile)');
@@ -133,9 +156,15 @@
       if(dialog.dataset.royalPage!==key)dialog.dataset.royalPage=key;
       dialog.classList.toggle('royal-owner',!!own);
       layout();
+      const player=panel.querySelector('.player-profile');
+      const card=profileCard(player||own,user);
       if(!user)silk.stop();
-      else silk.show(panel.querySelector('.player-profile')?'player':key,panel,()=>panel.querySelector('.profile-identity,.rf-head,.a-top')?.offsetHeight||({library:201,achievements:160,friends:127,settings:132}[key]||166));
+      else silk.show(player?'player':key,panel,()=>panel.querySelector('.profile-identity,.rf-head,.a-top')?.offsetHeight||({library:201,achievements:160,friends:127,settings:132}[key]||166),card);
     }
+    window.addEventListener('repo-friend-cards',()=>{
+      if(!portrait||portrait.name||portrait.user!==window.repoAccount.state.user?.id)return;
+      silk.setCard(portrait.card=window.RoyalFriends.mine());
+    });
     // The preload selects Library by changing data-launcher-library. Observe only
     // route changes and direct panel replacements, not avatar/slider mutations.
     // A profile link in the rail can originate on the native Library.

@@ -50,11 +50,10 @@
  async function signIn(username,password,create=false){
   if(!/^[a-zA-Z0-9_-]{3,16}$/.test(username))throw new Error('Use 3–16 letters, numbers, _ or - for your username.');
   if(password.length<8)throw new Error('Your password must have at least 8 characters.');
-  if(create)throw new Error('Request an account at repocompany.uk/account-access/. Accounts need approval before activation.');
+  if(create)throw new Error('Create your account at repocompany.uk/account-access/ and check your email to finish signing up.');
   const credentials={email:username.trim().toLowerCase()+'@'+config.authDomain,password};
   const result=await db.auth.signInWithPassword(credentials);
   if(result.error)throw new Error(result.error.message);
-  if(create&&!result.data.session)throw new Error('Your account was created, but sign-in requires confirmation. Contact Repo Company support.');
   await refresh();if(state.error)throw new Error(state.error);
  }
  async function signOut(){await heartbeat(false);await db.auth.signOut();generation++;Object.assign(state,{user:null,character:null,bank:null,cards:[],slabs:[],frames:null,framesError:'',compRunFinishes:null,compRunFinishesError:'',compRunRunners:null,compRunRunnersError:'',social:null,error:'',collectionError:'',socialError:'',ready:true});notify();}

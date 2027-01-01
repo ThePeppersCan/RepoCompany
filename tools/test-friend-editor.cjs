@@ -26,7 +26,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         if(++reads===1)throw Error('Temporary outage');
         return new Promise(done=>{finish=done});
       }};
-      const open=()=>document.querySelector('dialog').replaceChildren(RoyalFriends.editor(()=>{}));
+      const open=()=>document.querySelector('dialog').replaceChildren(RoyalFriends.editor());
       const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       const click=selector=>document.querySelector(selector).click();
       open();await settle();open();await settle();
@@ -79,7 +79,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const visibility=await page.evaluate(async()=>{
       const dialog=document.querySelector('dialog');
       dialog.show();
-      dialog.replaceChildren(RoyalFriends.editor(()=>{}));
+      dialog.replaceChildren(RoyalFriends.editor());
       const preview=document.createElement('dialog');
       preview.id='sprout-preview';document.body.append(preview);
       const wait=()=>new Promise(resolve=>setTimeout(resolve,175));
@@ -104,5 +104,53 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     assert(visibility.resumed>visibility.covered);
     assert.equal(visibility.closed,visibility.ended);
     console.log('PASS Friends animation suspension',visibility);
+    const merged=await page.evaluate(async()=>{
+      const dialog=document.querySelector('dialog');
+      dialog.show();
+      const content=document.createElement('main');
+      dialog.replaceChildren(content);
+      const account=window.repoAccount;
+      account.state.social.profile={display_name:'Alice',bio:'Old',invisible:true,repo_score:12};
+      const render=route=>RoyalMixer.mount(content,{state:account.state,games:[],route});
+      const get=selector=>content.querySelector(selector);
+      const saved=[];
+      window.repoWinter={theme:'standard',setTheme(value){this.theme=value}};
+      window.repoProfilePhotos={markup:()=>'',editor(){return {async save(){render(false)}}}};
+      account.setProfile=async data=>{saved.push(data);render(false)};
+      render(true);
+      // Older portal releases may still insert both removed entries.
+      const tools=document.createElement('div');
+      tools.className='account-email-tools';
+      tools.innerHTML='<button data-email>Verify email</button><button data-requests>Account requests</button><a href="/app/">Phone app</a>';
+      get('.account-settings-layout>div').prepend(tools);
+      await Promise.resolve();
+      const actions=[...tools.children].map(n=>n.innerText);
+      RoyalMixer.editProfile({picture:false,withinSettings:true});
+      const form=get('#account-profile-form'),card=get('.rf-editor');
+      const layout=['.rf-demo','.rf-palette','.rf-patterns','#account-profile-form','.rs-themes','[data-reduce]'];
+      const order=Array.from(content.querySelectorAll(layout.join(',')),n=>layout.find(s=>n.matches(s)));
+      get('[data-shade="#61BFBD"]').click();
+      get('[data-flow-pick="loop"]').click();
+      const name=form.elements.namedItem('name');
+      name.value='Skylar';name.dispatchEvent(new Event('input',{bubbles:true}));
+      form.elements.namedItem('bio').value='New profile line';
+      render(false);
+      get('[data-theme="christmas"]').click();
+      form.requestSubmit();
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      const scene=get('.rf-demo').dataset;
+      const result={actions,order,tab:RoyalMixer.tab(),same:form===get('.rs-profile')&&card===get('.rf-editor'),
+        name:get('.rf-demo strong').textContent,theme:repoWinter.theme,colour:scene.colour,flow:scene.flow,
+        feedback:get('#profile-feedback').textContent,saved};
+      dialog.close();
+      return result;
+    });
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(merged,{
+      actions:['Verify email'],order:['.rf-demo','.rf-palette','.rf-patterns','#account-profile-form','.rs-themes','[data-reduce]'],
+      tab:1,same:true,name:'Skylar',theme:'christmas',colour:'#61BFBD',flow:'loop',
+      feedback:'Profile saved.',saved:[{displayName:'Skylar',bio:'New profile line',invisible:true}]
+    });
+    console.log('PASS combined profile editor, legacy account controls, drafts and independent launcher theme');
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

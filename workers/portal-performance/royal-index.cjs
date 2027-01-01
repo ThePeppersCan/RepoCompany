@@ -119,6 +119,13 @@ function build(source, output) {
     'if(dialog.open){if(shouldRefreshPlayer())render(current,{route:false});if(viewedName)loadPlayer();}');
   menuBody=replace(menuBody,"if(b.hasAttribute('data-retry-profile'))return loadPlayer();",
     "if(b.hasAttribute('data-retry-profile')){b.disabled=true;return loadPlayer();}");
+  // Use the same editor route as the account menu, dropping the old modal
+  // and the web-only fallback from the packaged desktop menu.
+  const edit=section(root('account-menu.js'),"  if(b.hasAttribute('data-edit-profile')){","  if(b.hasAttribute('data-signout'))");
+  menuBody=replace(menuBody,section(menuBody,' function editProfile()', ' function showMessage('),'');
+  menuBody=replace(menuBody,"if(b.hasAttribute('data-edit-profile'))return editProfile();",
+    edit.replace('   if(!window.RoyalMixer)return editProfile();\n',''));
+  menuBody=replace(replace(menuBody,'Request an account','Create account'),'/account-access/?mode=request','/account-access/');
   const nextMenu=add('account-menu.js',replace(
     replace(menuBody,"'achievements','settings'","'achievements','toolshed','settings'"),
     "settings:'Settings'","toolshed:'Toolshed',settings:'Settings'"));

@@ -40,7 +40,7 @@ async function main(){
     assert.equal(await page.locator('#sign-in-password').inputValue(),'');
     assert.equal(await page.locator('#sign-in-password').getAttribute('type'),'password');
     assert.equal(await page.locator('#password-visibility').getAttribute('aria-pressed'),'false');
-    assert.equal(await page.locator('#sign-in-mode').innerText(),'Request an account');
+    assert.equal(await page.locator('#sign-in-mode').innerText(),'Create account');
     await page.locator('#sign-in-mode').click();
     assert.equal(await page.evaluate(()=>window.requests),1);
     const changes = await page.evaluate(async()=>{

@@ -129,6 +129,22 @@ export async function onRequest({request,env,params}){
   const raw=await request.text();if(raw.length>2048)return json({error:'Request too large.'},413);
   let body;try{body=JSON.parse(raw);}catch{return json({error:'Invalid request.'},400);}
   if(!body||typeof body!=='object'||Array.isArray(body))return json({error:'Invalid request.'},400);
+  // The dedicated Worker owns the exact path, without query strings. A
+  // read-only lookup addresses one player and never spends the write budget.
+  if(route==='friend-card'&&Object.hasOwn(body,'lookup')){
+   const target=cleanName(body.lookup);
+   if(!target||Object.keys(body).length!==1)return json({error:'Choose a valid player.'},400);
+   const [left,right]=[me,target].sort();
+   const card=await db.prepare(`SELECT p.username,c.colour,c.flow FROM dashboard_players p
+    JOIN dashboard_friend_cards c ON c.user_id=p.user_id
+    LEFT JOIN dashboard_profile_privacy v ON v.username=p.username
+    WHERE p.username=? AND NOT EXISTS (SELECT 1 FROM dashboard_blocks
+      WHERE (blocker=? AND blocked=?) OR (blocker=? AND blocked=?))
+    AND (p.username=? OR COALESCE(v.private_profile,0)=0 OR EXISTS (
+      SELECT 1 FROM dashboard_friendships WHERE player_a=? AND player_b=? AND status='accepted'))`)
+    .bind(target,me,target,target,me,me,left,right).first();
+   return json({cards:card?[card]:[]});
+  }
   const minute=Math.floor(now/60000);
   const rate=await db.prepare('INSERT INTO dashboard_rate_limits(player,window_start,count) VALUES(?,?,1) ON CONFLICT(player) DO UPDATE SET count=CASE WHEN window_start=excluded.window_start THEN count+1 ELSE 1 END,window_start=excluded.window_start RETURNING count').bind(me,minute).first();
   if(rate.count>35)return json({error:'Please wait a moment before trying again.'},429);

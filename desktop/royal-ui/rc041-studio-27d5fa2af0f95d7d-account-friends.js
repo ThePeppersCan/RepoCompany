@@ -39,9 +39,30 @@ async function load(){
 function styleOf(f){
  const name=f.username.toLowerCase(),pref=name===username()?mine():cards.get(name);
  if(pref)return pref;
+ return fallback(name)
+}
+function fallback(name){
  let seed=0;for(const ch of name)seed=(Math.imul(31,seed)+ch.codePointAt(0))>>>0;
  const j=name==='covidpanda'?0:name==='emlux'?1:seed%4;
  return {colour:['#6dbec4','#ed837f','#a292db','#88b88b'][j],flow:names[j]}
+}
+// A public profile needn't be in the visitor's Friends list. Keep exact
+// lookups out of the list cache and discard replies after an account switch.
+async function visit(name){
+ reset();
+ const user=account(),target=name.toLowerCase();
+ if(!user||!target)return null;
+ if(target===username())return mine();
+ if(cards.has(target)&&Date.now()-loaded<60000)return cards.get(target);
+ try{
+   const data=await window.repoAccount.api('friend-card',{lookup:target});
+   if(user!==account())return null;
+   const card=data.cards?.find(c=>String(c.username).toLowerCase()===target);
+   if(valid(card?.colour)&&names.includes(card.flow))return card;
+ }catch{
+   if(user===account()&&cards.has(target))return cards.get(target);
+ }
+ return user===account()?fallback(target):null;
 }
 function dress(el,p){
  el.dataset.flow=p.flow;el.dataset.colour=p.colour;
@@ -153,35 +174,53 @@ function mount(host,{state:s,games,filter,route}){
  if(items.some(el=>el.matches('.rf-card'))){paint();if(Date.now()-loaded>=60000)load().then(paint)}
 }
 
-function editor(onBack){
+function editor(){
  const host=document.createElement('section'),s=state(),user=account(),f={...s.social?.profile,username:s.character?.username||username()};
+ f.online=!f.invisible;
  host.className='rf-editor';let saved=mine(),value=saved.colour,flow=saved.flow,stop,busy=false,loading=true;
- let changedColour=false,changedFlow=false,preview='';
- host.innerHTML=`<button type="button" class="rf-link rf-dismiss">← Settings</button><h2>Friends card</h2>
- <p>Choose how your card appears in your friends’ lists.</p>
+ host.setAttribute('aria-label','Friends card colour & flow');
+ let changedColour=false,changedFlow=false,preview='',frame=0;
+ host.innerHTML=`
  <div class="rf-card rf-demo"><canvas class="st-cloth" aria-hidden="true"></canvas>${identity(f,f.invisible?'Offline':'Online')}${rank(f)}</div>
- <div class="rf-palette"><div><h3>Card colour</h3><div class="rf-swatches">${Object.entries(palette).map(([label,c])=>`<button style="--sw:${c}" aria-label="${label}" title="${label}" data-shade="${c}"></button>`).join('')}</div></div>
+ <div class="rf-palette"><div><h3>Friends card colour</h3><div class="rf-swatches" role="group" aria-label="Friends card colour">${Object.entries(palette).map(([label,c])=>`<button type="button" style="--sw:${c}" aria-label="${label}" title="${label}" data-shade="${c}"></button>`).join('')}</div></div>
  <div><h3>Custom colour</h3><div class="rf-colour"><input type="color" aria-label="Custom colour"><input aria-label="Hex colour" type="text" maxlength="7" spellcheck="false"></div></div></div>
- <h3>Flow pattern</h3><div class="rf-patterns">${names.map(n=>`<button type="button" data-flow-pick="${n}">${flowGlyph(n)}${n.charAt(0).toUpperCase()+n.slice(1)}</button>`).join('')}</div>
- <footer><button class="rf-link rf-reset">Restore defaults</button><span role="status"></span><button class="rf-cancel">Cancel</button><button class="rf-btn rf-save">Save changes</button></footer>`;
+ <h3>Flow pattern</h3><div class="rf-patterns" role="group" aria-label="Flow pattern">${names.map(n=>`<button type="button" data-flow-pick="${n}">${flowGlyph(n)}${n.charAt(0).toUpperCase()+n.slice(1)}</button>`).join('')}</div>
+ <footer><button type="button" class="rf-link rf-reset">Restore defaults</button><span role="status"></span><button type="button" class="rf-cancel">Undo</button><button type="button" class="rf-btn rf-save">Save card</button></footer>`;
  const get=k=>host.querySelector(k),card=get('.rf-card'),hex=get('[type=text]'),picker=get('[type=color]'),save=get('.rf-save'),status=get('[role=status]');
  function show(typing=false){
    const bad=!valid(value);
-   save.disabled=loading||busy||bad||(!saved.pending&&value===saved.colour&&flow===saved.flow);
+   const same=value===saved.colour&&flow===saved.flow;
+   save.disabled=loading||busy||bad||(!saved.pending&&same);
+   get('.rf-cancel').hidden=same;
    hex.setAttribute('aria-invalid',String(bad));
-   status.textContent=bad?'Use six hex digits.':'';
+   status.textContent=bad?'Use six hex digits.':same&&saved.pending?'Saved on this device. Retry to sync.':'';
+   save.textContent=same&&saved.pending?'Retry sync':'Save card';
    if(bad)return;
    if(!typing)hex.value=value;
    picker.value=value;
    host.style.setProperty('--rf',value);
-   host.querySelectorAll('[data-shade]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.shade===value));
+   host.querySelectorAll('[data-shade]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.shade===value.toUpperCase()));
    host.querySelectorAll('[data-flow-pick]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.flowPick===flow));
    dress(card,{colour:value,flow});
-   if(host.isConnected&&preview!==value+flow){preview=value+flow;stop?.();stop=mountSatin(host)}
+   if(host.isConnected&&preview!==value+flow&&!frame)frame=requestAnimationFrame(()=>{
+     frame=0;
+     if(!host.isConnected||!valid(value)||preview===value+flow)return;
+     // Keep the last lit frame until the replacement fabric is ready.
+     const cloth=get('.st-cloth');
+     if(preview&&!motion.matches&&cloth.width>1&&cloth.offsetWidth){
+       card.querySelector('.rf-afterglow')?.remove();
+       const still=document.createElement('canvas');
+       still.className='rf-afterglow';still.setAttribute('aria-hidden','true');
+       still.width=cloth.width;still.height=cloth.height;
+       still.getContext('2d').drawImage(cloth,0,0);
+       card.append(still);
+       const fade=still.animate([{opacity:1},{opacity:0}],{duration:390,easing:'cubic-bezier(.24,.7,.2,1)'});
+       fade.onfinish=fade.oncancel=()=>still.remove();
+     }
+     preview=value+flow;stop?.();stop=mountSatin(host)
+   });
  }
- function leave(){stop?.();onBack()}
- get('.rf-dismiss').onclick=get('.rf-cancel').onclick=leave;
- host.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave()}};
+ get('.rf-cancel').onclick=()=>{changedColour=changedFlow=false;value=saved.colour;flow=saved.flow;show()};
  host.querySelectorAll('[data-shade]').forEach(b=>b.onclick=()=>{changedColour=true;value=b.dataset.shade;show()});
  host.querySelectorAll('[data-flow-pick]').forEach(b=>b.onclick=()=>{changedFlow=true;flow=b.dataset.flowPick;show()});
  get('.rf-reset').onclick=()=>{changedColour=changedFlow=true;value=preset.colour;flow=preset.flow;show()};
@@ -196,11 +235,14 @@ function editor(onBack){
    let stored=false;
    try{localStorage.setItem(key(),JSON.stringify({...item,pending}));stored=true}catch{}
    busy=false;
-   if(stored||!pending){saved={...item,pending};cards.set(username(),item)}
+   if(stored||!pending){
+     saved={...item,pending};cards.set(username(),item);
+     window.dispatchEvent(new Event('repo-friend-cards'));
+   }
    show();
    if(value===item.colour&&flow===item.flow)status.textContent=pending?(stored?'Saved on this device. Retry to sync.':'Couldn’t save. Try again.'):'Friends card saved.';
  };
- show();requestAnimationFrame(()=>{if(!host.isConnected)return;window.repoAvatar?.hydrate(host);if(!stop)show()});
+ show();queueMicrotask(()=>{if(!host.isConnected)return;window.repoAvatar?.hydrate(host);if(!stop)show(changedColour&&document.activeElement===hex)});
  load().then(()=>{
    if(account()!==user||!host.isConnected)return;
    // A player can edit one field while the other is still arriving from the server.
@@ -222,19 +264,17 @@ function flowGlyph(flow){
  };
  return '<svg width="93" height="34" viewBox="0 0 102 34" aria-hidden="true" fill="none" stroke="currentColor">'+[0,1,2,3,4].map(i=>'<path transform="translate(0 '+(i*1.65)+')" opacity="'+(1-i*.19)+'" d="'+art[flow]+'"/>').join('')+'</svg>'
 }
-function mountSatin(stack){
-  const W=1106,H=320,scale=Math.min(1.5,Math.max(1,devicePixelRatio)),reduce=motion;
+// The profile and the Friends list share the exact same weave, cadence and
+// lighting. RoyalSilk owns scheduling for a profile, even during navigation.
+function fabric(el,index,profile){
+  const W=1106,H=320,scale=profile?1.25:Math.min(1.5,Math.max(1,devicePixelRatio)),reduce=motion;
   const {sin,cos,PI,exp}=Math, tau=2*PI;
-  const listeners=new AbortController(),signal=listeners.signal;
-  // Allocate the high-density buffers only for cards near the viewport.
-  const panels=[...stack.querySelectorAll('canvas.st-cloth')];
-  const pieces=new Map();
-  function fabric(el,index){
     const panel=el.parentElement;
-    const secondCard=panel.classList.contains('st-p1')||panel.dataset.member==='1'||index===1;
-    const flow=panel.dataset.flow||(secondCard?'loop':'crest'),rose=flow==='loop';
-    const custom=/^#[0-9a-f]{6}$/i.test(panel.dataset.colour||'');
-    const tint=custom?panel.dataset.colour:secondCard?'#ed766d':'#6dbec4';
+    const settings=profile||panel.dataset;
+    const secondCard=!profile&&(panel.classList.contains('st-p1')||settings.member==='1'||index===1);
+    const flow=settings.flow||(secondCard?'loop':'crest'),rose=flow==='loop';
+    const custom=valid(settings.colour);
+    const tint=custom?settings.colour:secondCard?'#ed766d':'#6dbec4';
     const mix=(a,b,q)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-q)+parseInt(b.slice(i,i+2),16)*q).toString(16).padStart(2,'0')).join('');
     const pale=mix(tint,rose?'#fff5cd':'#ecffff',.67);
     const deep=custom?mix(tint,'#1f1827',.32):secondCard?'#c84953':'#2780a0';
@@ -271,10 +311,21 @@ function mountSatin(stack){
       x:236+rand()*910,y:rand(),phase:rand()*tau,speed:rand()*.009+.005,
       radius:.35+rand()**3*(rose?1.65:.72),bright:i%7===0,warm:rand()<(rose?.6:.3)
     }));
-    const open=()=>panel.dataset.open==='false'?0:1;
+    const open=()=>!profile&&panel.dataset.open==='false'?0:1;
+    // Recreate the card's tinted backing and edge mask offscreen. Keeping
+    // these on the frame lets a redirect blend out the last visible portrait.
+    let mask,ground;
+    if(profile){
+      mask=screen.createLinearGradient(0,0,W,0);
+      for(const [x,a] of [[.15,.05],[.3,.16],[.49,1],[.71,1],[.87,.3],[1,.62]])mask.addColorStop(x,'rgba(0,0,0,'+a+')');
+      ground=screen.createLinearGradient(0,0,W,H*.5);
+      ground.addColorStop(0,mix('#0b1111',tint,.10));
+      ground.addColorStop(.63,mix('#091114',tint,.19));
+      ground.addColorStop(1,mix('#0e1011',tint,.11));
+    }
     let expanded=open();
     return (t,dt)=>{
-      if(panel.hidden||!panel.offsetWidth)return;
+      if(!profile&&(panel.hidden||!panel.offsetWidth))return;
       const ease=1-exp(-dt*5.5);
       expanded=reduce.matches?open():expanded+(open()-expanded)*ease;
       const a=sin(t*.47+.25),b=sin(t*.66+1.1),d=sin(t*.36-1.8);
@@ -401,8 +452,20 @@ function mountSatin(stack){
           c.globalAlpha=fade*.46;c.fillRect(x-.42,y-4,.84,8);c.fillRect(x-2.75,y-.42,5.5,.84);
         }
       }
+      if(profile){
+        c.globalAlpha=1;
+        c.globalCompositeOperation='destination-in';c.fillStyle=mask;c.fillRect(0,0,W,H);
+        c.globalCompositeOperation='destination-over';c.fillStyle=ground;c.fillRect(0,0,W,H);
+        c.globalCompositeOperation='source-over';
+        return el;
+      }
     };
-  }
+}
+function mountSatin(stack){
+  const reduce=motion,listeners=new AbortController(),signal=listeners.signal;
+  // Allocate the high-density buffers only for cards near the viewport.
+  const panels=[...stack.querySelectorAll('canvas.st-cloth')];
+  const pieces=new Map();
   let frame=0,timer=0,last=0,time=0,done=false;
   const ready=()=>pieces.size&&!document.hidden&&document.documentElement.dataset.repoPortalVisible!=='false'&&!!stack.closest('dialog[open]')&&!stack.closest('[hidden],[inert],[data-royal-covered]')&&!document.querySelector('#sprout-preview[open]:not([data-leaving])');
   function cancelPaint(){
@@ -577,5 +640,6 @@ function chat({button,drawer,conversation,history,input,composer,friend,close}){
 }
 
 
-window.RoyalFriends=Object.freeze({mount,editor,colour:()=>mine().colour,chat:typeof chat==="function"?chat:null});
+window.RoyalFriends=Object.freeze({mount,editor,mine,load,visit,colour:()=>mine().colour,
+  portrait:card=>fabric(document.createElement('canvas'),0,card),chat:typeof chat==="function"?chat:null});
 })();

@@ -36,7 +36,7 @@
 .rf-card{height:clamp(129px,calc((100dvh - var(--royal-top) - var(--royal-foot) - 30vh)*.39),242px);transition:height .63s cubic-bezier(.19,.8,.23,1),box-shadow .36s}
 .rf-card[data-open=true]{height:clamp(218px,calc((100dvh - var(--royal-top) - var(--royal-foot) - 30vh)*.61),374px);box-shadow:inset 0 0 0 1px #ffda9391,0 9px 28px #04070438}
 .rf-card:has(:focus-visible){outline:1px solid #ffe6ab;outline-offset:1px}
-.rf-card>.st-cloth{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;mask-image:linear-gradient(90deg,#0001 18%,#0003 29%,#000 48%,#000 71%,#0004 87%,#0009)}
+.rf-card>:is(.st-cloth,.rf-afterglow){position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;mask-image:linear-gradient(90deg,#0001 18%,#0003 29%,#000 48%,#000 71%,#0004 87%,#0009)}
 #account-menu .rf-page .rf-select{position:absolute;inset:0;justify-content:flex-end;padding:0 19px;align-items:center;color:#fff2cea6;outline:0}
 #account-menu .rf-page .rf-card[data-open=true] .rf-select svg{visibility:hidden}
 #account-menu .rf-card .rf-person{position:absolute;top:50%;transform:translateY(-50%);transition:top .64s cubic-bezier(.19,.8,.23,1);pointer-events:none;max-width:72%}
@@ -73,26 +73,54 @@
 .rf-empty{text-align:center;padding:15vh 0;font-size:22px;color:var(--soft)}
 
 
-#account-menu .rf-editor{padding:clamp(20px,3.1vh,38px) var(--pad) 32px}
-#account-menu .rf-editor h2{margin-top:14px;font-size:clamp(31px,2.75vw,42px)}
-#account-menu .rf-editor p{font-size:16px;color:#d6d9cf;margin:7px 0 22px}
-#account-menu .rf-editor h3{font-size:20px;font-weight:600;margin:0 0 13px}
-#account-menu .rf-demo{height:clamp(156px,24vh,246px)}
-.rf-palette{justify-content:space-between;margin:clamp(19px,2.7vh,28px) 0;gap:20px;flex-wrap:wrap}
-.rf-swatches{gap:clamp(12px,1.46vw,23px);flex-wrap:wrap}
-#account-menu .rf-editor .rf-swatches button{background:var(--sw);border:1px solid #ffe9be55;border-radius:50%;width:clamp(31px,3vw,46px);aspect-ratio:1;box-shadow:0 5px 11px #0003;color:#141912;font-weight:700;font-size:21px}
+#account-menu .rf-editor{container-type:inline-size;--space:clamp(14px,2.3vh,25px);margin-top:clamp(10px,1.6vh,18px)}
+#account-menu .rs-page .rf-editor h3{font-size:16px;font-weight:600;margin:0 0 12px}
+#account-menu .rf-demo{height:clamp(124px,18vh,196px);padding-inline:4.6cqi;border-radius:11px}
+#account-menu .rf-demo .rf-photo{width:clamp(54px,11cqi,94px)}
+#account-menu .rf-demo .rf-person{max-width:70%;gap:3cqi}
+#account-menu .rf-demo strong{font-size:clamp(19px,4cqi,32px)}
+#account-menu .rf-demo .rf-rank img{width:clamp(52px,11cqi,91px)}
+#account-menu .rf-demo .rf-rank b{font-size:clamp(20px,4.5cqi,36px)}
+.rf-demo .rf-by{gap:10px;font-size:15px}
+.rf-demo .rf-by>span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
+.rf-palette{justify-content:space-between;margin:var(--space) 0;gap:16px;flex-wrap:wrap}
+.rf-swatches{gap:clamp(11px,2.2cqi,18px);flex-wrap:wrap;min-height:43px}
+#account-menu .rf-editor .rf-swatches button{background:var(--sw);border:1px solid #ffe9be55;border-radius:50%;width:clamp(26px,5.1cqi,37px);aspect-ratio:1;box-shadow:0 5px 11px #0003;color:#141912;font-weight:700;font-size:19px;transition:transform .3s cubic-bezier(.2,.85,.26,1.18),box-shadow .25s}
+#account-menu .rf-editor .rf-swatches button:hover{transform:translateY(-2px);box-shadow:0 5px 16px color-mix(in srgb,var(--sw) 30%,transparent)}
 #account-menu .rf-swatches [aria-pressed=true]{outline:1px solid var(--sw);outline-offset:4px}
 .rf-swatches [aria-pressed=true]:after{content:"✓"}
-.rf-colour{border:1px solid var(--rim);border-radius:8px;background:#101511dd;gap:16px;padding:4px 11px}
-#account-menu .rf-colour input{outline:none;border:0;background:none;font:17px Consolas,monospace;width:103px;padding:0}
-#account-menu .rf-colour input[type=color]{height:38px;width:52px;cursor:pointer}
+.rf-colour{border:1px solid var(--rim);border-radius:8px;background:#101511dd;gap:12px;padding:5px 11px}
+#account-menu .rf-colour input{outline:none;border:0;background:none;font:16px Consolas,monospace;width:86px;padding:0;min-width:0;color:#f6efd9}
+#account-menu .rf-colour input[type=color]{height:31px;width:32px;cursor:pointer}
+.rf-colour input::-webkit-color-swatch-wrapper{padding:1px}
+.rf-colour input::-webkit-color-swatch{border-radius:5px;border:1px solid #fff3}
 .rf-colour:focus-within{border-color:var(--gold)}
-.rf-patterns{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-#account-menu .rf-patterns button{height:64px;gap:16px;border:1px solid #ffefcc47;border-radius:9px;background:#181b17cb;font-size:17px}
-.rf-patterns svg{color:color-mix(in srgb,var(--rf) 78%,#ffe7bb);max-width:45%}
-#account-menu .rf-patterns button[aria-pressed=true]{border-color:var(--rf);background:color-mix(in srgb,var(--rf) 13%,#131813)}
-.rf-editor footer{gap:20px;border-top:1px solid var(--rim);padding-top:21px;margin-top:24px;flex-wrap:wrap}
-.rf-editor footer [role=status]{margin-left:auto;color:#e8cc92;font-size:15px}
+.rf-colour:has([aria-invalid=true]){border-color:#ffad94}
+.rf-patterns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#account-menu .rf-patterns button{height:clamp(48px,6.4vh,62px);gap:10px;border:1px solid #ffefcc33;border-radius:8px;background:#0f1511;font-size:15px}
+.rf-patterns svg{color:color-mix(in srgb,var(--rf) 70%,#ffe7bb);max-width:43%;transition:transform .32s cubic-bezier(.2,.8,.25,1),color .25s}
+#account-menu .rf-patterns button:hover{border-color:#ffe1aa9e}
+#account-menu .rf-patterns button:is(:hover,[aria-pressed=true]) svg{transform:scale(1.09)}
+#account-menu .rf-patterns button[aria-pressed=true]{border-color:color-mix(in srgb,var(--rf) 68%,#fff);background:color-mix(in srgb,var(--rf) 14%,#131813)}
+.rf-editor footer{gap:16px;border-top:1px solid var(--rim);padding-top:var(--space);margin-top:var(--space);flex-wrap:wrap}
+.rf-editor footer [role=status]{margin-left:auto;color:#e8cc92;font-size:14px}
+#account-menu .rf-editor footer button{font-size:14px;min-height:38px}
+#account-menu .rf-editor footer .rf-reset{color:#c8ccc2;font-weight:500}
+#account-menu .rf-editor footer .rf-save{padding-inline:20px}
+@container (max-width:550px){
+ .rf-patterns{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rf-demo .rf-by{flex-direction:column;align-items:start;gap:6px;font-size:13px}
+ .rf-demo .rf-status{border:0}.rf-demo .rf-status:before{margin:0}
+ .rf-editor footer [role=status]:not(:empty){order:4;flex-basis:100%}
+ .rf-editor footer .rf-reset{margin-right:auto}
+}
+@container (max-width:365px){
+ .rf-swatches{display:grid;grid-template-columns:repeat(4,1fr)}
+ #account-menu .rf-patterns button{gap:6px;font-size:14px}
+ #account-menu .rf-editor footer{gap:8px}
+ #account-menu .rf-editor footer .rf-save{padding-inline:10px}
+ .rf-demo .rf-rank small{font-size:8px;letter-spacing:.05em}
+}
 @media (max-width:1200px){.rf-actions{right:26%}#account-menu .rf-actions .rf-recent{padding-left:13px;gap:8px}.rf-tools nav{gap:14px}#account-menu .rf-page .rf-btn{padding:0 14px}.rf-person strong{font-size:25px}}
 @media(max-width:1080px){.rf-actions{gap:13px}.rf-recent>.rf-game{display:none}.rf-editor footer{gap:14px}.rf-rank{right:14%}}
 @media(max-width:740px){

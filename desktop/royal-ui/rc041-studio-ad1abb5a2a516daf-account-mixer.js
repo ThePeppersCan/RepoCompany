@@ -38,13 +38,12 @@
     rsUser:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2z"/>',
     rsPrivacy:'<path d="M12 2.5q5.5 3 8.5 3v6q0 6-8.5 10-8.5-4-8.5-10v-6q3 0 8.5-3Z"/><path d="M8.6 12l2.2 2.3 4.8-5"/>',
     rsEmail:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>',
-    rsPhone:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
     rsLogout:'<path d="M10 3H5a2 2 0 0 0-2 2v14q0 2 2 2h5m6-14 5 5-5 5M8 12h13"/>',
     rsHistory:'<path d="M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v5l3 2"/>',
     rsWave:'<path d="M3 10v4m4-9v14m5-17v20m5-15v10m4-8v6"/>',
   };
   const icon = (key,size=19) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${drawings[key]}</svg>`;
-  const sections = [['Audio','rsSpeaker'], ['Appearance','rsTheme'], ['Privacy','rsPrivacy'], ['Account','rsUser']];
+  const sections = [['Audio','rsSpeaker'], ['Profile & appearance','rsTheme'], ['Privacy','rsPrivacy'], ['Account','rsUser']];
   const channels = [['music','Background music','rsNotes'], ['effects','Interface sounds','rsCursor'], ['disc','Disc sound','rsDisc']];
   const seasons = [['standard','Standard'], ['christmas','Christmas'], ['newyear','New Year']];
   const ticks = Array.from({length:51}, (_,i) =>
@@ -87,8 +86,6 @@
     const offline = !!profile?.invisible;
     const presence = !profile ? '' : `<span class="rs-status ${offline?'rs-off':''}">${offline?'Offline':'Online'}</span>`;
     const person = `${image}<div class="rs-name"><b>${esc(name)}</b>${presence}</div>`;
-    const shade = window.RoyalFriends?.colour?.();
-    const card = window.RoyalFriends?.editor ? `<button class="rs-tint" type="button" data-colour-open><i style="--shade:${/^#[\da-f]{6}$/i.test(shade) ? shade : '#eac37b'}"></i>Friends card colour &amp; flow ${icon('next',15)}</button>` : '';
     const activity = [...(state.social?.activity || [])].sort((a,b) => b.last_played-a.last_played);
     const catalog = [...games,...(window.demoLibrary?.games || [])];
     const game = catalog.find(g => g.id === profile?.current_game) || catalog.find(g => g.id === activity[0]?.game);
@@ -107,18 +104,34 @@
           <button class="rs-test" data-test>${icon('rsWave',18)} Test sound</button>
         </div>
       </section>
-      <section class="rs-wide" data-panel="1" aria-label="Appearance">
-        <div class="rs-title"><h3>Appearance</h3>${card}</div>
-        <div class="rs-live">
-          <canvas data-dynamic aria-hidden="true"></canvas>${image}
-          <div class="rs-name"><b>${esc(name)}</b><div class="rs-byline">${profile?.bio ? `<span>${esc(profile.bio)}</span>` : ''}${presence}</div></div>
-          <div class="rs-medal"><img src="/rc041-studio-e8c0e0c9420dbc31-royal-wibs.svg" alt=""><b>${profile?.repo_score == null ? '—' : Number(profile.repo_score).toLocaleString('en-GB')}</b><small>REPOSCORE</small></div>
+      <section class="rs-design" data-panel="1" aria-label="Edit profile &amp; appearance">
+        <div class="rs-wide rs-customise">
+          <div class="rs-title"><h3>Edit profile &amp; appearance</h3>
+            <button type="button" class="rs-link" data-details>${icon('edit',16)} Profile details</button>
+          </div>
+          <div data-card-editor></div>
         </div>
-        ${window.repoWinter?.setTheme ? `<div class="rs-sub">Launcher theme</div>
-        <div class="rs-themes" role="group" aria-label="Launcher theme">
-          ${seasons.map(([key,label]) => `<button class="rs-theme" data-theme="${key}"><span class="rs-sample"><canvas data-scene="${key}" aria-hidden="true"></canvas><span>${icon('tick',15)}</span></span>${label}</button>`).join('')}
-        </div>` : ''}
-        ${row('data-reduce','Reduced motion','Limit animations and tab transitions.',motion.matches,system.matches)}
+        <div class="rs-wide rs-details" tabindex="-1">
+          <div class="rs-title"><h3>Profile details</h3></div>
+          ${profile ? `<form id="account-profile-form" class="rs-profile">
+            <div class="rs-fields">
+              <label>Display name<input required name="name" autocomplete="nickname" maxlength="24" value="${esc(name)}"></label>
+              <label>Profile line<textarea name="bio" maxlength="100" rows="2">${esc(profile.bio)}</textarea></label>
+            </div>
+            <div class="rs-save-row">
+              <span class="rs-hint">Sign-in username <b>@${esc(username)}</b></span>
+              <span role="status" id="profile-feedback"></span>
+              <button type="submit" class="rs-test">Save profile</button>
+            </div>
+          </form>` : '<p class="account-live-status" role="status">Your profile is unavailable. <button class="rs-link" data-refresh>Try again</button></p>'}
+        </div>
+        <div class="rs-wide rs-launcher">
+          ${window.repoWinter?.setTheme ? `<div class="rs-title"><h3>Launcher theme</h3></div>
+          <div class="rs-themes" role="group" aria-label="Launcher theme">
+            ${seasons.map(([key,label]) => `<button class="rs-theme" data-theme="${key}"><span class="rs-sample"><canvas data-scene="${key}" aria-hidden="true"></canvas><span>${icon('tick',15)}</span></span>${label}</button>`).join('')}
+          </div>` : ''}
+          ${row('data-reduce','Reduced motion','Limit animations and tab transitions.',motion.matches,system.matches)}
+        </div>
       </section>
       <section class="rs-wide" data-panel="2" aria-label="Privacy">
         <div class="rs-title"><h3>Privacy</h3></div>
@@ -134,7 +147,7 @@
         <div class="rs-wide">
         <div class="rs-title"><h3>Account</h3></div>
         <div class="rs-person">${person}<button class="rs-link" data-view-own>View profile ${icon('arrow',16)}</button></div>
-        ${action('data-edit-profile','Edit profile','edit')}
+        ${action('data-edit-profile','Edit profile &amp; appearance','edit')}
         ${action('data-edit-avatar',profile?.avatar?'Edit avatar':'Create avatar','camera')}
         ${binder}
         <div class="account-settings-layout"><div>
@@ -147,12 +160,12 @@
 
   // Each swatch also renders full-size. All phases derive from the caller's
   // clock so a paused or reduced-motion preview still has a complete pose.
-  const paintSeason=(()=>{
-    const palettes={
+  const palettes={
       standard:['#17231b','#302b1d','#201f17','#c58a43','#a1774a','#f6c57b','#fff1bc','#c79558'],
       christmas:['#0f1e2e','#17385a','#122336','#5086b4','#739fca','#a0defa','#e8fbff','#518cab'],
       newyear:['#170f23','#3b223a','#211626','#bb6044','#b07675','#f3a67a','#ffe9b1','#c57958']
-    };
+  };
+  const paintSeason=(()=>{
     const {sin,cos,PI,max,min}=Math;
     const wrap=x=>x-Math.floor(x);
     const random=Array.from({length:601},(_,i)=>wrap(sin(i*58.792+0.3199)*12147.12));
@@ -321,7 +334,7 @@
     const audio=window.dashboardAudio;
     const dialog = content.closest('dialog');
     const previous = current?.page.parentNode === content && current.user === state.user.id ? current : null;
-    if (previous && !route && previous.inEditor()) return;
+    if (previous && !route && previous.refreshEditor()) return;
     // A sidebar visit opens Account. A background refresh keeps the current controls.
     const initial = route ? 3 : previous?.section() ?? 3;
     const launcherOpen = !route && !!previous?.page.querySelector('.rs-native[open]');
@@ -346,7 +359,6 @@
     const active = () => dialog.open && !document.hidden && page.isConnected && !page.hidden &&
       dialog.dataset.launcherLibrary !== 'true' && document.documentElement.dataset.repoPortalVisible !== 'false' &&
       !dialog.hasAttribute('data-royal-covered') && !document.querySelector('#sprout-preview[open]:not([data-leaving])');
-    const theme = () => window.repoWinter?.theme || 'standard';
     const watchers = [];
     function observe(el,options,handler) {
       const observer = new MutationObserver(handler);
@@ -381,7 +393,8 @@
       }
       invalidate();
     });
-    for (const canvas of all('[data-panel] canvas')) visibility.observe(canvas);
+    // Portraits and the live card each own their canvases.
+    for (const canvas of all('.rs-signal,canvas[data-scene]')) visibility.observe(canvas);
     watchers.push(visibility);
     function paint(time) {
       frame = 0;
@@ -391,11 +404,11 @@
       const still = motion.matches;
       const t = still ? 0 : time / 1000;
       let more = false;
-      for (const c of all('[data-panel]:not([hidden],[inert]) canvas')) {
+      for (const c of all('[data-panel]:not([hidden],[inert]) :is(.rs-signal,canvas[data-scene])')) {
         if (offscreen.has(c)) continue;
         const signal = c.classList.contains('rs-signal');
         const single = c.dataset.scene;
-        const animate = !still && (signal ? !levels.muted : !single || single === preview);
+        const animate = !still && (signal ? !levels.muted : single === preview);
         if (!changed && !animate) continue;
         const w=c.offsetWidth, h=c.offsetHeight;
         if (!w || !h) continue;
@@ -408,7 +421,7 @@
         ctx.setTransform(c.width/w,0,0,c.height/h,0,0);
         ctx.clearRect(0,0,w,h);
         if (signal) waveSignal(ctx,w,h,t,time-testAt,levels);
-        else paintSeason(ctx,w,h,single || preview || theme(), animate ? (single ? (time-c.startTime)/1000 : t) : 0);
+        else paintSeason(ctx,w,h,single, animate ? (time-c.startTime)/1000 : 0);
       }
       lastPaint=time;
       changed=false;
@@ -429,7 +442,7 @@
       editor = null;
       if (current?.page === page) current = null;
     }
-    current = {user:state.user.id, page, section:()=>selected, inEditor:()=>!!editor, dispose};
+    current = {user:state.user.id, page, section:()=>selected, refreshEditor, editProfile, dispose};
     const size = new ResizeObserver(invalidate);
     size.observe(page);
     observe(content,{childList:true},()=>{if (!page.isConnected) dispose();});
@@ -552,7 +565,7 @@
       get('[data-reduce]').setAttribute('aria-checked',String(motion.matches));
       get('[data-reduce]').parentElement.querySelector('p').textContent=system.matches ?
         'Enabled by your device.' : 'Limit animations and tab transitions.';
-      for (const b of all('[data-theme]')) b.setAttribute('aria-pressed',String(b.dataset.theme===theme()));
+      for (const b of all('[data-theme]')) b.setAttribute('aria-pressed',String(b.dataset.theme===(window.repoWinter?.theme || 'standard')));
       if (motion.matches) page.getAnimations({subtree:true}).forEach(effect=>effect.cancel());
       invalidate();
     }
@@ -587,6 +600,7 @@
         panel.hidden=panel!==incoming;
         panel.inert=panel.hidden;
       }
+      if (index===1 && !editor) mountEditor();
       // Repaint on the first frame before the new intersection records arrive.
       for (const canvas of incoming.querySelectorAll('canvas')) offscreen.delete(canvas);
       if (animate) content.scrollTop=0;
@@ -615,29 +629,98 @@
       fadeIn=incoming.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],
         {duration:315,easing:'cubic-bezier(.2,.72,.2,1)'});
     }
-    function leaveEditor() {
-      if (!editor || !page.isConnected) return;
-      editor.remove(); editor=null; page.hidden=false;
-      const shade=window.RoyalFriends.colour?.();
-      if (/^#[\da-f]{6}$/i.test(shade)) get('[data-colour-open] i').style.setProperty('--shade',shade);
-      get('[data-colour-open]').focus({preventScroll:true});
-      content.scrollTop=0; invalidate();
+    function showDetails(picture=false) {
+      const section=get('.rs-details');
+      const target=section.querySelector(picture ? '.repo-picture-choices [aria-pressed=true]' : '[name=name]');
+      (target||section).focus({preventScroll:true});
+      section.scrollIntoView({block:'start',behavior:motion.matches?'instant':'smooth'});
     }
-    function enterEditor() {
-      editor=window.RoyalFriends.editor(leaveEditor);
-      cancelPaint();
-      page.hidden=true;
-      content.append(editor);
-      content.scrollTop=0;
-      editor.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+    function editProfile({picture,withinSettings}) {
+      if (selected!==1) switchTo(1,withinSettings);
+      if (picture) showDetails(true);
+      else get('[data-sub="1"]').focus({preventScroll:true});
     }
-    listen(dialog,'cancel',event=>{
-      if (!editor || dialog.dataset.launcherLibrary==='true') return;
-      event.preventDefault(); event.stopImmediatePropagation(); leaveEditor();
-    },{capture:true});
+    // Photo saves and social refreshes both emit account-state. Keep the
+    // live form, in-progress uploads and unsaved colour choices in place.
+    function refreshEditor() {
+      if (!editor || !get('.rs-profile') || !state.social?.profile) return false;
+      const updated=document.createElement('template');
+      updated.innerHTML=markup(state,games,dialog);
+      for (const selector of ['.rs-demo','[data-panel="3"] .rs-person']) {
+        const node=get(selector);
+        const fresh=updated.content.querySelector(selector);
+        // Preserve focus on View profile and the privacy switches.
+        if (node.contains(document.activeElement)) continue;
+        node.replaceWith(fresh);
+        window.repoAvatar?.hydrate(fresh);
+      }
+      for (const selector of ['[data-private-profile]','[data-invisible]']) {
+        const button=get(selector);
+        button.disabled=false;
+        button.setAttribute('aria-checked',updated.content.querySelector(selector).getAttribute('aria-checked'));
+      }
+      const status=editor.querySelector('.rf-status');
+      const online=!state.social.profile.invisible;
+      status.classList.toggle('online',online);
+      status.textContent=online?'Online':'Offline';
+      const accountAvatar=get('[data-panel="3"] [data-edit-avatar] span');
+      accountAvatar.textContent=state.social.profile.avatar?'Edit avatar':'Create avatar';
+      return true;
+    }
+    function mountEditor() {
+      if (!window.RoyalFriends?.editor) return;
+      editor=window.RoyalFriends.editor();
+      get('[data-card-editor]').replaceChildren(editor);
+      const form=get('.rs-profile');
+      if (!form) return;
+      const profile=state.social.profile, user=state.user.id;
+      const username=state.character?.username || state.social.username;
+      const feedback=get('#profile-feedback'), name=form.elements.namedItem('name'), bio=form.elements.namedItem('bio');
+      const picture=window.repoProfilePhotos?.editor(form,{...profile,username,display:name.value||username},feedback);
+      const face=editor.querySelector('.rf-photo'), source=form.querySelector('.repo-picture-preview');
+      function syncFace() {
+        // The picture service owns validation, cropping and pending uploads.
+        // Copy its preview without sharing the service's cached photo slot.
+        const image=source.querySelector('img');
+        if (image) face.replaceChildren(image.cloneNode());
+        else if (source.querySelector('canvas')) {
+          face.innerHTML=window.repoAvatar.markup(profile.avatar,name.value);
+          window.repoAvatar.hydrate(face);
+        } else if (!form.querySelector('.repo-picture-choices button:last-child[aria-pressed=true]') || !profile.photo_version) {
+          face.textContent=source.textContent;
+        }
+      }
+      if (source) {
+        observe(source,{childList:true},syncFace);
+        syncFace();
+      }
+      const title=editor.querySelector('.rf-person strong');
+      listen(name,'input',()=>{title.textContent=name.value.trim()||username;});
+      listen(form,'input',event=>{if(event.target===name || event.target===bio)feedback.textContent='';});
+      listen(form,'submit',async event=>{
+        event.preventDefault();
+        const submit=form.querySelector('[type=submit]');
+        if (submit.disabled || state.user?.id!==user) return;
+        const displayName=name.value.trim();
+        if (!displayName) { feedback.textContent='Enter a display name.'; name.focus(); return; }
+        const values={displayName,bio:bio.value};
+        submit.disabled=name.disabled=bio.disabled=true;
+        feedback.textContent='Saving…';
+        try {
+          await picture?.save();
+          if (state.user?.id!==user) return;
+          await window.repoAccount.setProfile({...values,invisible:!!state.social.profile.invisible});
+          name.value=title.textContent=displayName;
+          feedback.textContent='Profile saved.';
+        } catch (error) {
+          feedback.textContent=error.message||'Couldn’t save. Try again.';
+        } finally {
+          submit.disabled=name.disabled=bio.disabled=false;
+        }
+      });
+    }
 
-    // Keep the original service-created nodes and listeners, including the
-    // permission check for account requests and the native update controls.
+    // Keep service-owned email and native controls, including on older portals.
     const native=get('.account-settings-layout>div');
     function decorate() {
       const launcher=native.querySelector('#launcher-update-settings');
@@ -646,14 +729,14 @@
         host.hidden=false;host.open=launcherOpen;
         host.append(launcher);
       }
-      for (const b of native.querySelectorAll('.account-email-tools > :not(.rs-action)')) {
-        const key=b.hasAttribute('data-email')?'rsEmail':b.hasAttribute('data-requests')?'rsPrivacy':'rsPhone';
+      for (const b of native.querySelectorAll('.account-email-tools > :is([data-requests],a[href="/app/"])')) b.remove();
+      for (const b of native.querySelectorAll('.account-email-tools > [data-email]:not(.rs-action)')) {
         const title=b.textContent.replace(/\s*→$/,'');
         b.classList.add('rs-action');
-        b.innerHTML=icon(key)+'<span>'+esc(title)+'</span>'+icon('next',15);
+        b.innerHTML=icon('rsEmail')+'<span>'+esc(title)+'</span>'+icon('next',15);
       }
     }
-    observe(native,{childList:true},decorate);
+    observe(native,{childList:true,subtree:true},decorate);
     listen(page,'click',event=>{
       const b=event.target.closest('button');
       if (!b) {
@@ -673,7 +756,7 @@
         syncAppearance();
       }
       if ('viewOwn' in d) dialog.querySelector('[role=tab][data-tab=profile]')?.click();
-      if ('colourOpen' in d) enterEditor();
+      if ('details' in d) showDetails();
       if ('test' in d) toneTest();
       if ('defaults' in d) {
         if (!undo) undo=prefs();
@@ -702,5 +785,5 @@
     syncMix(); syncAppearance();
     if (restore) get(restore)?.focus({preventScroll:true});
   }
-  window.RoyalMixer=Object.freeze({mount,motion,tab:()=>current?.section() ?? 3,level:()=>level()});
+  window.RoyalMixer=Object.freeze({mount,motion,palettes,editProfile:options=>current?.editProfile(options),tab:()=>current?.section() ?? 3,level:()=>level()});
 })();

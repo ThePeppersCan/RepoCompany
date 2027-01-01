@@ -199,7 +199,9 @@
     const gameControls=document.querySelector('#repo-web-game[open] .repo-web-game-controls') || document.querySelector('#legacy-feature[open]>header');
     const destination = gameControls || accountButton?.parentElement;
     if (destination === accountButton?.parentElement && destination) {
-      const anchor = destination.querySelector('[data-mascot-divider]') || accountButton;
+      // The companion has no mascot divider. Leave Toolshed next to Account
+      // so the two hotbar observers don't keep swapping the buttons.
+      const anchor = destination.querySelector('[data-mascot-divider]') || destination.querySelector('.rt-launch') || accountButton;
       if (launch.parentElement !== destination || launch.nextElementSibling !== anchor) destination.insertBefore(launch, anchor);
     } else if (destination && launch.parentElement !== destination) destination.append(launch);
     launch.classList.toggle('is-account', !!accountDialog?.open);

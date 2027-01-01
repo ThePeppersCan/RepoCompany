@@ -64,6 +64,7 @@ async function run(sql) {
   const onRequest = await handler();
   const migration = read('dashboard-friend-cards.sql');
   sql.exec(read('dashboard-social-schema.sql'));
+  sql.exec(read('dashboard-privacy-schema.sql'));
   sql.exec(migration);
   function prepare(query, args=[]) {
     const statement = sql.prepare(query);
@@ -131,7 +132,23 @@ async function run(sql) {
   assert.deepEqual(await list('bob'),visible,'Include accepted friends both ways, exclude pending and unrelated players');
   assert.deepEqual(await list('ivy'),[friend('ivy')]);
   assert.deepEqual(await list('alice'),[friend('alice'),owner]);
+  const visit = async (viewer,name,status=200) => (await call(viewer,{lookup:name},status)).cards;
+  await call('bob',{lookup:'max',...card},400);
+  assert.deepEqual(await visit('bob','MaX'),[friend('max')],'One exact public profile, with no Friends list attached');
+  assert.deepEqual(await visit('ivy','bob'),[owner]);
+  assert.deepEqual(await visit('ivy','missing'),[]);
+  for(const name of ['','bob%','*','bob,alice'])await visit('alice',name,400);
+  sql.exec("INSERT INTO dashboard_profile_privacy VALUES ('bob',1)");
+  assert.deepEqual(await visit('bob','bob'),[owner]);
+  assert.deepEqual(await visit('ivy','bob'),[],'Pending request cannot read a private profile');
+  assert.deepEqual(await visit('max','bob'),[],'Unrelated player cannot read a private profile');
+  assert.deepEqual(await visit('alice','bob'),[owner]);
+  assert.deepEqual(await visit('dan','bob'),[owner]);
   sql.exec("INSERT INTO dashboard_blocks VALUES ('bob','alice'),('dan','bob')");
+  assert.deepEqual(await visit('alice','bob'),[]);
+  assert.deepEqual(await visit('bob','alice'),[]);
+  assert.deepEqual(await visit('bob','dan'),[]);
+  assert.deepEqual(await visit('dan','bob'),[]);
   assert.deepEqual(await list('bob'),[owner],'A block overrides a stale accepted relationship in either direction');
   assert.deepEqual(await list('alice'),[friend('alice')]);
   sql.exec('DELETE FROM dashboard_blocks');
@@ -153,6 +170,7 @@ async function run(sql) {
     Date.now = () => timestamp;
     sql.prepare("UPDATE dashboard_rate_limits SET count=35,window_start=? WHERE player='bob'").run(Math.floor(timestamp/60000));
     await call('bob',{colour:'#112233',flow:'crest'},429);
+    assert.deepEqual(await visit('bob','max'),[friend('max')],'Read-only profile lookup stays independent of the write budget');
   } finally {
     Date.now = now;
   }

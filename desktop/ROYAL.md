@@ -1,5 +1,17 @@
 # Repo Company Royal for Windows x64
 
+## Profile and appearance development build
+
+The last signed release is described below. These profile and signup changes are for a subsequent release. Keep this checkout local until a new version and signed update are ready.
+
+Run `node tools/test-friend-editor.cjs`, `node tools/test-profile-ribbon.cjs`, `node tools/test-friend-cards.cjs` and `node tools/test-accounts.cjs` from the repository root. The browser checks use simulated accounts.
+
+- Open Edit profile from your own profile and from Account. Both routes lead to the same Settings panel. The camera shortcut scrolls to the picture choices.
+- Save a colour and flow, edit the profile, then select a different launcher theme. Reopen the profile and verify the card appearance. Check the transition to a friend's profile, a public player outside the list, a private player and back to the launcher. Repeat with reduced motion.
+- The existing Friends card Worker needs the updated single-player lookup for public profiles. The account service and signup page must ship together as described in `../ACCOUNT-EMAILS.md`. Preserve changes already on the live site when preparing those endpoints.
+
+## Stable baseline
+
 Version 0.1.54 targets stable sequence 54. The release uses the existing launcher identity, account directory and signed update channel. The Windows executable is not Authenticode signed. The app verifies a separate signed manifest that pins the installer bytes and source commit.
 
 **Keep the installer private until the matching feed is available.** Starting a packaged 0.1.54 client against the 0.1.53 feed will leave the update gate locked. Use isolated development profiles for pre-release checks.
@@ -10,7 +22,7 @@ Version 0.1.54 targets stable sequence 54. The release uses the existing launche
 
 - The green leaf in either hotbar and the Sprout tile in Toolshed request activation of the registered Windows app. When unavailable, the launcher opens its bundled Sprout homepage. The animation starts at the selected leaf. The house in the native window bar returns to Collection with a 360 ms fade. The covered ribbon pauses until the return. Escape or the close button returns to the previous screen. Both Sprout downloads stay disabled.
 - The shared ribbon eases into the space between the Achievements title and the totals. Selecting badges leaves the grid clear. Interruptible page transitions take 960 ms. Reduced motion applies to the ribbon and the Sprout preview.
-- Settings opens on Account. Expand Windows launcher under the account card for native controls. Appearance includes the Friends card editor. An unsaved edit survives a delayed load. Retry a failed save with the backend available.
+- Settings opens on Account. Expand Windows launcher under the account card for native controls. Profile & appearance includes the Friends card editor. An unsaved edit survives a delayed load. Retry a failed save with the backend available.
 - Craftydd keeps its playtest access checks. Hovering reveals the scene with the original wordmark and no extra caption.
 - During a game, the covered launcher suspends decorative drawing and skips external game discovery. Room playback, call controls, notification delivery and managed game tracking continue. On return, verify the current room, volume, unread badge and account animation.
 - Maintenance shows disk space and three apps. Only RIV 0.9.0 has a download. It saves the Windows installer to a new filename, checks the size and SHA-256, and never runs it. Release details refer to the bundled catalogue. The automatic updates preference is saved for future installations. Toolshed currently has no background installer.

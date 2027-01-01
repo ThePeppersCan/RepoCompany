@@ -3,7 +3,7 @@
  const host=document.getElementById('repo-login'),html=document.documentElement,service=window.repoAccount;
  if(!host||!service)return;
  const native=()=>html.dataset.repoLauncher==='true';
- let busy=false,create=false,error='',wasLocked=true;
+ let busy=false,error='',wasLocked=true;
  const presentation=document.createElement('div');host.append(presentation);
  const publicInfo=document.getElementById('repo-public-info');
  if(publicInfo){publicInfo.dataset.loginMounted='true';presentation.append(publicInfo);}
@@ -21,8 +21,8 @@
   screen.dataset.phase=busy?'signing-in':loading?'loading':'sign-in';
   form.hidden=loading;
   $('sign-in-error').hidden=!error;$('sign-in-error').textContent=error;
-  $('sign-in-submit').disabled=busy;$('sign-in-submit').textContent=create?'Create account':'Log in';
-  $('sign-in-mode').textContent=create?'Back to log in':'Request an account';password.autocomplete=create?'new-password':'current-password';
+  $('sign-in-submit').disabled=busy;$('sign-in-submit').textContent='Log in';
+  $('sign-in-mode').textContent='Create account';password.autocomplete='current-password';
   if(!host.open){window.accountMenu?.close({route:false});host.showModal();}
   window.repoBrandMotion.setActive(loading);
   if(!loading&&(wasLocked||root.activeElement===null)){username.focus({preventScroll:true});wasLocked=false;}
@@ -30,11 +30,11 @@
  host.addEventListener('cancel',event=>event.preventDefault());
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(busy)return;busy=true;error='';render();
-  try{await service.signIn(username.value.trim(),password.value,create);}
+  try{await service.signIn(username.value.trim(),password.value);}
   catch(e){error=e.message||'Unable to sign in. Please try again.';}
   finally{busy=false;password.value='';password.type='password';$('password-visibility').setAttribute('aria-pressed','false');$('password-visibility').setAttribute('aria-label','Show password');wasLocked=true;render();}
  });
- $('sign-in-mode').addEventListener('click',()=>{location.href='/account-access/?mode=request';});
+ $('sign-in-mode').addEventListener('click',()=>{location.href='/account-access/';});
  const reset=document.createElement('button');reset.type='button';reset.className=$('sign-in-mode').className;reset.textContent='Forgot password?';reset.onclick=()=>{location.href='/account-access/?mode=recover';};$('sign-in-mode').after(reset);
  // This link opens only the standalone player. Never dismiss the account gate.
  const guest=document.createElement('a');
