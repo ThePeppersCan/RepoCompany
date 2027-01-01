@@ -1,8 +1,6 @@
 # Repo Company Royal for Windows x64
 
-## Profile and appearance development build
-
-The last signed release is described below. These profile and signup changes are for a subsequent release. Keep this checkout local until a new version and signed update are ready.
+## Profile and appearance in 0.1.55
 
 Run `node tools/test-friend-editor.cjs`, `node tools/test-profile-ribbon.cjs`, `node tools/test-friend-cards.cjs` and `node tools/test-accounts.cjs` from the repository root. The browser checks use simulated accounts.
 
@@ -10,11 +8,11 @@ Run `node tools/test-friend-editor.cjs`, `node tools/test-profile-ribbon.cjs`, `
 - Save a colour and flow, edit the profile, then select a different launcher theme. Reopen the profile and verify the card appearance. Check the transition to a friend's profile, a public player outside the list, a private player and back to the launcher. Repeat with reduced motion.
 - The existing Friends card Worker needs the updated single-player lookup for public profiles. The account service and signup page must ship together as described in `../ACCOUNT-EMAILS.md`. Preserve changes already on the live site when preparing those endpoints.
 
-## Stable baseline
+## Update channel
 
-Version 0.1.54 targets stable sequence 54. The release uses the existing launcher identity, account directory and signed update channel. The Windows executable is not Authenticode signed. The app verifies a separate signed manifest that pins the installer bytes and source commit.
+Version 0.1.55 targets stable sequence 55. The release uses the existing launcher identity, account directory and signed update channel. The Windows executable is not Authenticode signed. The app verifies a separate signed manifest that pins the installer bytes and source commit.
 
-**Keep the installer private until the matching feed is available.** Starting a packaged 0.1.54 client against the 0.1.53 feed will leave the update gate locked. Use isolated development profiles for pre-release checks.
+**Keep the installer private until the matching feed is available.** Starting a packaged 0.1.55 client against the 0.1.54 feed will leave the update gate locked. Use isolated development profiles for pre-release checks.
 
 ## What to check
 
@@ -67,4 +65,4 @@ From the repository root, run the catalogue checks with node tools/test-account-
 2. Confirm the current stable version, sequence, immutable URLs, public download route and portal references. If another update has shipped, build a new version and sign a new sequence.
 3. Publish the exact reviewed source commit on the release branch. Use desktop/tools/publish-launcher-release.cjs with the staged installer and signed manifest. Check the public asset bytes before promoting the feed.
 4. Promote the signed release through the existing launcher feed Worker. Preserve historic manifests, add the versioned route and verify the stable feed and Windows download redirect. Do not deploy the whole dashboard from this branch.
-5. On an isolated Windows account, verify the 0.1.53 update, restart, login, game access and Home navigation. A client that has accepted sequence 54 requires a newer signed corrective release for rollback.
+5. On an isolated Windows account, verify the 0.1.54 update, restart, login, game access and Home navigation. A client that has accepted sequence 55 requires a newer signed corrective release for rollback.

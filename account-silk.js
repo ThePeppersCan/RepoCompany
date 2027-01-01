@@ -12,7 +12,7 @@ window.RoyalSilk=class RoyalSilk{
  const amount=()=>window.RoyalMixer?.level?.()??.8;
  const part=()=>window.RoyalMixer?.tab?.()??3;
  const season=()=>window.repoWinter?.theme||'standard';
- let panel=null,band=250,rail=658,seat=300,forge=340,gap=[355,802,0,0],effect,readHeader;
+ let panel=null,band=250,rail=658,seat=300,forge=340,gap=[355,802,0,0],effect,readHeader,scrollY=0;
  const canvas=document.createElement('canvas');
  canvas.width=canvas.height=1;canvas.setAttribute('aria-hidden','true');field.append(canvas);
  const ctx=canvas.getContext('2d');
@@ -22,6 +22,7 @@ window.RoyalSilk=class RoyalSilk{
  function measure(){
    if(!panel||!field.offsetHeight)return;
    const box=field.getBoundingClientRect(),sx=W/box.width,sy=H/box.height;
+   scrollY=max(0,panel.scrollTop)*sy;
    function area(selector){
     const el=panel.querySelector(selector);
     if(!el?.offsetWidth)return;
@@ -253,11 +254,15 @@ window.RoyalSilk=class RoyalSilk{
    }
    const next=entering?layer.render((time-layer.origin)/.54,0):null;
    if(u===1){
-     layer.changing=false;layer.from=layer.mix=null;
+     layer.changing=false;layer.opaque=true;layer.from=layer.mix=null;
      layer.frame=next;layer.height=band;
      return layer;
    }
    const p=smooth(u),progress=entering?p:1-p;
+   // Redirects can briefly start an exit while player data is loading.
+   // Until the leading edge of the mask actually reaches the frame, the
+   // composited layer still fully covers the launcher underneath.
+   if(!entering&&progress<.99)layer.opaque=false;
    layer.height=entering?blend(layer.firstHeight,band,p):layer.firstHeight;
    if(!layer.mix){
      layer.mix=document.createElement('canvas');
@@ -294,7 +299,7 @@ window.RoyalSilk=class RoyalSilk{
      }
      const from=this.portrait?.frame,changing=travel&&!reduceMotion.matches;
      this.portrait=card||changing&&from?{
-       key,card,changing,from,frame:from,firstHeight:this.portrait?.height||band,
+       key,card,changing,from,frame:from,opaque:!!this.portrait?.opaque,firstHeight:this.portrait?.height||band,
        start:performance.now(),duration:card?860:680
      }:null;
      this.wake();
@@ -338,6 +343,9 @@ window.RoyalSilk=class RoyalSilk{
    draw(t){
      this.raf=0;
      if(paused()||!this.key)return;
+     // The account canvas scrolls with the content. Stop once the entire
+     // field or its settled header leaves view. Scroll and resize wake it.
+     if(scrollY>=H||(!this.moving()&&this.values[2]===1&&scrollY>this.values[3]+1))return;
      const dt=this.last?max(0,t-this.last):0;
      if(!this.moving()&&!reduceMotion.matches&&this.last&&dt<30){this.wake();return}
      if(!reduceMotion.matches)this.time+=min(85,dt)*.00054;
@@ -353,7 +361,8 @@ window.RoyalSilk=class RoyalSilk{
      this.tip=samplePose(this.shape,.5);
      if(this.portrait)this.portrait=portraitFrame(this.portrait,t,this.time);
      // Do not draw an entire launcher ribbon beneath an opaque portrait.
-     if(!this.portrait||this.portrait.changing)paint(this.shape,this.values,this.time,u);
+     if(!this.portrait?.opaque||(this.portrait.changing&&
+       (this.values[2]<1||this.values[3]>this.portrait.height+.5)))paint(this.shape,this.values,this.time,u);
      else{
        ctx.clearRect(0,0,W,dirtyHeight);
        dirtyHeight=0;
