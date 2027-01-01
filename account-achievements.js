@@ -6,7 +6,7 @@
   const state = () => window.repoAchievementState;
   const motion = () => window.RoyalMixer?.motion || matchMedia('(prefers-reduced-motion: reduce)');
   const pageSize = 40;
-  const gameOrder = ['morogue','comp-run','moratales','manager'];
+  const gameOrder = ['morogue','comp-run','craftydd','moratales','manager'];
   let games, awards, pending, failed = false, panel, host, context, owner;
   let game = '', filter = 'All', page = 0, selected = '', search, revealAll = false;
   const revealed = new Set();
@@ -84,6 +84,7 @@
   function artwork(g) {
     const motion = window.repoGameBanners?.artwork(g.id);
     if (motion) return motion;
+    if (g.id==='craftydd') return '<span class="profile-game-banner banner-craftydd" aria-hidden="true"><img class="profile-banner-art" src="/original-case-assets/craftydd/prospect.webp" alt=""><img class="profile-banner-logo" src="/original-case-assets/craftydd/wordmark.png" alt=""></span>';
     const logo = g.id === 'manager'
       ? '<svg class="profile-banner-logo" viewBox="57 178 2073 432"><image width="2167" height="725" href="original-case-assets/manager-logo-clean.png"/></svg>'
       : `<img class="profile-banner-logo" src="original-case-assets/${g.id==='comp-run'?'comp-run/comp-run':g.id}-logo.png" alt="">`;

@@ -8,15 +8,15 @@ const ids=new Set(),artCells=new Set();
 // Castaway and Unravel each add two COMP-RUN awards through a separate migration.
 const {DatabaseSync}=require('node:sqlite');
 const db=new DatabaseSync(':memory:');
-for(const file of ['dashboard-achievements-schema.sql','dashboard-achievement-rules.sql','dashboard-comp-run-castaway.sql','dashboard-comp-run-unravel.sql']){
+for(const file of ['dashboard-achievements-schema.sql','dashboard-achievement-rules.sql','dashboard-comp-run-castaway.sql','dashboard-comp-run-unravel.sql','dashboard-craftydd-achievements.sql']){
   db.exec(fs.readFileSync(path.join(root,file),'utf8'));
 }
-const rules=new Map(db.prepare('SELECT id,game,score FROM dashboard_achievement_rules').all().map(r=>[r.id,r]));
+const rules=new Map(db.prepare('SELECT id,game,score,metric,target FROM dashboard_achievement_rules').all().map(r=>[r.id,r]));
 db.close();
-assert.equal(games.length,4);
-assert.equal(games.reduce((n,g)=>n+g.totalRepoScore,0),10675);
+assert.equal(games.length,5);
+assert.equal(games.reduce((n,g)=>n+g.totalRepoScore,0),11675);
 for(const g of games){
-  assert.equal(g.achievements.length,g.id==='comp-run'?31:100);
+  assert.equal(g.achievements.length,g.id==='comp-run'?31:g.id==='craftydd'?32:100);
   assert.equal(g.totalRepoScore,g.achievements.reduce((n,a)=>n+a.repoScore,0));
   for(const a of g.achievements){
     assert(!ids.has(a.id),`Duplicate ID ${a.id}`);ids.add(a.id);
@@ -24,6 +24,15 @@ for(const g of games){
     assert(Number.isInteger(a.repoScore)&&a.repoScore>0);
     assert.equal(rules.get(a.id)?.game,g.id,`Missing or mismatched server rule for ${a.id}`);
     assert.equal(rules.get(a.id).score,a.repoScore,`Server score mismatch for ${a.id}`);
+    if (g.id==='craftydd'||g.id==='comp-run') {
+      assert.equal(rules.get(a.id).metric,a.progress.metric);
+      assert.equal(rules.get(a.id).target,a.progress.target);
+      assert(a.art.sheet.startsWith('/assets/achievements/'+g.id+'/'));
+      const file=fs.readFileSync(path.join(root,a.art.sheet));
+      const dims=file.toString('ascii',1,4)==='PNG'?[file.readUInt32BE(16),file.readUInt32BE(20)]:
+        [file.readUInt16LE(26)&0x3fff,file.readUInt16LE(28)&0x3fff];
+      assert.deepEqual(dims,[a.art.sheetWidth,a.art.sheetHeight],a.id);
+    }
     const art=a.art,key=`${art.sheet}:${art.x}:${art.y}`;
     assert(!artCells.has(key),`Repeated badge ${a.id}`);artCells.add(key);
     assert(art.x>=0&&art.y>=0&&art.width>0&&art.height>0);
@@ -58,7 +67,7 @@ for(const file of ['account-profile.css','avatar-renderer.js','avatar-studio.js'
 }
 const profile=fs.readFileSync(path.join(root,'account-profile.js'),'utf8');
 for(const marker of ['profile-identity','profile-friends','profile-game-banner','repoAvatar','profile-presence','data-edit-avatar','data-block-player','Mutual friends'])assert(profile.includes(marker),`Missing restored profile feature: ${marker}`);
-for(const game of games)assert(fs.existsSync(path.join(root,game.id==='comp-run'?'original-case-assets/comp-run/hero-art.webp':`account-assets/${game.id}-activity-banner-v1.png`)));
+for(const game of games)assert(fs.existsSync(path.join(root,game.id==='craftydd'?'account-assets/game-banners/craftydd.webp':game.id==='comp-run'?'original-case-assets/comp-run/hero-art.webp':`account-assets/${game.id}-activity-banner-v1.png`)));
 assert(fs.readFileSync(path.join(root,'homepage.js'),'utf8').includes("game:id.split('/')[2]"));
 console.log('PASS: restored profile/avatars/demo components remain intact; current profile features and banners exist.');
-console.log('PASS: 331 unique achievements / 10,675 RepoScore with matching server rules, search, reveal, categories, sorting and asset validation.');
+console.log('PASS: 363 unique achievements / 11,675 RepoScore with matching server rules, search, reveal, categories, sorting and asset validation.');

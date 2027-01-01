@@ -126,12 +126,20 @@ function build(source, output) {
   menuBody=replace(menuBody,"if(b.hasAttribute('data-edit-profile'))return editProfile();",
     edit.replace('   if(!window.RoyalMixer)return editProfile();\n',''));
   menuBody=replace(replace(menuBody,'Request an account','Create account'),'/account-access/?mode=request','/account-access/');
+  // This pinned portal predates Craftydd awards. Keep its two menu paths
+  // (direct links and in-panel navigation) in sync with the game detail page.
+  const oldGames="['moratales','manager','morogue','comp-run']";
+  assert.equal(menuBody.split(oldGames).length,3);
+  menuBody=menuBody.replaceAll(oldGames,"['moratales','manager','morogue','comp-run','craftydd']");
+  menuBody=replace(menuBody,"genre:'Sandbox survival',achievements:false","genre:'Sandbox survival',achievements:true");
   const nextMenu=add('account-menu.js',replace(
     replace(menuBody,"'achievements','settings'","'achievements','toolshed','settings'"),
     "settings:'Settings'","toolshed:'Toolshed',settings:'Settings'"));
   const shell=current('portal-shell.js');
+  const craftScene="name:'Craftydd',meta:'Sandbox survival · Solo / Co-op',achievements:";
+  const shellWithAwards=replace(assets[shell],craftScene+'false',craftScene+'true');
   const nextShell=add('portal-shell.js',replace(
-    replace(assets[shell],"'achievements', 'settings'","'achievements', 'toolshed', 'settings'"),
+    replace(shellWithAwards,"'achievements', 'settings'","'achievements', 'toolshed', 'settings'"),
     'achievements|progress|settings','achievements|progress|toolshed|settings'));
   // Share the shell's frame scheduler. Keep the reviewed clip URL and all
   // subsequent Wibs, Reparty and login code from the portal unchanged.

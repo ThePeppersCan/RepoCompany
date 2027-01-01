@@ -835,7 +835,7 @@ window.mountRepoGameLoader=function(host){const root=host.attachShadow({mode:"op
   // The hidden case is only a shell. Load artwork when its game is opened.
   const scenes={
     craftydd:{
-      name:'Craftydd',meta:'Sandbox survival · Solo / Co-op',achievements:false,
+      name:'Craftydd',meta:'Sandbox survival · Solo / Co-op',achievements:true,
       description:'Explore, craft and find new friends in Craftydd.',
       url:'https://craftydd.repocompany.uk/',glow:'226,112,48',
       title:`<img class="game-logo craftydd-wordmark" src="${assets}craftydd/wordmark.png" alt="Craftydd">`,

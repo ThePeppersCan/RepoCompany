@@ -6956,13 +6956,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
             "x": 0,
             "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "width": 314,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -6979,13 +6979,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 256,
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 314,
             "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "width": 313,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7002,13 +7002,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 512,
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 627,
             "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "width": 314,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7025,13 +7025,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 768,
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 941,
             "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "width": 313,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7048,13 +7048,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
             "x": 0,
-            "y": 256,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "y": 314,
+            "width": 314,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7071,13 +7071,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 256,
-            "y": 256,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 314,
+            "y": 314,
+            "width": 313,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7094,13 +7094,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 512,
-            "y": 256,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 627,
+            "y": 314,
+            "width": 314,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7117,13 +7117,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 768,
-            "y": 256,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 941,
+            "y": 314,
+            "width": 313,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7140,13 +7140,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
             "x": 0,
-            "y": 512,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "y": 627,
+            "width": 314,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7163,13 +7163,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 256,
-            "y": 512,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 314,
+            "y": 627,
+            "width": 313,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7186,13 +7186,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 512,
-            "y": 512,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 627,
+            "y": 627,
+            "width": 314,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7209,13 +7209,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 768,
-            "y": 512,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 941,
+            "y": 627,
+            "width": 313,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7232,13 +7232,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
             "x": 0,
-            "y": 768,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "y": 941,
+            "width": 314,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7255,13 +7255,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 256,
-            "y": 768,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 314,
+            "y": 941,
+            "width": 313,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7278,13 +7278,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 512,
-            "y": 768,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 627,
+            "y": 941,
+            "width": 314,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7301,13 +7301,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 768,
-            "y": 768,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/escapes-v1.webp",
+            "x": 941,
+            "y": 941,
+            "width": 313,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7324,13 +7324,13 @@
             "unit": "legendary runners"
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 0,
-            "y": 1024,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 627,
+            "y": 941,
+            "width": 314,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7347,13 +7347,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 256,
-            "y": 1024,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 0,
+            "y": 0,
+            "width": 314,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7370,13 +7370,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/escape-badges.svg",
-            "x": 512,
-            "y": 1024,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 1024,
-            "sheetHeight": 1280
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 314,
+            "y": 0,
+            "width": 313,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7393,13 +7393,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/draft-badges.svg",
-            "x": 0,
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 627,
             "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "width": 314,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7416,13 +7416,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/draft-badges.svg",
-            "x": 256,
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 941,
             "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "width": 313,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7439,13 +7439,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/orca-badges.svg",
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
             "x": 0,
-            "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "y": 314,
+            "width": 314,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7462,13 +7462,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/orca-badges.svg",
-            "x": 256,
-            "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 314,
+            "y": 314,
+            "width": 313,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7485,13 +7485,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/menu-badges.svg",
-            "x": 0,
-            "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 627,
+            "y": 314,
+            "width": 314,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7508,13 +7508,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/menu-badges.svg",
-            "x": 256,
-            "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 941,
+            "y": 314,
+            "width": 313,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7531,13 +7531,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/higher-ground-badges.svg",
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
             "x": 0,
-            "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "y": 627,
+            "width": 314,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7554,13 +7554,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/higher-ground-badges.svg",
-            "x": 256,
-            "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 314,
+            "y": 627,
+            "width": 313,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7577,13 +7577,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/castaway-badges.svg",
-            "x": 0,
-            "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 627,
+            "y": 627,
+            "width": 314,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7600,13 +7600,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/castaway-badges.svg",
-            "x": 256,
-            "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 941,
+            "y": 627,
+            "width": 313,
+            "height": 314,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7623,13 +7623,13 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/unravel-badges.svg",
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
             "x": 0,
-            "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "y": 941,
+            "width": 314,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
           }
         },
         {
@@ -7646,13 +7646,760 @@
             "unit": ""
           },
           "art": {
-            "sheet": "assets/achievements/comp-run/unravel-badges.svg",
-            "x": 256,
+            "sheet": "/assets/achievements/comp-run/legends-v1.webp",
+            "x": 314,
+            "y": 941,
+            "width": 313,
+            "height": 313,
+            "sheetWidth": 1254,
+            "sheetHeight": 1254
+          }
+        }
+      ]
+    },
+    {
+      "id": "craftydd",
+      "name": "Craftydd",
+      "genre": "Survival & crafting",
+      "image": "/original-case-assets/craftydd/prospect.webp",
+      "description": "Find a trade, tend a homestead and master the wilds.",
+      "url": "https://repocompany.uk/Craftydd",
+      "totalRepoScore": 1000,
+      "achievements": [
+        {
+          "id": "craftydd_001",
+          "number": 1,
+          "name": "Timber!",
+          "description": "Fell trees and gather logs to reach level 2 in Forester.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "forester_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 0,
             "y": 0,
-            "width": 256,
-            "height": 256,
-            "sheetWidth": 512,
-            "sheetHeight": 256
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_002",
+          "number": 2,
+          "name": "Pay Dirt",
+          "description": "Mine natural stone and ore to reach level 2 in Prospector.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "prospector_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 192,
+            "y": 0,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_003",
+          "number": 3,
+          "name": "Boots on the Ground",
+          "description": "Explore on foot to reach level 2 in Wandering.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "wandering_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 384,
+            "y": 0,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_004",
+          "number": 4,
+          "name": "Stand Your Ground",
+          "description": "Defeat monsters to reach level 2 in Combat.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "combat_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 576,
+            "y": 0,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_005",
+          "number": 5,
+          "name": "First Bite",
+          "description": "Catch fish to reach level 2 in Angler.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "angler_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 0,
+            "y": 192,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_006",
+          "number": 6,
+          "name": "Time to Harvest",
+          "description": "Harvest ripe crops to reach level 2 in Farmer.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "farmer_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 192,
+            "y": 192,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_007",
+          "number": 7,
+          "name": "Cornerstone",
+          "description": "Place blocks and furniture to reach level 2 in Builder.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "builder_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 384,
+            "y": 192,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_008",
+          "number": 8,
+          "name": "On the Hob",
+          "description": "Cook meals or prepare Nest Kitchen dishes to reach level 2 in Cook.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "cook_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 576,
+            "y": 192,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_009",
+          "number": 9,
+          "name": "On the Trail",
+          "description": "Hunt wild animals to reach level 2 in Huntsman.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "huntsman_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 0,
+            "y": 384,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_010",
+          "number": 10,
+          "name": "Strike While It’s Hot",
+          "description": "Smelt ingots or forge metal gear to reach level 2 in Blacksmith.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "blacksmith_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 192,
+            "y": 384,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_011",
+          "number": 11,
+          "name": "Made by Hand",
+          "description": "Craft items or cut wood and stone to reach level 2 in Artisan.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "artisan_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 384,
+            "y": 384,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_012",
+          "number": 12,
+          "name": "A Soft Spot",
+          "description": "Care for animals or adopt a pet to reach level 2 in Animal Keeper.",
+          "repoScore": 10,
+          "category": "First steps",
+          "secret": false,
+          "progress": {
+            "metric": "keeper_xp",
+            "target": 60,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 576,
+            "y": 384,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_013",
+          "number": 13,
+          "name": "Old Growth",
+          "description": "Reach level 10 in Forester.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "forester_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 0,
+            "y": 0,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_014",
+          "number": 14,
+          "name": "A Vein of Fortune",
+          "description": "Reach level 10 in Prospector.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "prospector_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 192,
+            "y": 0,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_015",
+          "number": 15,
+          "name": "Beyond the Ridgeline",
+          "description": "Reach level 10 in Wandering.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "wandering_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 384,
+            "y": 0,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_016",
+          "number": 16,
+          "name": "No Rest for Monsters",
+          "description": "Reach level 10 in Combat.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "combat_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 576,
+            "y": 0,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_017",
+          "number": 17,
+          "name": "Whopper of a Tale",
+          "description": "Reach level 10 in Angler.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "angler_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 0,
+            "y": 192,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_018",
+          "number": 18,
+          "name": "The Good Soil",
+          "description": "Reach level 10 in Farmer.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "farmer_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 192,
+            "y": 192,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_019",
+          "number": 19,
+          "name": "Room for One More",
+          "description": "Reach level 10 in Builder.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "builder_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 384,
+            "y": 192,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_020",
+          "number": 20,
+          "name": "The Nest Chef",
+          "description": "Reach level 10 in Cook.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "cook_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 576,
+            "y": 192,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_021",
+          "number": 21,
+          "name": "Through the Thicket",
+          "description": "Reach level 10 in Huntsman.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "huntsman_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 0,
+            "y": 384,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_022",
+          "number": 22,
+          "name": "Heart of the Forge",
+          "description": "Reach level 10 in Blacksmith.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "blacksmith_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 192,
+            "y": 384,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_023",
+          "number": 23,
+          "name": "Finishing Touches",
+          "description": "Reach level 10 in Artisan.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "artisan_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 384,
+            "y": 384,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_024",
+          "number": 24,
+          "name": "Friends for Life",
+          "description": "Reach level 10 in Animal Keeper.",
+          "repoScore": 30,
+          "category": "Skilled hands",
+          "secret": false,
+          "progress": {
+            "metric": "keeper_xp",
+            "target": 1310,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 576,
+            "y": 384,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_025",
+          "number": 25,
+          "name": "Field to Fork",
+          "description": "Reach level 5 in Angler, Farmer and Cook.",
+          "repoScore": 35,
+          "category": "Life in Craftydd",
+          "secret": false,
+          "progress": {
+            "metric": "kitchen_skills",
+            "target": 3,
+            "unit": "skills"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 0,
+            "y": 576,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_026",
+          "number": 26,
+          "name": "From Ore to Outpost",
+          "description": "Reach level 5 in Prospector, Blacksmith and Builder.",
+          "repoScore": 35,
+          "category": "Life in Craftydd",
+          "secret": false,
+          "progress": {
+            "metric": "forge_skills",
+            "target": 3,
+            "unit": "skills"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 192,
+            "y": 576,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_027",
+          "number": 27,
+          "name": "Out in the Wilds",
+          "description": "Reach level 5 in Combat, Huntsman and Wandering.",
+          "repoScore": 35,
+          "category": "Life in Craftydd",
+          "secret": false,
+          "progress": {
+            "metric": "wild_skills",
+            "target": 3,
+            "unit": "skills"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 384,
+            "y": 576,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_028",
+          "number": 28,
+          "name": "Home Among the Trees",
+          "description": "Reach level 5 in Forester, Artisan and Animal Keeper.",
+          "repoScore": 35,
+          "category": "Life in Craftydd",
+          "secret": false,
+          "progress": {
+            "metric": "homestead_skills",
+            "target": 3,
+            "unit": "skills"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/trades-v1.png",
+            "x": 576,
+            "y": 576,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_029",
+          "number": 29,
+          "name": "Every Branch",
+          "description": "Reach level 2 in all twelve skills.",
+          "repoScore": 60,
+          "category": "Mastery",
+          "secret": false,
+          "progress": {
+            "metric": "all_skills",
+            "target": 12,
+            "unit": "skills"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 0,
+            "y": 576,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_030",
+          "number": 30,
+          "name": "Three of a Kind",
+          "description": "Reach level 25 in any three skills.",
+          "repoScore": 100,
+          "category": "Mastery",
+          "secret": false,
+          "progress": {
+            "metric": "veteran_skills",
+            "target": 3,
+            "unit": "skills"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 192,
+            "y": 576,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_031",
+          "number": 31,
+          "name": "A Hundred Thousand Stories",
+          "description": "Earn 100,000 XP across all skills.",
+          "repoScore": 100,
+          "category": "Mastery",
+          "secret": false,
+          "progress": {
+            "metric": "total_xp",
+            "target": 100000,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 384,
+            "y": 576,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
+          }
+        },
+        {
+          "id": "craftydd_032",
+          "number": 32,
+          "name": "A Cut Above",
+          "description": "Reach level 50 in any skill.",
+          "repoScore": 120,
+          "category": "Mastery",
+          "secret": false,
+          "progress": {
+            "metric": "highest_xp",
+            "target": 127205,
+            "unit": "XP"
+          },
+          "art": {
+            "sheet": "/assets/achievements/craftydd/mastery-v1.png",
+            "x": 576,
+            "y": 576,
+            "width": 192,
+            "height": 192,
+            "sheetWidth": 768,
+            "sheetHeight": 768
           }
         }
       ]

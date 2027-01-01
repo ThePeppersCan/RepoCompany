@@ -45,6 +45,9 @@ export async function onRequest({request,env,params,waitUntil}){
   const raw=await request.text();if(raw.length>16000)return response({error:'Request too large.'},413);
   let body;try{body=JSON.parse(raw);}catch{return response({error:'Invalid request.'},400);}
   if(!body||typeof body!=='object'||Array.isArray(body)||!games.has(body.game))return response({error:'Unknown game.'},400);
+  // Craftydd awards come from authenticated skill sync. The catalogue is
+  // public, but its metrics must never be accepted as client observations.
+  if(body.game==='craftydd')return response({error:'Craftydd achievements are awarded through skill sync.'},403);
   // Games submit bounded observations, never score, unlock dates or another identity.
   if(['username','userId','repoScore','repo_score','score','unlocked_at','unlocks','achievementId'].some(key=>Object.hasOwn(body,key)))return response({error:'Rewards are calculated by the achievement service.'},400);
   const now=Date.now(),minute=Math.floor(now/60000);

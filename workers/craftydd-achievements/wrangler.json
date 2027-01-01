@@ -1,0 +1,23 @@
+{
+  "name": "repocompany-craftydd-achievements",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-08-06",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "https://repocompany.uk/craftydd-skills/sync",
+      "zone_name": "repocompany.uk"
+    }
+  ],
+  "services": [
+    {"binding": "CRAFTYDD", "service": "craftydd-playtest"}
+  ],
+  "d1_databases": [
+    {
+      "binding": "DASHBOARD_DB",
+      "database_name": "repo-dashboard-production",
+      "database_id": "a88e0fb6-1782-440a-adfd-0661dcd0279f"
+    }
+  ]
+}
