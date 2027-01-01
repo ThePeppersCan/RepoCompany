@@ -1,0 +1,64 @@
+/* Put this empty layer inside Evergreen's moving artwork, above the image.
+   The mask and both light paths use the full, uncropped 1586 x 992 plate. */
+.ever-shine {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1586 992' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='haze' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='15'/%3E%3C/filter%3E%3C/defs%3E%3Crect fill='white' opacity='.13' width='1586' height='992'/%3E%3Cg fill='none' stroke='white' stroke-linecap='round'%3E%3Cpath filter='url(%23haze)' opacity='.46' stroke-width='55' d='M495 1020C703 751 1020 720 1266 620Q1502 528 1558 373M1224 590C1019 527 912 447 908 320C904 252 960 177 1019 89Q1066 32 1136 42Q1416 70 1550 249'/%3E%3Cpath opacity='.33' stroke-width='10' d='M490 1018C706 718 1100 697 1343 566Q1517 474 1546 348M1275 606Q1101 513 1043 476Q989 459 935 267Q943 122 1022 63M1096 60Q1233 45 1410 240'/%3E%3Cpath stroke-width='5' d='M495 1004Q553 928 620 879Q719 799 860 740C974 693 1098 660 1180 630Q1305 590 1380 541Q1519 448 1546 350M1239 610C1027 550 891 460 888 321C884 260 932 200 982 114C1023 39 1060 20 1140 24C1282 33 1488 121 1575 247'/%3E%3Cpath opacity='.5' stroke-width='4' d='M552 942C731 749 1097 683 1279 602Q1496 502 1548 378M1235 598C1027 527 909 445 893 328Q894 250 985 122M1044 49Q1149 -14 1396 104'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+.ever-shine::before, .ever-shine::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24%;
+  height: 38.4%;
+  background: radial-gradient(closest-side, white 0%, #eefff7e0 3%, #a2ffdfcd 13%, #6effd366 30%, #76ffef1a 56%, transparent);
+  animation: ever-front-glint 8.4s linear -2.15s infinite;
+}
+.ever-shine::after {
+  background: radial-gradient(closest-side, white, #fffbeadc 4%, #e6ffcdca 13%, #a4ffdd61 30%, #92ffee1a 55%, transparent);
+  animation: ever-back-glint 9.6s linear -5.4s infinite;
+}
+@keyframes ever-front-glint {
+  0%   { transform: translate(76%,216%); opacity: 0 }
+  7%   { transform: translate(91%,201%); opacity: .85 }
+  14%  { transform: translate(109%,184%) }
+  21%  { transform: translate(129%,168%) }
+  28%  { transform: translate(150%,156%) }
+  35%  { transform: translate(172%,145%); opacity: .74 }
+  42%  { transform: translate(195%,136%) }
+  49%  { transform: translate(218%,129%) }
+  56%  { transform: translate(240%,121%); opacity: 1 }
+  63%  { transform: translate(263%,115%) }
+  70%  { transform: translate(285%,107%) }
+  77%  { transform: translate(305%,96%) }
+  84%  { transform: translate(324%,82%); opacity: .91 }
+  91%  { transform: translate(341%,67%) }
+  96%  { transform: translate(351%,51%); opacity: .48 }
+  100% { transform: translate(356%,41%); opacity: 0 }
+}
+@keyframes ever-back-glint {
+  0%    { transform: translate(277%,110%); opacity: 0 }
+  6.25% { transform: translate(253%,103%) }
+  12.5% { transform: translate(231%,94%); opacity: .94 }
+  18.75%{ transform: translate(211%,81%) }
+  25%   { transform: translate(194%,65%) }
+  31.25%{ transform: translate(184%,44%); opacity: .69 }
+  37.5% { transform: translate(185%,22%) }
+  43.75%{ transform: translate(196%,0%) }
+  50%   { transform: translate(208%,-20%); opacity: .98 }
+  56.25%{ transform: translate(222%,-38%) }
+  62.5% { transform: translate(245%,-44%) }
+  68.75%{ transform: translate(269%,-41%) }
+  75%   { transform: translate(292%,-34%); opacity: .82 }
+  81.25%{ transform: translate(313%,-26%) }
+  87.5% { transform: translate(333%,-14%) }
+  93.75%{ transform: translate(350%,1%); opacity: .65 }
+  100%  { transform: translate(364%,15%); opacity: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ever-shine { display: none }
+  .ever-shine::before, .ever-shine::after { animation: none }
+}

@@ -8,8 +8,14 @@
   let countdownTimer = null, updateRetrying = false, noticeTimer = null;
   const readable = (error, fallback) => String(error?.message || fallback).replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, '');
   function showCountdown(restartAt) {
-    const left = Math.max(0, Math.ceil((restartAt - Date.now()) / 1000));
-    $('#update-stage').textContent = `Restarting in ${left} second${left === 1 ? '' : 's'}`;
+    // The main process owns the deadline, even after a reload or minimisation.
+    const remaining = Math.max(0, restartAt - Date.now());
+    const left = Math.ceil(remaining / 1000);
+    const seconds = left + 's';
+    if ($('#update-percent').textContent !== seconds) $('#update-percent').textContent = seconds;
+    const progress = $('#update-progress');
+    progress.value = Math.min(1, remaining / 10000);
+    progress.setAttribute('aria-valuetext', `Restarting in ${left} second${left === 1 ? '' : 's'}`);
   }
 
   function renderUpdate() {
@@ -20,20 +26,27 @@
     const failed = phase === 'error' || phase === 'save-error';
     const ready = phase === 'countdown';
     $('#update-panel').dataset.failed = String(failed);
+    $('#update-panel').dataset.step = phase;
+    const version = gate.version || update.version;
+    $('#update-version').textContent = version ? 'v' + version : '';
     $('.website-fallback').hidden = false;
     $('.website-fallback').dataset.phase = 'updating'; document.body.dataset.locked = 'true';
     $('.connection-card').setAttribute('aria-busy', String(!failed));
     for (const id of ['sign-in-form','connection-actions','connection-note']) $('#' + id).hidden = true;
     $('#shell-notice').hidden = true;
-    $('#update-title').textContent = failed ? phase === 'save-error' ? 'Let’s finish saving' : 'Update paused' : phase === 'checking' ? 'Checking for updates' : phase === 'restarting' ? 'Restarting Repo Company' : 'Updating Repo Company';
-    $('#update-message').textContent = failed ? gate.error || 'We couldn’t verify the latest version. Check your connection and try again.' : ready ? 'Repo Company will close and reopen on its own.' : phase === 'saving' ? 'Saving your game before restarting.' : phase === 'restarting' ? 'Installing the update. We’ll bring you straight back.' : phase === 'checking' ? 'Making sure you have the latest version.' : 'Repo Company will restart when the update is ready.';
+    $('#update-action').textContent = failed ? 'Update paused' : phase === 'checking' ? 'Checking' : ready || phase === 'restarting' ? 'Restarting' : 'Updating';
+    const message = failed ? gate.error || 'We couldn’t verify the latest version. Check your connection and try again.' : ready ? 'The launcher will reopen automatically.' : phase === 'saving' ? 'Saving your game before restarting.' : phase === 'restarting' ? 'Installing the update. We’ll bring you straight back.' : phase === 'checking' ? 'Making sure you have the latest version.' : 'The launcher will restart automatically.';
+    if ($('#update-message').textContent !== message) $('#update-message').textContent = message;
     const progress = $('#update-progress');
-    if (ready || ['saving','restarting','verifying'].includes(phase)) progress.value = 1;
-    else if (phase === 'downloading' && Number.isFinite(update.progress)) progress.value = Math.max(0, Math.min(1, update.progress));
-    else progress.removeAttribute('value');
     $('.update-meter').hidden = failed;
-    $('#update-percent').textContent = phase === 'downloading' && Number.isFinite(update.progress) ? Math.floor(progress.value * 100) + '%' : ready || phase === 'verifying' ? '100%' : '';
-    $('#update-stage').textContent = failed ? 'Update required to continue' : phase === 'checking' ? 'Connecting securely' : phase === 'downloading' ? 'Downloading' : phase === 'verifying' ? 'Verifying update' : phase === 'saving' ? 'Saving progress' : phase === 'restarting' ? 'Closing Repo Company' : '';
+    if (!ready) {
+      progress.removeAttribute('aria-valuetext');
+      if (['saving','restarting','verifying'].includes(phase)) progress.value = 1;
+      else if (phase === 'downloading' && Number.isFinite(update.progress)) progress.value = Math.max(0, Math.min(1, update.progress));
+      else progress.removeAttribute('value');
+      $('#update-percent').textContent = phase === 'downloading' && Number.isFinite(update.progress) ? Math.floor(progress.value * 100) + '%' : phase === 'verifying' ? '100%' : '';
+    }
+    $('#update-stage').textContent = failed ? phase === 'save-error' ? 'Let’s finish saving' : 'Update required to continue' : ready ? 'Restarting in' : phase === 'checking' ? 'Checking for updates' : phase === 'downloading' ? 'Downloading' : phase === 'verifying' ? 'Verifying update' : phase === 'saving' ? 'Saving progress' : phase === 'restarting' ? 'Closing Repo Company' : '';
     $('#update-note').textContent = state.activeGame?.id === 'kure' ? 'Use Save Game in the KURE pause menu before the update.' : state.activeGame?.id === 'comp-run' ? 'This update ends your unfinished run. Completed runs and settings stay on this device.' : state.activeGame?.id === 'morogue' ? 'This update ends your current run. Completed achievements and scores are kept.' : state.activeGame ? 'Your game will save before the client closes.' : '';
     $('#update-retry').hidden = !failed; $('#update-retry').disabled = updateRetrying;
     if (ready) {

@@ -7,6 +7,8 @@
   <title>Repo Company</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="brand-motion.css">
+  <link rel="stylesheet" href="evergreen.css">
+  <link rel="stylesheet" href="ever-shine.css">
   <script src="brand-motion.js" defer></script>
   <script src="app.js" defer></script>
   <script src="media-controls.js" defer></script>
@@ -34,17 +36,21 @@
   <!-- The native website view occupies this entire space once connected. -->
   <main class="website-fallback" aria-labelledby="connection-title" data-phase="loading">
     <div class="entry-atmosphere" aria-hidden="true"></div>
+    <div class="ever-art" aria-hidden="true"><div class="ever-shine"></div></div>
     <div class="connection-card">
       <div class="brand-loader" aria-hidden="true">
         <div class="brand-motion"></div>
       </div>
       <section id="update-panel" class="update-panel" aria-labelledby="update-title" hidden>
-        <h2 id="update-title">Updating Repo Company</h2>
-        <p id="update-message" role="status" aria-live="polite"></p>
-        <div class="update-meter"><progress id="update-progress" max="1" aria-label="Launcher update progress"></progress></div>
-        <div class="update-meta"><span id="update-stage"></span><span id="update-percent"></span></div>
-        <p id="update-note"></p>
-        <button id="update-retry" class="primary-button" hidden>Try again</button>
+        <div class="ever-build">Launcher update <span id="update-version"></span></div>
+        <h2 id="update-title"><span id="update-action">Updating</span> <span>Repo Company</span></h2>
+        <div class="ever-details">
+          <div class="update-meta"><span id="update-stage"></span><span id="update-percent"></span></div>
+          <div class="update-meter"><progress id="update-progress" max="1" aria-label="Launcher update progress"></progress></div>
+          <p id="update-message" role="status" aria-live="polite"></p>
+          <p id="update-note"></p>
+          <button id="update-retry" class="primary-button" hidden>Try again</button>
+        </div>
       </section>
       <h1 id="connection-title">Opening Repo Company</h1>
       <p id="connection-message" role="status">Connecting to your collection.</p>

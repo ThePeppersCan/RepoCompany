@@ -1,0 +1,146 @@
+/* The native update surface shares the shell logo and window buttons. */
+@font-face {
+  font-family: Evergreen;
+  src: url("assets/manrope.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+.ever-art { display: none }
+.website-fallback[data-phase="updating"] {
+  --u: min(1vh, .65vw);
+  --left: 6.7vw;
+  inset: 0;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: #08130e;
+  font-family: Evergreen, var(--rc-font);
+  color: #f1f3e9;
+
+  .entry-atmosphere { display: none }
+  .ever-art {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: url("assets/evergreen.webp") center / 100% 100% no-repeat;
+    transform-origin: 75% 50%;
+    animation: ever-drift 16s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+  .ever-art::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,#101713dc,#07130f44 47%,transparent 65%);
+  }
+  .connection-card {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    text-align: left;
+  }
+  .brand-loader {
+    position: absolute;
+    top: calc(50% - 32.5 * var(--u));
+    left: calc(var(--left) - 2.75 * var(--u));
+    width: calc(19.5 * var(--u));
+    height: calc(19.5 * var(--u));
+    margin: 0;
+    filter: drop-shadow(0 4px 22px #1682ff2b);
+  }
+  .update-panel { position: absolute; inset: 0 }
+  .ever-build {
+    position: absolute;
+    left: var(--left);
+    top: max(48px, 7.8vh);
+    font-weight: 550;
+    font-size: max(14px, 1.82 * var(--u));
+    color: #becbc1;
+  }
+  #update-version:not(:empty)::before {
+    content: "";
+    display: inline-block;
+    vertical-align: .22em;
+    width: .26em;
+    height: .26em;
+    border-radius: 50%;
+    background: currentColor;
+    margin-inline: .55em .8em;
+  }
+  #update-title {
+    position: absolute;
+    top: calc(50% - 10.5 * var(--u));
+    left: calc(var(--left) - .38 * var(--u));
+    margin: 0;
+    color: inherit;
+    font: 640 calc(7.68 * var(--u))/1.085 Evergreen, var(--rc-font);
+    letter-spacing: -.061em;
+  }
+  #update-action { display: block; color: #b8d8bc }
+  .ever-details {
+    position: absolute;
+    left: var(--left);
+    bottom: calc(50% - 36.8 * var(--u));
+    display: flex;
+    flex-direction: column;
+    width: 34.8vw;
+  }
+  #update-panel .update-meta {
+    order: initial;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1em;
+    margin: 0;
+    color: inherit;
+    font-size: max(18px, 2.72 * var(--u));
+    font-weight: 610;
+    line-height: 1.18;
+    letter-spacing: -.039em;
+  }
+  #update-percent {
+    font: 530 max(24px, 4.1 * var(--u))/1 var(--rc-font);
+    letter-spacing: -.04em;
+    font-variant-numeric: tabular-nums;
+    color: #e6f6ea;
+  }
+  .update-meter {
+    height: max(5px, .69 * var(--u));
+    margin: calc(1.72 * var(--u)) 0 0;
+    background: #d8eee12b;
+  }
+  .update-meter progress { height: 100% }
+  .update-meter progress::-webkit-progress-value {
+    background: linear-gradient(90deg,#61b88e,#b2e5be 72%,#eeffca 97%,#fff);
+    box-shadow: 0 0 12px #abffe063;
+  }
+  #update-panel[data-step="countdown"] .update-meta { justify-content: flex-start; gap: .55em }
+  [data-step="countdown"] .update-meter {
+    border-radius: 0;
+    height: max(6px, .93 * var(--u));
+    mask: repeating-linear-gradient(90deg,black 0 9%,transparent 9% 10%);
+  }
+  [data-step="countdown"] progress::-webkit-progress-value { border-radius: 0; transition: width .25s linear }
+  #update-message, #update-note {
+    margin-top: calc(2.22 * var(--u));
+    color: #becbc1;
+    font: 490 max(14px, 1.93 * var(--u))/1.4 Evergreen, var(--rc-font);
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+  #update-note { margin-top: .68em; color: #ffdfaa; font-size: max(14px, 1.73 * var(--u)) }
+  #update-retry { align-self: flex-start; margin-top: 2.3vh; font-size: 15px }
+  [data-failed="true"] #update-message { max-height: 12vh; overflow-y: auto; margin-top: 1.2vh }
+  [data-failed="true"] .ever-details, .ever-details:has(#update-note:not(:empty)) { bottom: 6vh }
+  &:has([data-failed="true"]) {
+    .brand-loader { top: 10.5vh; width: 15vh; height: 15vh }
+    #update-title { top: 27vh; display: flex; flex-direction: column-reverse; font-size: calc(6.3 * var(--u)) }
+    #update-action { color: var(--rc-alert) }
+    .ever-art, .ever-shine::before, .ever-shine::after { animation-play-state: paused }
+  }
+}
+@keyframes ever-drift { to { transform: translateX(.9%) scale(1.047) } }
+@media (prefers-reduced-motion: reduce) {
+  .website-fallback[data-phase="updating"] .ever-art { animation: none }
+  .website-fallback[data-phase="updating"] progress::-webkit-progress-value { transition: none }
+}
