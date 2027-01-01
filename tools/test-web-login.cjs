@@ -42,7 +42,10 @@ const root=path.resolve(__dirname,'..'),dist=path.join(root,'dist'),config=JSON.
   const out=path.resolve(root,'../web-login-qa');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'desktop.png')});
   await page.setViewportSize({width:390,height:844});assert.ok(await login.locator('#sign-in-mode').evaluate(e=>e.getBoundingClientRect().right<=390));await page.screenshot({path:path.join(out,'mobile.png')});await page.setViewportSize({width:1480,height:896});
   await login.locator('#sign-in-username').fill('LoginTest');await login.locator('#sign-in-password').fill('wrong-password');await login.locator('#sign-in-submit').click();await login.locator('#sign-in-error').waitFor({state:'visible'});assert.equal(await login.locator('#sign-in-password').inputValue(),'');assert.equal(await page.locator('#viewport').isVisible(),false);
-  hold=true;await login.locator('#sign-in-password').fill('fixture-password');await login.locator('#sign-in-submit').click();await page.waitForFunction(()=>document.querySelector('#repo-login>div').shadowRoot.querySelector('main').dataset.phase==='signing-in');assert.equal(await form.isVisible(),false);
+  hold=true;await login.locator('#sign-in-password').fill('fixture-password');await login.locator('#sign-in-submit').click();await page.waitForFunction(()=>document.querySelector('#repo-login>div').shadowRoot.querySelector('main').dataset.phase==='signing-in');
+  assert.equal(await form.getAttribute('aria-busy'),'true');
+  assert.equal(await form.locator('.current-fields').evaluate(e=>e.inert),true);
+  assert.equal(await form.locator('.current-pending').isVisible(),true);
   // The glass loader uses its still artwork under reduced motion, even if a
   // previous phase created the video before the preference changed.
   const mark=login.locator('.brand-motion');

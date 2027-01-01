@@ -19,7 +19,7 @@ const root = path.resolve(__dirname, '..'), dist = path.join(root,'dist');
       if (file === '/' || file === '/app/') {
         const game = file === '/' ? '<script src="/repo-game-loader.js"></script>' : '';
         return route.fulfill({contentType:'text/html',body:'<!doctype html><div id="login"></div><div id="game"></div>' + game +
-          '<script src="/repo-login-template.js"></script><script>mountRepoLogin(document.getElementById("login"))</script>'});
+          '<script src="/repo-login-template.js"></script><script>const host=document.getElementById("login");mountRepoLogin(host);const screenEl=host.shadowRoot.querySelector("main");screenEl.hidden=false;screenEl.dataset.current="true";</script>'});
       }
       if (!/^\/(?:repo-(?:login-template|game-loader)\.js|assets\/rc-glass-[a-f0-9]{12}\.web[mp])$/.test(file)) return route.abort();
       requests.push(file);

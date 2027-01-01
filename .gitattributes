@@ -4,3 +4,15 @@ tools/game-workers/manager-parity-2026-10-14/** -text
 desktop/royal-ui/** -text
 account-assets/toolshed/*.svg -text
 account-assets/sprout/*.svg -text
+# Keep the public Current bundle and its versioned URLs stable across checkouts.
+repo-login.js text eol=crlf
+desktop/renderer/index.html text eol=crlf
+desktop/renderer/styles.css text eol=crlf
+desktop/renderer/brand-motion.js text eol=crlf
+desktop/renderer/brand-motion.css text eol=crlf
+desktop/renderer/current.css text eol=lf
+desktop/renderer/current-motion.js text eol=lf
+desktop/renderer/evergreen.css text eol=lf
+desktop/renderer/assets/manrope-LICENSE.txt text eol=lf
+tools/current-web.css text eol=lf
+tools/current-host.css text eol=lf

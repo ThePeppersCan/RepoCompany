@@ -1,0 +1,18 @@
+/* Only the web account dialog and the public links slotted into it. */
+html:not([data-repo-auth="ready"]) body,
+#repo-login,#repo-login::backdrop{background:#010706}
+#repo-login{overscroll-behavior:contain;color-scheme:dark}
+#repo-login[data-handoff],#repo-login[data-handoff]::backdrop{background:transparent}
+#repo-login>div{height:100%;width:100%}
+#repo-login #repo-public-info{margin:0;max-width:none}
+#repo-login #repo-public-info nav{display:flex;align-items:center;justify-content:center;gap:clamp(13px,1.8vw,32px);margin:0}
+#repo-login #repo-public-info a,
+#repo-login .repo-phone-install-button{font:560 clamp(12px,.9vw,15px)/1.4 Evergreen,sans-serif;letter-spacing:-.014em;color:#a3bcaf;text-decoration:none;padding:10px 0;transition:color .18s}
+#repo-login #repo-public-info a:hover,#repo-login .repo-phone-install-button:hover{color:#e6fff1}
+#repo-login #repo-public-info a:focus-visible{outline:2px solid #a2eac4;outline-offset:3px}
+#repo-login .repo-phone-install-button{width:auto;margin:0;color:#cff7e0}
+#repo-login .repo-phone-install-button[hidden]{display:none}
+@media(max-width:940px),(max-aspect-ratio:11/10),(max-height:520px){
+ #repo-login #repo-public-info nav{flex-wrap:wrap;gap:0 18px}
+ #repo-login #repo-public-info a{font-size:12px;color:#bed5c7;padding:8px 0;text-shadow:0 1px 5px #010906}
+}

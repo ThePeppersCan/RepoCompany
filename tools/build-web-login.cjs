@@ -1,17 +1,44 @@
 'use strict';
-// Share the launcher's actual presentation instead of maintaining a second skin.
-const fs=require('node:fs'),path=require('node:path');
+// Use the same form, mark, wave, material and motion as the Windows renderer.
+const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
 module.exports=function buildWebLogin(root,dist){
- const source=path.join(root,'desktop/renderer'),html=fs.readFileSync(path.join(source,'index.html'),'utf8');
+ const source=path.join(root,'desktop/renderer'),read=name=>fs.readFileSync(path.join(source,name),'utf8');
  const {logo,css:brandCSS,motion}=require('./build-game-loader.cjs').brand(root,dist);
+ const html=read('index.html');
  const form=html.match(/<form id="sign-in-form"[\s\S]*?<\/form>/)?.[0];
- if(!form)throw Error('Launcher login markup changed; update the shared web login build.');
- const css=fs.readFileSync(path.join(source,'styles.css'),'utf8')+'\n:host{display:block;color:#eceade;font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;color-scheme:dark;-webkit-font-smoothing:antialiased}.website-fallback{position:relative;inset:auto;min-height:100dvh;padding:30px;box-sizing:border-box}.connection-card{margin:auto}.website-fallback button{padding-left:14px;padding-right:14px}.website-fallback #connection-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:480px){.sign-in-form input{font-size:16px}}';
- const markup='<style>'+css+brandCSS+'\n.website-fallback:not([data-phase="sign-in"]) slot{display:none}</style><main class="website-fallback" data-phase="loading" aria-labelledby="connection-title"><div class="entry-atmosphere" aria-hidden="true"></div><div class="connection-card">'+logo+'<h1 id="connection-title">Log in to Repo Company</h1>'+form+'<slot></slot></div></main>';
- fs.writeFileSync(path.join(dist,'repo-login-template.js'), motion +
-  '\nwindow.mountRepoLogin = function(host) {\n' +
-  '  const root = host.attachShadow({mode:"open"});\n' +
-  '  root.innerHTML = ' + JSON.stringify(markup) + ';\n' +
-  '  return window.repoBrandMotion = window.repoGlass.create(root.querySelector(".brand-motion"));\n' +
-  '};\n');
+ const artwork=html.match(/<div class="current-art"[\s\S]*?<canvas><\/canvas><\/div>\s*<\/div>/)?.[0];
+ if(!form?.includes('current-fields')||!artwork)throw Error('Check the shared Current login markup.');
+ const files=['current-dark.webp','current-silk.webp','manrope.woff2','manrope-LICENSE.txt'];
+ const urls={};
+ for(const file of files){
+   const bytes=fs.readFileSync(path.join(source,'assets',file));
+   const hash=createHash('sha256').update(bytes).digest('hex').slice(0,16);
+   const output='assets/'+hash+'-'+file;
+   fs.writeFileSync(path.join(dist,output),bytes);
+   urls['assets/'+file]='/'+output;
+ }
+ function publish(code){
+   for(const [from,to] of Object.entries(urls))code=code.replaceAll(from,to);
+   return code;
+ }
+ const css=read('styles.css')+brandCSS+publish(read('current.css'))+fs.readFileSync(path.join(root,'tools/current-web.css'),'utf8');
+ const font=publish(read('evergreen.css').match(/@font-face\s*\{[^}]+\}/)[0]);
+ const outer=font+fs.readFileSync(path.join(root,'tools/current-host.css'),'utf8');
+ const fields=form.replace(/<button id="sign-in-mode".*?<\/button>\s*<\/div>/,'$&<button type="button" id="sign-in-reset" class="sign-in-switch">Forgot password?</button>');
+ if(!fields.includes('sign-in-reset'))throw Error('Missing login actions');
+ const markup='<style>'+css+'</style><main class="website-fallback" data-phase="loading" aria-labelledby="connection-title" hidden>'+
+  '<div class="entry-atmosphere" aria-hidden="true"></div>'+artwork+
+  '<div class="connection-card">'+logo+'<div class="current-name" aria-hidden="true">Repo Company</div>'+
+  '<h1 id="connection-title">Log in to Repo Company</h1><span id="current-status" role="status"></span>'+fields+'</div>'+
+  '<div class="web-links"><slot></slot><div class="web-shortcuts">'+
+  '<a id="reparty-guest" href="/reparty/?guest=1"><img src="/assets/reparty/reparty-tv.svg" alt="" width="21" height="21">Join Reparty as a guest</a>'+
+  '<a id="current-download" href="/app/?install=1" aria-label="Get the app · Phone or desktop"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Get the app</a></div></div></main>';
+ const wave=publish(read('current-motion.js')).replace("document.querySelector('.website-fallback')","root.querySelector('.website-fallback')");
+ if(!wave.includes("root.querySelector('.website-fallback')"))throw Error('Current motion target missing');
+ fs.writeFileSync(path.join(dist,'repo-login-template.js'),motion+
+  '\nwindow.mountRepoLogin = function(host) {\n'+
+  '  const style=document.createElement("style");style.textContent='+JSON.stringify(outer)+';document.head.append(style);\n'+
+  '  const root=host.attachShadow({mode:"open"});root.innerHTML='+JSON.stringify(markup)+';\n'+
+  '  if(window.IntersectionObserver && window.ResizeObserver){\n'+wave+'\n  }\n'+
+  '  return window.repoBrandMotion=window.repoGlass.create(root.querySelector(".brand-motion"));\n};\n');
 };
