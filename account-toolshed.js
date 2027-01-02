@@ -176,14 +176,15 @@
   });
 
   const tools=[
-    {name:'RepoLink', description:'Screen sharing and file transfer', image:'repolink.png'},
-    {name:'RIV', description:'League companion', image:'riv.png', version:'0.9.0', size:'62.4 MB', platform:'Windows x64'},
+    {id:'pigeon', name:'Pigeon', description:'Screen sharing and file transfer', image:'pigeon.png', version:'1.1.0', size:'12.4 MB', platform:'Windows x64'},
+    {id:'riv', name:'RIV', description:'League companion', image:'riv.png', version:'0.9.0', size:'62.4 MB', platform:'Windows x64'},
     {name:'Sprout', description:'Web browser', image:'sprout.svg'}
   ];
-  const riv=tools.find(tool=>tool.name==='RIV');
-  const release=[riv.platform,riv.size].join(' · ');
+  const downloads=tools.filter(tool=>tool.id);
+  const release=tool=>[tool.platform,tool.size].join(' · ');
+  const version=tool=>tool.name+' '+tool.version;
   function row(tool){
-    const available=tool===riv;
+    const available=Boolean(tool.id);
     const mark=`<img alt="" width="54" height="54" src="/account-assets/toolshed/${tool.image}">`;
     return `<div class="rt-row" data-software="${tool.name}" role="row">
       <div class="rt-product" role="rowheader">
@@ -191,29 +192,29 @@
           ? `<button class="rt-mark" type="button" data-open-sprout title="Open Sprout" aria-label="Open Sprout">${mark}</button>`
           : `<span class="rt-mark">${mark}</span>`}
         <span><strong>${tool.name}</strong><small>${tool.description}</small>
-          ${available?`<small class="rt-mobile-version">v${tool.version} · ${release}</small>`:''}
+          ${available?`<small class="rt-mobile-version">v${tool.version} · ${release(tool)}</small>`:''}
         </span>
       </div>
       <div class="rt-version" role="cell">${available?`${tool.version}<small>${tool.platform}</small>`:'—'}</div>
       <div class="rt-size" role="cell">${tool.size||'—'}</div>
       <div class="rt-availability" role="cell">
-        <span class="rt-status">${available?'Available':'Coming soon'}</span>
-        ${available?'<progress hidden max="100" aria-label="RIV download progress"></progress>':''}
+        <span class="rt-status" role="status">${available?'Available':'Coming soon'}</span>
+        ${available?`<progress hidden max="100" aria-label="${tool.name} download progress"></progress>`:''}
       </div>
-      <div class="rt-action" role="cell">${available?`<button type="button" data-rt-download="riv">${icon('download')}<span>Download</span></button>`:''}</div>
+      <div class="rt-action" role="cell">${available?`<button type="button" data-rt-download="${tool.id}" aria-label="Download ${tool.name}">${icon('download')}<span>Download</span></button>`:''}</div>
     </div>`;
   }
 
-  // Keep the current native transfer outside the tab's disposable DOM. Never infer
-  // that a file was saved from byte counts alone, or that it has been installed.
-  let transfer={state:'ready',received:0,total:0};
+  // Keep each result across tab changes. Only the native save result confirms
+  // completion. A verified download does not indicate installation.
+  const transfers=new Map();
   const labels={ready:'Available',choosing:'Choosing location',downloading:'Downloading',saved:'Saved',cancelled:'Cancelled',exists:'Choose a different name',error:'Download failed'};
-  function refreshDownload(page){
-    const {state,received,total}=transfer;
-    const active=state==='choosing'||state==='downloading';
-    const percent=total>0?Math.min(100,Math.floor(100*received/total)):null;
+  const busy=entry=>entry.state==='choosing'||entry.state==='downloading';
+  function refreshRow(page,tool,active){
+    const {state,received,total}=transfers.get(tool)||{state:'ready'};
+    const percent=total>0?Math.min(99,Math.floor(100*received/total)):null;
     const desktop=document.documentElement.dataset.repoLauncher==='true';
-    const item=page.querySelector('[data-software="RIV"]');
+    const item=page.querySelector('[data-software="'+tool.name+'"]');
     const button=item.querySelector('[data-rt-download]');
     const progress=item.querySelector('progress');
     const status=item.querySelector('.rt-status');
@@ -221,20 +222,26 @@
     item.dataset.transfer=state;
     button.disabled=active||!desktop;
     const action=state==='choosing'?'Choosing…':state==='downloading'?'Downloading':state==='error'||state==='exists'?'Try again':'Download';
+    button.setAttribute('aria-label',action+' '+tool.name);
     if(button.lastElementChild.textContent!==action)button.lastElementChild.textContent=action;
     if(status.textContent!==label)status.textContent=label;
     progress.hidden=state!=='downloading';
     if(percent===null)progress.removeAttribute('value');
     else progress.value=percent;
+  }
+  function refreshDownload(page){
+    const active=[...transfers.values()].some(busy);
+    for(const tool of downloads)refreshRow(page,tool,active);
     const queue=page.querySelector('[data-detail-button="downloads"]');
     queue.classList.toggle('rt-busy',active);
     if(page.dataset.detail==='downloads')show(page,'downloads');
   }
-  window.addEventListener('repo-toolshed-riv',event=>{
+  for(const tool of downloads)window.addEventListener('repo-toolshed-'+tool.id,event=>{
     const data=event.detail;
     if(!data||!Object.hasOwn(labels,data.state))return;
     const bytes=value=>Number.isFinite(value)&&value>0?value:0;
-    transfer={state:data.state,received:bytes(data.received),total:bytes(data.total)};
+    transfers.delete(tool);
+    if(data.state!=='ready')transfers.set(tool,{state:data.state,received:bytes(data.received),total:bytes(data.total)});
     const page=document.querySelector('#account-content .rt-page');
     if(page)refreshDownload(page);
   });
@@ -248,14 +255,15 @@
       btn.setAttribute('aria-expanded',String(btn.dataset.detailButton===mode));
     }
     if(empty.hidden)return;
-    const {state,received,total}=transfer;
     const size=amount=>amount<1000?amount+' B':amount<1e6?(amount/1000).toFixed(1)+' KB':(amount/1e6).toFixed(1)+' MB';
-    const downloads=state==='ready'?['download','No downloads','Your download queue is empty.']:
-      ['download','RIV '+riv.version+' · '+labels[state],state==='downloading'?
-        size(received)+(total?' of '+size(total):' received'):state==='exists'?'A file with that name already exists.':state==='error'?'Return to Software to try again.':release];
+    const history=[...transfers].reverse().map(([tool,{state,received,total}])=>{
+      const info=state==='downloading'?size(received)+(total?' of '+size(total):' received'):
+        state==='exists'?'A file with that name already exists.':state==='error'?'Return to Software to try again.':tool.size;
+      return [version(tool),labels[state],info].join(' · ');
+    });
     const states={
-      downloads,
-      updates:['check','RIV '+riv.version+' is available',release],
+      downloads:history.length?['download','Downloads',history.join('\n')]:['download','No downloads','Your download queue is empty.'],
+      updates:['check','Windows releases',downloads.map(tool=>version(tool)+' · '+release(tool)).join('\n')],
       location:['disk','Storage details',disk?[disk.drive,space(disk.free).join(' ')+' free of '+space(disk.total).join(' ')].filter(Boolean).join(' · '):'Storage details are unavailable on this device.']
     };
     const [symbol,title,description]=states[mode];
@@ -283,7 +291,7 @@
       <div class="rt-settings">
         <div><span><strong id="rt-auto">Automatic updates</strong><small class="rt-auto-hint">Save this preference for future installs.</small></span>
           <button class="rt-switch" type="button" role="switch" aria-labelledby="rt-auto" aria-checked="${automatic()}"></button></div>
-        <button type="button" data-detail-button="updates"><span><strong>Software updates</strong><small>RIV ${riv.version} is available.</small></span>${icon('right',20)}</button>
+        <button type="button" data-detail-button="updates"><span><strong>Software updates</strong><small>${downloads.map(version).join(' · ')}</small></span>${icon('right',20)}</button>
       </div>
     </div>
     <div class="rt-inventory">

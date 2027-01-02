@@ -18,7 +18,7 @@ function fixture() {
   const views=entry('account-views.js'), nextMenu=entry('account-menu.js');
   const nextShell=entry('portal-shell.js'), nextCommunity=entry('community-ui.js');
   const css=entry('account-toolshed.css'), bootstrap=entry('account-toolshed.js'), script=entry('account-silk.js');
-  for (const icon of ['repolink.png','riv.png','sprout.svg']) {
+  for (const icon of ['pigeon.png','riv.png','sprout.svg']) {
     contents.set('/account-assets/toolshed/'+icon, Buffer.from('icon '+icon));
   }
   contents.set('/account-assets/toolshed/sprout.html', Buffer.from('<html></html>'));

@@ -151,7 +151,7 @@ function artwork(f) {
   urls.set(f, url);
   return url;
 }
-const icons = Object.fromEntries(['riv.png','repolink.png','sprout.svg'].map(f => [f, artwork('/account-assets/toolshed/' + f)]));
+const icons = Object.fromEntries(['riv.png','pigeon.png','sprout.svg'].map(f => [f, artwork('/account-assets/toolshed/' + f)]));
 
 function adapt(file, body) {
   if (file === bundle.nextMenu) {

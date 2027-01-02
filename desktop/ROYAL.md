@@ -27,7 +27,7 @@ Version 0.1.56 targets stable sequence 56. The release uses the existing launche
 - Settings opens on Account. Expand Windows launcher under the account card for native controls. Profile & appearance includes the Friends card editor. An unsaved edit survives a delayed load. Retry a failed save with the backend available.
 - Craftydd keeps its playtest access checks. Hovering reveals the scene with the original wordmark and no extra caption.
 - During a game, the covered launcher suspends decorative drawing and skips external game discovery. Room playback, call controls, notification delivery and managed game tracking continue. On return, verify the current room, volume, unread badge and account animation.
-- Maintenance shows disk space and three apps. Only RIV 0.9.0 has a download. It saves the Windows installer to a new filename, checks the size and SHA-256, and never runs it. Release details refer to the bundled catalogue. The automatic updates preference is saved for future installations. Toolshed currently has no background installer.
+- Toolshed shows Pigeon 1.1.0, RIV 0.9.0 and the existing Sprout entry. Pigeon and RIV each open a native Windows save dialog. The launcher verifies the file size and SHA-256 before saving to a new filename and never starts either installer. Check both download statuses after changing tabs, cancelling, retrying and choosing an existing file. Release details come from the bundled catalogue. The automatic updates preference is saved for future installations.
 
 ## Build and verify
 

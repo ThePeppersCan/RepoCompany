@@ -20,9 +20,8 @@ const { requestCompRunAccount } = require('./lib/comp-run-account.cjs');
 const { createMouseControl } = require('./lib/mouse-control.cjs');
 let mouseControl;
 const { createScreenPicker } = require('./lib/screen-picker.cjs');
-const { createRivAction } = require('./lib/toolshed.cjs');
-const { downloadRiv } = require('./lib/riv-download.cjs');
-const saveRiv = createRivAction({ app, dialog, downloadRiv });
+const { createToolshedAction } = require('./lib/toolshed.cjs');
+const saveTool = createToolshedAction({ app, dialog });
 const { openSprout } = require('./lib/sprout.cjs');
 
 app.setName('Repo Company');
@@ -856,9 +855,9 @@ async function portalCommand(event, action, value) {
   if (!contents || event.sender !== contents || !event.senderFrame || event.senderFrame !== contents.mainFrame || !isPortalUrl(event.senderFrame.url)) throw new Error('This action belongs to the Repo Company website.');
   // The isolated portal preload has no public bridge. It accepts real clicks
   // on the website's own controls and exposes no paths, tokens or execution API.
-  if (action === 'toolshed-riv') {
+  if (action === 'toolshed-riv' || action === 'toolshed-pigeon') {
     requireCurrentLauncher();
-    return saveRiv(mainWindow, contents);
+    return saveTool(action === 'toolshed-pigeon' ? 'pigeon' : 'riv', mainWindow, contents);
   }
   if (!['state', 'toolshed-storage', 'install', 'update', 'uninstall', 'cancel', 'play', 'prepare-play', 'play-craftydd', 'play-web', 'web-demo-closed', 'refresh', 'account-changed', 'navigate', 'launcher-update', 'launcher-reconnect', 'launcher-restart', 'automatic-game-updates', 'fast-launch', 'discord-presence', 'social-state', 'media-state', 'workspace-view', 'message-notification', 'notification-sound', 'activity-refresh', 'activity-add', 'activity-remove'].includes(action)) throw new Error('This desktop action is unavailable.');
   return executeCommand(action, value);

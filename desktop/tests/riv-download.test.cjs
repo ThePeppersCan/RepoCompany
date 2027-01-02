@@ -5,7 +5,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
-const { downloadRiv } = require('../lib/riv-download.cjs');
+const { downloadInstaller } = require('../lib/toolshed-download.cjs');
+const downloadRiv = options => downloadInstaller('riv', options);
 
 const RELEASE = 'https://github.com/ThePeppersCan/RIV-Releases/releases/download/v0.9.0/RIV-Setup.exe';
 const ASSET = 'https://release-assets.githubusercontent.com/github-production-release-asset/123/abc?sig=example';

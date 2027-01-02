@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { createRivAction } = require('../lib/toolshed.cjs');
+const { createToolshedAction } = require('../lib/toolshed.cjs');
 
 function setup(result, downloadRiv) {
   const events = [];
@@ -15,15 +15,44 @@ function setup(result, downloadRiv) {
       return result;
     }
   };
-  const invoke = createRivAction({ app, dialog, downloadRiv });
+  const invoke = createToolshedAction({ app, dialog, download(id, request) {
+    assert.equal(id, 'riv');
+    return downloadRiv(request);
+  } });
   return {
-    run: (destroyed = false) => invoke('owner', {
+    run: (destroyed = false) => invoke('riv', 'owner', {
       isDestroyed: () => destroyed, send: (...args) => events.push(args)
     }),
     events
   };
 }
 const filePath = path.join(__dirname, 'RIV-test-' + process.pid + '.exe');
+
+test('Pigeon opens its own verified save flow and serializes the native dialog with RIV', async () => {
+  const events = [], names = [];
+  const contents = { isDestroyed: () => false, send: (...args) => events.push(args) };
+  const run = createToolshedAction({
+    app: { getPath: () => __dirname },
+    dialog: { async showSaveDialog(parent, options) {
+      names.push(path.basename(options.defaultPath));
+      assert.match(options.title, /Pigeon 1\.1\.0 for Windows x64 \(unsigned installer\)/);
+      return { filePath };
+    } },
+    async download(id, { destination, onProgress }) {
+      assert.equal(id, 'pigeon');
+      assert.equal(destination, filePath);
+      onProgress(325, 12398862);
+    }
+  });
+  for (const fake of ['unknown', '__proto__', 'constructor', 'sprout', ['pigeon'], null])
+    assert.deepEqual(await run(fake, 'owner', contents), { state: 'error' });
+  assert.deepEqual(names, []);
+  const save = run('pigeon', 'owner', contents);
+  assert.deepEqual(await run('riv', 'owner', contents), { state: 'error' });
+  assert.deepEqual(await save, { state: 'saved' });
+  assert.deepEqual(names, ['Pigeon-Setup-1.1.0-windows-x64.exe']);
+  assert.deepEqual(events, [['launcher:toolshed-pigeon-progress', { received: 325, total: 12398862 }]]);
+});
 
 test('Toolshed saves only to the selected name and reports counts without exposing paths', async () => {
   let dest;

@@ -46,7 +46,7 @@ function checkNames(bundle) {
     assert.equal(tags, expected, 'Invalid Royal markup in ' + field);
   }
   assert(bundle.files.includes(sproutPage), 'Missing bundled Sprout preview');
-  for (const icon of ['repolink.png','riv.png','sprout.svg']) {
+  for (const icon of ['pigeon.png','riv.png','sprout.svg']) {
     assert(bundle.files.includes('/account-assets/toolshed/' + icon), 'Missing Toolshed icon ' + icon);
   }
 }

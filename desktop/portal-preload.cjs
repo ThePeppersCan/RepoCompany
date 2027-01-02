@@ -98,28 +98,33 @@ function initialize() {
     finally { openingSprout = false; }
     if (!opened && navigation === sproutNavigation && control.isConnected && control.getClientRects().length) dispatchEvent(new Event('repo-sprout-preview'));
   }, true);
-  // Keep the normal browser download policy intact. Only a trusted click on
-  // the RIV row may request the native save dialog for the fixed release.
-  let savingRiv = false;
-  const reportRiv = (state, received = 0, total = 62355010) =>
-    dispatchEvent(new CustomEvent('repo-toolshed-riv', { detail: { state, received, total } }));
-  ipcRenderer.on('launcher:toolshed-riv-progress', (_event, { received, total }) => {
-    if (savingRiv) reportRiv('downloading', received, total);
-  });
+  // Only a trusted click on a visible catalogue button can open the native
+  // save dialog. The web page cannot specify a release, URL or destination.
+  const toolNames = { pigeon: 'Pigeon', riv: 'RIV' };
+  let savingTool = null;
+  const reportTool = (id, state, received = 0, total = 0) =>
+    dispatchEvent(new CustomEvent('repo-toolshed-' + id, { detail: { state, received, total } }));
+  for (const id of Object.keys(toolNames)) {
+    ipcRenderer.on('launcher:toolshed-' + id + '-progress', (_event, { received, total }) => {
+      if (savingTool === id) reportTool(id, 'downloading', received, total);
+    });
+  }
   addEventListener('click', async event => {
-    if (!event.isTrusted || savingRiv || !(event.target instanceof Element)) return;
-    const button = event.target.closest('#account-menu[open] .rt-page button[data-rt-download="riv"]');
+    if (!event.isTrusted || savingTool || !(event.target instanceof Element)) return;
+    const button = event.target.closest('#account-menu[open] .rt-page button[data-rt-download]');
     if (!button || button.disabled || !button.getClientRects().length) return;
+    const id = button.dataset.rtDownload;
+    if (!Object.hasOwn(toolNames, id) || button.closest('[data-software]')?.dataset.software !== toolNames[id]) return;
     event.preventDefault();
-    savingRiv = true;
-    reportRiv('choosing');
+    savingTool = id;
+    reportTool(id, 'choosing');
     try {
-      const result = await invoke('toolshed-riv');
-      reportRiv(result.state, result.state === 'saved' ? 62355010 : 0);
+      const result = await invoke('toolshed-' + id);
+      reportTool(id, result.state);
     } catch {
-      reportRiv('error');
+      reportTool(id, 'error');
     } finally {
-      savingRiv = false;
+      savingTool = null;
     }
   }, true);
   // Report volume totals on demand. The renderer cannot choose a path or
